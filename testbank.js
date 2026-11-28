@@ -148,9 +148,9 @@ function tbMain() {
   const pv = set ? tbPvBtn(/^\d+$/.test(cid) ? 'quiz-' + cid : cid) : '';
   return `<div class="tb-head"><div><h2>${other ? '' : 'Chapter ' + Number(cid) + ' · '}${esc(tbTitle(cid))}${pv}</h2></div><div class="tb-head-right">${counter}</div></div>
     ${set && set.intro ? `<p class="tb-intro">${esc(set.intro).replace(/\n/g, '<br>')}</p>` : ''}
-    <div class="tb-bar"><nav class="tb-tabs">${tabs.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-act="tbTab" data-tab="${k}">${l} <span>${counts[k]}</span></button>`).join('')}</nav>
+    <div class="tb-bar"><nav class="tb-tabs">${tabs.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-act="tbTab" data-tab="${k}">${l} <span>(${counts[k]})</span></button>`).join('')}</nav>
       <span class="tb-bar-right">${t.newQ ? '' : `<button class="btn tiny" data-act="tbNew" data-ch="${cid}">+ New question</button>`}<input class="tb-find" id="tb-find" placeholder="Search this chapter" value="${esc(t.q)}" autocomplete="off"></span></div>
-    ${tab === 'all' ? `<div class="tb-flt" role="group" aria-label="Show">${FILTERS.map(([k, l, f]) => `<button class="${flt[0] === k ? 'on' : ''}" data-act="tbFlt" data-f="${k}" aria-pressed="${flt[0] === k}">${l} <span>${ids.filter(f).length}</span></button>`).join('')}</div>` : ''}
+    ${tab === 'all' ? `<div class="tb-flt" role="group" aria-label="Show">${FILTERS.map(([k, l, f]) => `<button class="${flt[0] === k ? 'on' : ''}" data-act="tbFlt" data-f="${k}" aria-pressed="${flt[0] === k}">${l} <span>(${ids.filter(f).length})</span></button>`).join('')}</div>` : ''}
     ${t.newQ && t.newQ.ch === cid ? tbNewForm(cid) : ''}
     ${tab === 'spec' ? tbCaseHead(cid) : ''}
     <div class="tb-cards">${list.map((id, i) => tbCard(cid, id, q[id], { n: tab === 'quiz' ? i + 1 : null, inQuiz: inQuiz.has(id), tab, spec })).join('') || `<p class="muted">${find ? 'Nothing matches.' : onlyUnused ? 'Every question here is on the quiz or the module exam.' : flt[0] === 'exam' ? 'None of this chapter’s questions are on the exam yet.' : 'None.'}</p>`}</div>`;
