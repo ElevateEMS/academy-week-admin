@@ -2742,3 +2742,25 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
   .daystrip button.phase { flex-grow: 1.5; }
   .daystrip button.phase b { font-size: 13.5px; line-height: 1.9; }
 }
+
+/* ---------- Phones: boxes grow to fit (only the page scrolls), bigger tap areas ---------- */
+@media (max-width: 600px) {
+  .board, .board-col, .board.fit, .board.fit > .board-col { height: auto !important; min-height: 0 !important; max-height: none !important; overflow: visible !important; }
+  .box, .box[style], .board .box, .board-col > .box, .staff-board.fit > .board-col > .box:last-child { height: auto !important; max-height: none !important; min-height: 0 !important; flex: none !important; overflow: visible !important; }
+  .resize { display: none; } /* (the heights you set on the Mac stay for the Mac) */
+  .box > textarea.lined, .box textarea.lined { min-height: 160px; }
+  /* Tap areas about 40px: ×, pencils, eyes, + buttons, little icon buttons, small pill buttons, the to-do circles */
+  .x { opacity: .6; min-width: 36px; min-height: 36px; display: inline-grid; place-items: center; padding: 0; font-size: 20px; }
+  .x.big { opacity: 1; font-size: 28px; }
+  .eye { min-width: 36px; min-height: 36px; }
+  .head-actions { gap: 2px; }
+  .head-actions > button, .head-actions > a, .box-head > button, .box-head .box-head-left > button { min-width: 38px; min-height: 38px; display: inline-grid; place-items: center; }
+  .btn.small, .btn.tiny { min-height: 36px; padding: 6px 14px; font-size: 13.5px; display: inline-flex; align-items: center; justify-content: center; }
+  .btn.tiny.ro-btn { padding: 6px 10px; }
+  main .icon-btn { min-width: 40px; min-height: 40px; }
+  input.circle { width: 21px; height: 21px; }
+  input.circle::after { width: 11px; height: 11px; }
+  .add-plus { min-width: 36px; min-height: 36px; display: inline-grid; place-items: center; }
+  .link-btn, .cell-link, .status-pill, .due-chip { min-height: 32px; display: inline-flex; align-items: center; }
+  .checks > li > label { min-height: 36px; align-items: center; } /* (the whole row is the tap target for its circle) */
+}
