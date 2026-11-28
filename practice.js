@@ -128,16 +128,16 @@ const Practice = (() => {
 
   /* ---------- Past attempts ---------- */
   function chart(list) {
-    const W = 640, H = 190, L = 34, R = 10, T = 12, B = 26, n = list.length;
+    const phone = innerWidth <= 600, W = phone ? 340 : 640, H = phone ? 170 : 190, L = 34, R = 10, T = 12, B = 26, n = list.length; // (phones: a narrower drawing, so its words stay readable)
     const x = i => n === 1 ? (L + W - R) / 2 : L + i * (W - L - R) / (n - 1), y = p => T + (100 - p) * (H - T - B) / 100;
     const line = list.map((a, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(a.pct).toFixed(1)}`).join(' ');
     return `<svg class="pr-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Scores over time">
       ${[0, 50, 100].map(p => `<line x1="${L}" x2="${W - R}" y1="${y(p)}" y2="${y(p)}" class="g"/><text x="${L - 6}" y="${y(p) + 4}" text-anchor="end">${p}%</text>`).join('')}
-      <line x1="${L}" x2="${W - R}" y1="${y(80)}" y2="${y(80)}" class="pass"/><text x="${L + 4}" y="${y(80) + 14}" class="pass-t">80% to pass</text>
+      <line x1="${L}" x2="${W - R}" y1="${y(80)}" y2="${y(80)}" class="pass"/>${phone ? '' : `<text x="${L + 4}" y="${y(80) + 14}" class="pass-t">80% to pass</text>`}
       ${n > 1 ? `<path d="${line}" class="ln"/>` : ''}
       ${list.map((a, i) => `<circle cx="${x(i)}" cy="${y(a.pct)}" r="5.5" class="${a.mode}"><title>${day(a.at)} · ${a.mode === 'sim' ? 'Simulation' : 'Study'} · ${a.pct}%</title></circle>`).join('')}
       ${list.map((a, i) => i === 0 || i === n - 1 ? `<text x="${x(i)}" y="${H - 6}" text-anchor="${n === 1 ? 'middle' : i ? 'end' : 'start'}">${new Date(a.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</text>` : '').join('')}
-    </svg><p class="pr-legend"><span class="dot sim"></span>NREMT Simulation <span class="dot study"></span>Study Mode</p>`;
+    </svg><p class="pr-legend"><span class="dot sim"></span>NREMT Simulation <span class="dot study"></span>Study Mode${phone ? ' <span class="dash"></span>80% to pass' : ''}</p>`;
   }
   function pastView() {
     const a = st.cfg.attempts.map((x, i) => [x, i]).reverse();

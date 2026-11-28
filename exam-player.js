@@ -109,22 +109,28 @@ const ExamPlayer = (() => {
     const q = st.qs[st.i], c = st.cfg, n = st.qs.length, ck = st.checked[q.id];
     const time = !countdown() && c.noClock ? '' : countdown() ? `<span class="xp-time ${left() < 300 ? 'low' : ''}" title="Time left">${clock(left())}</span>` : `<span class="xp-time" title="Time so far">${clock(elapsed())}</span>`;
     // The simulation shows no list and no count (like the NREMT, it doesn't say how many are coming) and can't flag.
-    const tools = [['calc', ICON.calc, 'CALCULATOR'], ['notes', ICON.notes, 'MY NOTES']];
-    if (!c.mode) tools.push(['flag', ICON.flag, st.flags.has(q.id) ? 'UNFLAG QUESTION' : 'FLAG QUESTION']);
-    tools.push(['menu', ICON.up, 'HIDE THIS MENU']);
+    // [key, icon, label, phone label]. Phones: one row of icons; Questions (ph-only) opens the number grid instead of the side list.
+    const flagged = st.flags.has(q.id);
+    const tools = [['calc', ICON.calc, 'CALCULATOR', 'Calculator'], ['notes', ICON.notes, 'MY NOTES', 'Notes']];
+    if (!c.mode) tools.push(['flag', ICON.flag, flagged ? 'UNFLAG QUESTION' : 'FLAG QUESTION', flagged ? 'Unflag' : 'Flag']);
+    if (!sim()) tools.push(['qs', ICON.grid, 'QUESTIONS', 'Questions']);
+    tools.push(['menu', ICON.up, 'HIDE THIS MENU', 'Hide']);
+    const lbl = (d, p) => `<span class="dt">${d}</span><span class="ph">${p}</span>`; // (desktop words | phone words)
+    const prev = `<button class="xp-btn f-prev" data-x="prev" ${st.i ? '' : 'disabled'} aria-label="Previous question">${lbl('← PREVIOUS', '←')}</button>`;
+    const last = st.i >= n - 1;
     const foot = sim() ? `<button class="xp-btn" data-x="submit">END TEST</button><button class="xp-btn primary" data-x="simnext" ${answered(q) && !st.busy ? '' : 'disabled'}>NEXT →</button>`
-      : study() ? `<button class="xp-btn" data-x="prev" ${st.i ? '' : 'disabled'}>← PREVIOUS</button>
-        <button class="xp-btn" data-x="submit">END SESSION</button>
-        <span class="xp-foot-r">${ck ? '' : `<button class="xp-btn primary" data-x="check" ${answered(q) && !st.busy ? '' : 'disabled'}>CHECK ANSWER</button>`}
-          <button class="xp-btn ${ck ? 'primary' : ''}" data-x="${st.i < n - 1 ? 'next' : 'submit'}">${st.i < n - 1 ? (ck ? 'NEXT →' : 'SKIP →') : 'FINISH'}</button></span>`
-      : `<button class="xp-btn" data-x="prev" ${st.i ? '' : 'disabled'}>← PREVIOUS</button>
-        <button class="xp-btn" data-x="submit">SUBMIT</button>
-        <button class="xp-btn primary" data-x="next" ${st.i < n - 1 ? '' : 'disabled'}>NEXT →</button>`;
+      : study() ? `${prev}
+        <button class="xp-btn dt-only" data-x="submit">END SESSION</button>
+        <span class="xp-foot-r">${ck ? '' : `<button class="xp-btn primary f-main" data-x="check" ${answered(q) && !st.busy ? '' : 'disabled'}>CHECK ANSWER</button>`}
+          <button class="xp-btn ${ck ? 'primary f-main' : 'f-next'}" data-x="${last ? 'submit' : 'next'}" ${ck ? '' : `aria-label="${last ? 'Finish' : 'Skip'}"`}>${last ? 'FINISH' : ck ? 'NEXT →' : lbl('SKIP →', '→')}</button></span>`
+      : `${prev}
+        <button class="xp-btn f-main" data-x="submit">SUBMIT</button>
+        <button class="xp-btn primary f-next" data-x="next" ${!last ? '' : 'disabled'} aria-label="Next question">${lbl('NEXT →', '→')}</button>`;
     return `<div class="xp ${st.hide ? 'menu-hidden' : ''} ${sim() ? 'no-list' : ''}">
       <header class="xp-head"><div class="xp-head-in">
         <div class="xp-titles"><div class="xp-title">${esc(c.title)}${c.preview ? ' <span class="xp-pv">Preview</span>' : ''}</div><div class="xp-of">Question ${st.i + 1}${sim() ? '' : ' of ' + n}</div></div>${time}</div>
-        ${st.hide ? `<button class="xp-show" data-x="menu">SHOW MENU</button>` : `<nav class="xp-tools" style="--n:${tools.length}">${tools.map(([k, ic, l]) =>
-          `<button data-x="${k}" class="${(k === 'flag' ? st.flags.has(q.id) : st.tools[k]) ? 'on' : ''} t-${k}">${ic}${l}</button>`).join('')}</nav>`}
+        ${st.hide ? `<button class="xp-show" data-x="menu">SHOW MENU</button>` : `<nav class="xp-tools" style="--n:${tools.filter(t => t[0] !== 'qs').length}">${tools.map(([k, ic, l, ph]) =>
+          `<button data-x="${k}" class="${(k === 'flag' ? flagged : k === 'qs' ? st.pop === 'qs' : st.tools[k]) ? 'on' : ''} t-${k}">${ic}${lbl(l, ph)}</button>`).join('')}</nav>`}
       </header>
       <div class="xp-body ${docked().length ? 'with-dock' : ''}">
         ${sim() ? '' : `<nav class="xp-nav"><button class="xp-nav-arrow" data-x="up" aria-label="Previous question">▲</button><div class="xp-nav-list">${st.qs.map((x, j) => {
@@ -135,7 +141,7 @@ const ExamPlayer = (() => {
         ${docked().length ? `<aside class="xp-dock">${docked().map(toolView).join('')}</aside>` : ''}
       </div>
       <footer class="xp-foot">${foot}</footer>
-      ${['calc', 'notes'].filter(k => st.tools[k] && st.at[k]).map(toolView).join('')}${st.pop === 'confirm' ? confirmView() : ''}
+      ${['calc', 'notes'].filter(k => st.tools[k] && st.at[k]).map(toolView).join('')}${st.pop === 'confirm' ? confirmView() : st.pop === 'qs' ? qsView() : ''}
     </div>`;
   }
   function questionView(q) {
@@ -204,6 +210,15 @@ const ExamPlayer = (() => {
     // Opens tall (fills the side panel, or most of the window when floating); drag its corner to make it smaller (kept).
     return `<div class="${cls} xp-notes ${st.notesH ? 'sized' : ''}" data-tool="notes"${style}>${toolHead('notes', 'My Notes')}
       <textarea id="xp-notes"${st.notesH ? ` style="height:${st.notesH}px"` : ''} placeholder="Scratch paper for the whole test: only you see it, and it isn’t saved.">${esc(st.notes)}</textarea></div>`;
+  }
+  // Phones: the question numbers as a grid in a sheet (instead of the side list). Study Mode's End session lives here too.
+  function qsView() {
+    const legend = study() ? '<span><i class="k ok"></i>Right</span><span><i class="k no"></i>Wrong</span>' : '<span><i class="k done"></i>Answered</span><span><i class="k fl"></i>Flagged</span>';
+    return `<div class="xp-veil xp-sheet-veil" data-x="pop"><div class="xp-sheet" data-x="noop" role="dialog" aria-label="Questions">
+      <div class="xp-sheet-head"><b>Questions</b><span class="xp-legend">${legend}</span><button data-x="pop" aria-label="Close">×</button></div>
+      <div class="xp-qgrid">${st.qs.map((x, j) => { const r = st.checked[x.id];
+        return `<button class="${j === st.i ? 'cur' : ''} ${r ? (r.ok ? 'ok' : 'no') : answered(x) ? 'done' : ''} ${st.flags.has(x.id) ? 'fl' : ''}" data-x="go" data-i="${j}">${j + 1}</button>`; }).join('')}</div>
+      ${study() ? `<button class="xp-btn xp-sheet-end" data-x="submit">END SESSION</button>` : ''}</div></div>`;
   }
   function confirmView() {
     if (sim()) return `<div class="xp-veil"><div class="xp-confirm"><h2>End the simulation now?</h2>
@@ -317,7 +332,9 @@ const ExamPlayer = (() => {
     if ((x === 'chip' || x === 'blank') && locked(q)) return;
     if (x === 'next' && st.i < st.qs.length - 1) { st.i++; st.pickChip = null; }
     else if (x === 'prev' && st.i > 0) { st.i--; st.pickChip = null; }
-    else if (x === 'go') { st.i = Number(b.dataset.i); st.pickChip = null; if (st.pop === 'confirm') st.pop = null; }
+    else if (x === 'go') { st.i = Number(b.dataset.i); st.pickChip = null; if (st.pop === 'confirm' || st.pop === 'qs') st.pop = null; }
+    else if (x === 'qs') st.pop = st.pop === 'qs' ? null : 'qs';
+    else if (x === 'noop') return;
     else if (x === 'up' || x === 'down') { const l = root.querySelector('.xp-nav-list'); if (l) l.scrollBy({ top: x === 'up' ? -200 : 200, behavior: 'smooth' }); return; }
     else if (x === 'flag') st.flags.has(q.id) ? st.flags.delete(q.id) : st.flags.add(q.id);
     else if (x === 'menu') st.hide = !st.hide;
@@ -386,6 +403,7 @@ const ExamPlayer = (() => {
     calc: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h0M14 11h2M8 15h2M12 15h0M14 15h2M8 18h2M14 18h2"/></svg>',
     notes: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/></svg>',
     flag: '<svg viewBox="0 0 24 24"><path d="M6 21V4M6 4h11l-2 4 2 4H6"/></svg>',
+    grid: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>',
     up: '<svg viewBox="0 0 24 24"><path d="M12 19V6M6 11l6-6 6 6"/></svg>',
     flagFill: '<svg viewBox="0 0 24 24"><path d="M6 21V4" stroke-width="2.2"/><path d="M6 4h11l-2.5 4.2L17 12.4H6z" fill="currentColor"/></svg>',
     grip: '<svg viewBox="0 0 24 24" class="xp-grip"><circle cx="9" cy="7" r="1.3"/><circle cx="15" cy="7" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="17" r="1.3"/><circle cx="15" cy="17" r="1.3"/></svg>',
