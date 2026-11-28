@@ -96,9 +96,9 @@ const ExamPlayer = (() => {
       <p class="xp-meta">${st.qs.length} questions · ${exam ? c.limitMin / 60 + ' hours' : 'no time limit'}${c.passMark ? ' · ' + c.passMark + '% to pass' : ''}</p>
       ${c.intro ? `<div class="xp-intro-text">${esc(c.intro).replace(/\n/g, '<br>')}</div>` : ''}
       ${exam ? `<div class="xp-before"><h2>Before you begin</h2><ul>
-          <li>Turn on <b>Do Not Disturb</b>.</li><li>Close your other tabs and apps.</li><li>Plug in or charge your device.</li>
+          <li>Plug in or charge your device.</li><li>Close your other tabs and apps.</li><li>Turn on <b>Do Not Disturb</b>.</li>
           <li>You have <b>${c.limitMin / 60} hours</b>. The timer keeps running if you leave, and the exam submits itself when time runs out.</li>
-          <li>Leaving this screen is recorded.</li></ul></div>
+          <li>Exam activity is monitored.</li></ul></div>
         <p class="xp-honest">You’re not just practicing for a test: you’re preparing to care for real people. Take this exam the way you’ll take the final and the NREMT, on your own and from what you know. An honest provider starts as an honest student.</p>
         <label class="xp-agree"><input type="checkbox" data-x="agree" ${st.agree ? 'checked' : ''}> I understand and will complete this exam independently, as outlined in the course policy.</label>` : ''}
       <div class="xp-intro-btns"><button class="xp-btn" data-x="quit">${c.preview ? 'Close preview' : 'Not now'}</button>
