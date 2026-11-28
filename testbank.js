@@ -75,7 +75,7 @@ function testBankView() {
   const exam = /^exam-/.test(t.ch);
   if (exam ? !t.sets[t.ch] : !t.chapters[t.ch]) t.ch = '01';
   if (!exam) tbHistoryWatch(t.ch);
-  return `<div class="tb">${tbSide()}<section class="tb-main box">${exam ? tbExamMain() : tbMain()}</section></div>`;
+  return `<div class="tb">${tbSide()}<section class="tb-main box">${tbPhonePick()}${exam ? tbExamMain() : tbMain()}</section></div>`;
 }
 const tbFolded = () => new Set(String(pref('tbFold') || '').split(',').filter(Boolean).map(Number));
 // Keep the open chapter in view inside the side list (only the list scrolls, not the page).
@@ -84,6 +84,19 @@ function tbSideToCurrent() {
   if (!on) return;
   const top = on.offsetTop - side.offsetTop, bottom = top + on.offsetHeight;
   if (top < side.scrollTop + 8) side.scrollTop = top - 40; else if (bottom > side.scrollTop + side.clientHeight - 8) side.scrollTop = bottom - side.clientHeight + 40;
+}
+// Phones: the side list as one picker at the top of the page (the iPhone's own list), grouped by module like the side list.
+function tbPhonePick() {
+  const t = tb();
+  const specN = ids => ids.filter(id => (tbQ(id) || {}).kind === 'specialty').length;
+  const quizDone = cid => { const set = tbQuizSet(cid); return set && set.counts !== false && set.qids.length === TB_QUIZ_SIZE && specN(set.qids) === TB_SPEC_PICKS; };
+  const examDone = m => { const set = t.sets['exam-m' + m]; return set && set.qids.length === TB_EXAM_SIZE && specN(set.qids) === TB_EXAM_SPEC; };
+  const opt = (v, label, done) => `<option value="${v}" ${t.ch === v ? 'selected' : ''}>${esc(label)}${done ? '  ✓' : ''}</option>`;
+  return `<label class="tb-phone-pick on-phone-flex"><span class="sr-only">Chapter</span><select data-change="tbPick" aria-label="Chapter">
+    <option value="practice">NREMT Practice (student preview)</option>
+    ${Object.entries(TB_MODULES).map(([m, [a, b]]) => `<optgroup label="Module ${m} · Ch ${a}–${b}">${Array.from({ length: b - a + 1 }, (_, i) => { const n = a + i, cid = String(n).padStart(2, '0');
+      return opt(cid, `Chapter ${n} · ${tbTitle(cid)}`, quizDone(cid)); }).join('')}${t.sets['exam-m' + m] ? opt('exam-m' + m, `Module ${m} Exam`, examDone(m)) : ''}</optgroup>`).join('')}
+    <optgroup label="Other quizzes">${TB_OTHER.map(([cid, l]) => opt(cid, l, false)).join('')}</optgroup></select></label>`;
 }
 function tbQuizSet(cid) { return (tb().sets || {})[/^\d+$/.test(cid) ? 'quiz-' + cid : cid] || null; }
 function tbSide() {
@@ -713,6 +726,10 @@ async function tbAct(a, el) {
 document.addEventListener('change', async e => {
   const el = e.target, t = S.tb;
   if (!t) return;
+  if (el.dataset.change === 'tbPick') { // (phones: the chapter picker)
+    if (el.value === 'practice') { el.value = t.ch; tbPractice(); return; }
+    t.ch = el.value; pref('tbCh', el.value); t.q = ''; t.edit = t.ask = t.pick = null; render(); window.scrollTo(0, 0); return;
+  }
   if (el.dataset.change === 'tbExamCase') { tbExamCase(Number(el.dataset.m), el.value); return; }
   if (el.dataset.change === 'tbGap' && t.pick) { t.pick.sel[Number(el.dataset.i)] = Number(el.value); return; }
   if (el.dataset.change === 'tbImport' && el.files && el.files[0]) {

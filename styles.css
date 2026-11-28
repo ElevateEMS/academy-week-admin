@@ -2764,3 +2764,25 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
   .link-btn, .cell-link, .status-pill, .due-chip { min-height: 32px; display: inline-flex; align-items: center; }
   .checks > li > label { min-height: 36px; align-items: center; } /* (the whole row is the tap target for its circle) */
 }
+
+/* ---------- Phones: Test Bank (a chapter picker instead of the side list; header and tools stack) ---------- */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.tb-phone-pick { margin: 0 0 14px; }
+.tb-phone-pick select { width: 100%; font: inherit; font-size: 16px; font-weight: 500; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink); }
+@media (max-width: 600px) {
+  .tb { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .tb .tb-side { display: none; }
+  .tb-main { padding: 14px 14px 18px; }
+  .tb-head { flex-direction: column; gap: 10px; }
+  .tb-head h2 { font-size: 21px; }
+  .tb-head-right { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; }
+  .tb-count { white-space: normal; }
+  .tb-bar { flex-direction: column; align-items: stretch; gap: 8px; }
+  .tb-tabs { gap: 18px; }
+  .tb-bar-right { display: flex; width: 100%; margin-bottom: 8px; }
+  .tb-bar-right .tb-find { flex: 1; min-width: 0; width: auto; font-size: 16px; }
+  .tb-case-pick label { flex-wrap: wrap; width: 100%; min-width: 0; }
+  .tb-case-pick select { width: 100%; max-width: 100%; min-width: 0; font-size: 16px; padding: 8px 10px; }
+  .tb-main .tb-find { width: 100%; font-size: 16px; }
+  .tb-case-label { flex-wrap: wrap; }
+}
