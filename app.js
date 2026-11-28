@@ -1561,7 +1561,7 @@ function weekView() {
   if (!S.sheet) return loadingView();
   const today = currentWeekDay();
   return `
-  <p class="week-hint muted small">Drag to-dos from one day to another · ${hideToggle('todo')}</p>
+  <p class="week-hint muted small"><span class="off-phone">Drag to-dos from one day to another · </span>${hideToggle('todo')}</p>
   <div class="week ${hidden('todo') ? 'hide-done' : ''}">
     ${weekDays().map(d => `<section class="week-col ${d.n === today ? 'today' : ''}" ${cfg().weekH ? `style="height:${cfg().weekH}px"` : ''}>
       <button class="week-head" data-act="day" data-n="${d.n}" data-open="1" title="Open Day ${d.n}">

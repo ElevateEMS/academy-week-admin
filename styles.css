@@ -2823,3 +2823,15 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 .tb-flt button span { font-size: 12px; opacity: .8; margin-left: 2px; }
 .tb-flt button.on { background: var(--paper); color: var(--ink); font-weight: 500; box-shadow: var(--shadow); }
 @media (max-width: 600px) { .tb-flt { border-radius: 14px; } .tb-flt button { min-height: 34px; } }
+
+/* ---------- Phones: Academy Week (Week = the days stacked; Schedule = time over the activity) ---------- */
+@media (max-width: 600px) {
+  .week { grid-template-columns: minmax(0, 1fr); overflow: visible; gap: 14px; }
+  .week-col, .week-col[style] { height: auto !important; }
+  .week-hint { text-align: right; margin: 0 0 6px; }
+  .sched-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "time tools" "act act"; gap: 0 8px; padding: 4px 0 6px; }
+  .sched-row > input:nth-of-type(1) { grid-area: time; font-size: 13px; color: var(--muted); border-bottom-color: transparent; padding-bottom: 0; }
+  .sched-row > input:nth-of-type(2) { grid-area: act; font-size: 16px; }
+  .sched-row > .row-tools { grid-area: tools; }
+  .row-tools .x { opacity: .55; }
+}
