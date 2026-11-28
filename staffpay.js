@@ -152,14 +152,14 @@ function staffListBox(a) {
         ${S.staffShowAway ? staffGroups(away).flatMap(([, list]) => list).map(staffRow).join('') : ''}` : ''}
     </div></section>`;
   function staffRow(p) { return `<div class="st-row st-click ${p.inactive ? 'away' : ''}" data-act="staffEdOpen" data-name="${esc(p.name)}">
-        <span><button class="link-btn" data-act="staffEdOpen" data-name="${esc(p.name)}">${esc(p.name)}</button>${p.role || p.roleText ? `<span class="muted small st-role">${esc(p.role || p.roleText)}${staffAlso(p.name) ? ' · ' + esc(staffAlso(p.name)) : ''}</span>` : '<span class="small st-role tbd">No role picked</span>'}</span>
-        <span>${p.phone ? `<a href="tel:${esc(p.phone.replace(/[^\d+]/g, ''))}">${esc(p.phone)}</a>` : '<span class="tbd">None</span>'}</span>
+        <span class="st-name"><button class="link-btn" data-act="staffEdOpen" data-name="${esc(p.name)}">${esc(p.name)}</button>${p.role || p.roleText ? `<span class="muted small st-role">${esc(p.role || p.roleText)}${staffAlso(p.name) ? ' · ' + esc(staffAlso(p.name)) : ''}</span>` : '<span class="small st-role tbd">No role picked</span>'}</span>
+        <span class="st-phone">${p.phone ? `<a href="tel:${esc(p.phone.replace(/[^\d+]/g, ''))}">${esc(p.phone)}</a>` : '<span class="tbd">None</span>'}</span>
         <span class="st-email">${p.email ? esc(p.email) : '<span class="tbd">None</span>'}</span>
-        ${showPortal ? `<span class="c">${p.account ? '<span class="st-check" title="Staff Portal account set up">✓</span>' : '<span class="muted" title="No Staff Portal account yet">–</span>'}</span>` : ''}
-        ${showW9 ? `<span class="c">${p.w9 && p.w9.on ? `<span class="st-check" title="${p.w9.paper ? 'Paper W-9 received ' + esc(p.w9.date) : 'W-9 on file since ' + esc(p.w9.date) + ' (Payroll Docs → ' + esc(p.name) + ')'}">✓</span>`
+        ${showPortal ? `<span class="c st-portal">${p.account ? '<span class="st-check" title="Staff Portal account set up">✓</span>' : '<span class="muted" title="No Staff Portal account yet">–</span>'}</span>` : ''}
+        ${showW9 ? `<span class="c st-w9">${p.w9 && p.w9.on ? `<span class="st-check" title="${p.w9.paper ? 'Paper W-9 received ' + esc(p.w9.date) : 'W-9 on file since ' + esc(p.w9.date) + ' (Payroll Docs → ' + esc(p.name) + ')'}">✓</span>`
           : p.role === 'Volunteer' ? '<span class="muted" title="Volunteers don’t need a W-9">–</span>' : '<span class="muted" title="No W-9 yet">–</span>'}</span>` : ''}
         ${bar(p)}
-        ${fbCell(p.name)}
+        ${fbCell(p.name).replace('class="c', 'class="st-fb c')}
       </div>`; }
 }
 /* ---------- Academy Week Pay (the Staff page's right column, top) ----------
@@ -901,7 +901,7 @@ function stfAvailBox(co, days) {
         ${co.staffingUrl ? `<a class="btn tiny" href="${esc(co.staffingUrl)}" target="_blank" rel="noopener" data-name="${esc(key)} Staffing">Staffing tab ↗</a>` : ''}</span></div>
     <div class="stf-av-body">${left}<div class="stf-av-main">
     <div class="av-grid" style="--n:${days.length}">
-      <span></span>${days.map(d => `<span class="av-h">${esc(shortMd(d.date))}<span class="muted small">${count(d)} available</span></span>`).join('')}
+      <span></span>${days.map(d => `<span class="av-h"><span class="off-phone">${esc(shortMd(d.date))}</span><span class="on-phone">${esc(parseIso(d.date).toLocaleDateString('en-US', { weekday: 'short' }))}<br>${parseIso(d.date).getDate()}</span><span class="muted small"><span class="off-phone">${count(d)} available</span><span class="on-phone">${count(d)} ✓</span></span></span>`).join('')}
       ${rows}
     </div>
     ${hide && !shown.length ? '<p class="empty">Nobody has said they’re available yet.</p>' : ''}</div>${right}</div></section>`;

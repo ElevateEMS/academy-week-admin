@@ -2835,3 +2835,36 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
   .sched-row > .row-tools { grid-area: tools; }
   .row-tools .x { opacity: .55; }
 }
+
+/* ---------- Phones: Staff (Directory rows as small blocks; Availability fits; Schedule days stacked) ---------- */
+@media (max-width: 600px) {
+  .staff-table .st-head { display: none; }
+  .staff-table .st-row, .staff-table.no-portal .st-row, .staff-table.no-w9 .st-row, .staff-table.no-portal.no-w9 .st-row {
+    grid-template-columns: auto auto minmax(0, 1fr); grid-template-areas: "name name phone" "email email email" "portal w9 yr" "fb fb fb"; gap: 4px 12px; padding: 12px 2px; }
+  .st-row > .st-name { grid-area: name; }
+  .st-row > .st-phone { grid-area: phone; text-align: right; }
+  .st-row > .st-email { grid-area: email; font-size: 14px; color: var(--muted); }
+  .st-row > .st-portal { grid-area: portal; text-align: left; font-size: 13px; }
+  .st-row > .st-w9 { grid-area: w9; text-align: left; font-size: 13px; }
+  .st-row > .st-portal::before { content: 'Portal '; color: var(--muted); }
+  .st-row > .st-w9::before { content: 'W-9 '; color: var(--muted); }
+  .st-row > .yr { grid-area: yr; }
+  .st-row > .yr .yr-bar { max-width: 100%; }
+  .st-row > .st-fb { grid-area: fb; text-align: left; font-size: 13px; }
+  .st-row > .st-fb:not(:has(button))::before { content: 'Feedback '; color: var(--muted); }
+  /* Availability */
+  .stf-av-head { justify-content: space-between; }
+  .stf-av-head .head-actions { position: static; }
+  .stf-av-body { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .stf-side { grid-template-columns: 1fr 1fr; }
+  .stf-side:empty { display: none; }
+  .stf-card { padding: 8px 10px; }
+  .stf-card b { font-size: 19px; }
+  .av-grid { grid-template-columns: minmax(0, 1fr) repeat(var(--n), 46px); gap: 4px 5px; width: 100%; }
+  .av-h { font-size: 12px; line-height: 1.25; }
+  .av-name { font-size: 14px; overflow-wrap: anywhere; }
+  .av-cell { height: 38px; }
+  .av-pen { opacity: .45; }
+  /* Schedule: one day after another */
+  .stf-week { grid-template-columns: minmax(0, 1fr); overflow: visible; }
+}
