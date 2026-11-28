@@ -2805,8 +2805,6 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
   .phone-cols th.pc-on { white-space: normal; }
 }
 
-/* Test Bank: All questions → Not used filter */
-.btn.tiny.tb-unused.on { background: var(--taupe-dark); border-color: var(--taupe-dark); color: #fff; }
 
 /* Test Bank: icon buttons (preview by the title; quiz ⊕/⊖ and exam sheet by the pencil) */
 .tb-head h2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -2818,3 +2816,10 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 .copy-btn.tb-ib.on svg { fill: rgba(224, 164, 58, .25); }
 .tb-card-btns { gap: 4px; }
 @media (max-width: 600px) { .copy-btn.tb-ib, .copy-btn.tb-pv, .tb-card-btns .copy-btn { width: 38px; height: 38px; } }
+
+/* Test Bank: All questions filter (All · On quiz · On Module N exam · Not used) */
+.tb-flt { display: inline-flex; flex-wrap: wrap; gap: 2px; background: var(--blush-soft); border-radius: 999px; padding: 3px; margin: 0 0 12px; }
+.tb-flt button { border: 0; background: none; border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; }
+.tb-flt button span { font-size: 12px; opacity: .8; margin-left: 2px; }
+.tb-flt button.on { background: var(--paper); color: var(--ink); font-weight: 500; box-shadow: var(--shadow); }
+@media (max-width: 600px) { .tb-flt { border-radius: 14px; } .tb-flt button { min-height: 34px; } }
