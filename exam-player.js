@@ -128,7 +128,7 @@ const ExamPlayer = (() => {
         <button class="xp-btn primary f-next" data-x="next" ${!last ? '' : 'disabled'} aria-label="Next question">${lbl('NEXT →', '→')}</button>`;
     return `<div class="xp ${st.hide ? 'menu-hidden' : ''} ${sim() ? 'no-list' : ''}">
       <header class="xp-head"><div class="xp-head-in">
-        <div class="xp-titles"><div class="xp-title">${esc(c.title)}${c.preview ? ' <span class="xp-pv">Preview</span>' : ''}</div><div class="xp-of">Question ${st.i + 1}${sim() ? '' : ' of ' + n}</div></div>${time}</div>
+        <div class="xp-titles"><div class="xp-title">${esc(c.title)}${c.preview ? ' <span class="xp-pv">Preview</span>' : ''}</div><div class="xp-of">Question ${st.i + 1}${sim() ? '' : ' of ' + n}</div></div><span class="xp-head-r">${time}${c.preview ? '<button class="xp-pvx" data-x="pvx" title="Leave the preview" aria-label="Leave the preview">×</button>' : ''}</span></div>
         ${st.hide ? `<button class="xp-show" data-x="menu">SHOW MENU</button>` : `<nav class="xp-tools" style="--n:${tools.filter(t => t[0] !== 'qs').length}">${tools.map(([k, ic, l, ph]) =>
           `<button data-x="${k}" class="${(k === 'flag' ? flagged : k === 'qs' ? st.pop === 'qs' : st.tools[k]) ? 'on' : ''} t-${k}">${ic}${lbl(l, ph)}</button>`).join('')}</nav>`}
       </header>
@@ -141,7 +141,7 @@ const ExamPlayer = (() => {
         ${docked().length ? `<aside class="xp-dock">${docked().map(toolView).join('')}</aside>` : ''}
       </div>
       <footer class="xp-foot">${foot}</footer>
-      ${['calc', 'notes'].filter(k => st.tools[k] && st.at[k]).map(toolView).join('')}${st.pop === 'confirm' ? confirmView() : st.pop === 'qs' ? qsView() : ''}
+      ${['calc', 'notes'].filter(k => st.tools[k] && st.at[k]).map(toolView).join('')}${st.pop === 'confirm' ? confirmView() : st.pop === 'qs' ? qsView() : st.pop === 'pvx' ? pvxView() : ''}
     </div>`;
   }
   function questionView(q) {
@@ -220,6 +220,10 @@ const ExamPlayer = (() => {
         return `<button class="${j === st.i ? 'cur' : ''} ${r ? (r.ok ? 'ok' : 'no') : answered(x) ? 'done' : ''} ${st.flags.has(x.id) ? 'fl' : ''}" data-x="go" data-i="${j}">${j + 1}</button>`; }).join('')}</div>
       ${study() ? `<button class="xp-btn xp-sheet-end" data-x="submit">END SESSION</button>` : ''}</div></div>`;
   }
+  // Admin's preview only: leave without submitting (students have no × and finish through Submit).
+  const pvxView = () => `<div class="xp-veil"><div class="xp-confirm"><h2>Leave the preview?</h2>
+    <p>Students don’t have this button. Leaving cancels this preview test; nothing is saved.</p>
+    <div class="xp-intro-btns"><button class="xp-btn" data-x="pop">Keep going</button><button class="xp-btn primary" data-x="pvleave">Leave preview</button></div></div></div>`;
   function confirmView() {
     if (sim()) return `<div class="xp-veil"><div class="xp-confirm"><h2>End the simulation now?</h2>
         <p>It’s scored on the ${st.i} question${st.i === 1 ? '' : 's'} you’ve sent so far. Fewer than 70 counts as not passed.</p>
@@ -239,11 +243,12 @@ const ExamPlayer = (() => {
   function doneView() {
     const r = st.result || {}, c = st.cfg;
     if (st.sending) return `<div class="xp-intro"><div class="xp-intro-card"><h1>${c.mode ? 'Scoring…' : 'Submitting…'}</h1></div></div>`;
-    const rev = Array.isArray(r.review) ? r.review : null, missed = rev ? rev.filter(x => !x.ok) : [];
+    // Module exams: students get their score only, and so does the preview (it shows exactly what they see).
+    const rev = Array.isArray(r.review) && !(c.kind === 'exam' && !c.mode) ? r.review : null, missed = rev ? rev.filter(x => !x.ok) : [];
     const tab = st.revTab || 'missed', list = rev ? (tab === 'missed' ? missed : rev) : [];
     const byId = Object.fromEntries(st.qs.map(q => [q.id, q]));
     // Module exams: students only get their score; the review shows in Admin's preview only.
-    const revHead = c.kind === 'exam' && !c.mode ? 'Review (preview only: students only see their score)' : c.mode ? 'Review' : 'Review your answers';
+    const revHead = c.mode ? 'Review' : 'Review your answers';
     return `<div class="xp-intro"><div class="xp-intro-card ${rev ? 'wide' : ''}">
       ${c.preview ? `<p class="xp-preview-tag">Preview: ${c.mode ? 'kept in Past attempts until this page reloads. Nothing is saved.' : 'nothing was saved.'}</p>` : ''}
       <h1>${esc(c.title)}</h1>
@@ -326,6 +331,8 @@ const ExamPlayer = (() => {
     e.preventDefault();
     if (x === 'start') { if (st.cfg.kind !== 'exam' || st.agree) start(); return; }
     if (x === 'quit') { const done = st.cfg.onClose; close(); if (done) done(); return; }
+    if (x === 'pvx') { st.pop = 'pvx'; draw(); return; }
+    if (x === 'pvleave') { const done = st.cfg.onClose; close(); if (done) done(); return; }
     if (x === 'rev') { st.revTab = b.dataset.t; draw(); return; }
     if (x === 'check') { check(); return; }
     if (x === 'simnext') { simNext(); return; }

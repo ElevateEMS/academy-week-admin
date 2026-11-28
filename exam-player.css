@@ -398,3 +398,9 @@ body.pr-open { overflow: hidden; }
 }
 .pr-legend .dash { width: 16px; border-top: 2px dashed #3c9a63; margin-left: 10px; display: inline-block; }
 .pr-legend { flex-wrap: wrap; }
+
+/* Admin preview: × to leave without submitting (students never see it) */
+.xp-head-r { display: flex; align-items: center; gap: 10px; }
+.xp-pvx { width: 38px; height: 38px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .16); color: #fff; font-size: 24px; line-height: 1; cursor: pointer; }
+.xp-pvx:hover { background: rgba(255, 255, 255, .3); }
+@media (max-width: 600px) { .xp-pvx { width: 34px; height: 34px; font-size: 21px; } .xp-head-r { gap: 8px; } }
