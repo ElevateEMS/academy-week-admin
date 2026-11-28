@@ -129,8 +129,14 @@ function tbMain() {
   const tab = tabs.some(([k]) => k === t.tab) ? t.tab : 'quiz';
   const ids = Object.keys(q).filter(id => !q[id].deleted);
   const inQuiz = new Set(set ? set.qids : []);
-  const counts = { quiz: inQuiz.size, spec: ids.filter(id => q[id].kind === 'specialty').length, all: ids.filter(id => q[id].kind === 'bank').length };
-  let list = tab === 'quiz' ? (set ? set.qids.filter(id => q[id]) : []) : ids.filter(id => q[id].kind === (tab === 'spec' ? 'specialty' : 'bank')).sort((a, b) => (q[a].order || 0) - (q[b].order || 0));
+  const counts = { quiz: inQuiz.size, spec: ids.filter(id => q[id].kind === 'specialty').length, all: ids.length };
+  // All questions = everything in the chapter: quiz questions, then the test bank, then the specialty case (Part 1–5).
+  const grp = id => ({ quiz: 0, bank: 1, specialty: 2 }[q[id].kind] ?? 1), ord = id => q[id].kind === 'specialty' ? (q[id].part || 0) : (q[id].order || 0);
+  const exQ = new Set((tbExamSet(cid) || {}).qids || []), unused = id => !inQuiz.has(id) && !exQ.has(id);
+  const nUnused = ids.filter(unused).length, onlyUnused = tab === 'all' && t.unused;
+  let list = tab === 'quiz' ? (set ? set.qids.filter(id => q[id]) : [])
+    : tab === 'spec' ? ids.filter(id => q[id].kind === 'specialty').sort((a, b) => ord(a) - ord(b))
+    : ids.filter(id => !onlyUnused || unused(id)).sort((a, b) => grp(a) - grp(b) || ord(a) - ord(b));
   const find = t.q.trim().toLowerCase();
   if (find) list = list.filter(id => (tbPlain(q[id].stem) + ' ' + q[id].choices.map(tbPlain).join(' ')).toLowerCase().includes(find));
   const spec = set ? set.qids.filter(id => (q[id] || {}).kind === 'specialty').length : 0;
@@ -140,10 +146,10 @@ function tbMain() {
   return `<div class="tb-head"><div><h2>${other ? '' : 'Chapter ' + Number(cid) + ' · '}${esc(tbTitle(cid))}</h2>${ch.module ? `<span class="muted small">Module ${ch.module}</span>` : ''}</div><div class="tb-head-right">${counter}${pv}</div></div>
     ${set && set.intro ? `<p class="tb-intro">${esc(set.intro).replace(/\n/g, '<br>')}</p>` : ''}
     <div class="tb-bar"><nav class="tb-tabs">${tabs.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-act="tbTab" data-tab="${k}">${l} <span>${counts[k]}</span></button>`).join('')}</nav>
-      <span class="tb-bar-right">${t.newQ ? '' : `<button class="btn tiny" data-act="tbNew" data-ch="${cid}">+ New question</button>`}<input class="tb-find" id="tb-find" placeholder="Search this chapter" value="${esc(t.q)}" autocomplete="off"></span></div>
+      <span class="tb-bar-right">${tab === 'all' ? `<button class="btn tiny tb-unused ${onlyUnused ? 'on' : ''}" data-act="tbUnused" aria-pressed="${onlyUnused}" title="Only questions that aren’t on the quiz or the module exam">Not used (${nUnused})</button>` : ''}${t.newQ ? '' : `<button class="btn tiny" data-act="tbNew" data-ch="${cid}">+ New question</button>`}<input class="tb-find" id="tb-find" placeholder="Search this chapter" value="${esc(t.q)}" autocomplete="off"></span></div>
     ${t.newQ && t.newQ.ch === cid ? tbNewForm(cid) : ''}
     ${tab === 'spec' ? tbCaseHead(cid) : ''}
-    <div class="tb-cards">${list.map((id, i) => tbCard(cid, id, q[id], { n: tab === 'quiz' ? i + 1 : null, inQuiz: inQuiz.has(id), tab, spec })).join('') || `<p class="muted">${find ? 'Nothing matches.' : 'None.'}</p>`}</div>`;
+    <div class="tb-cards">${list.map((id, i) => tbCard(cid, id, q[id], { n: tab === 'quiz' ? i + 1 : null, inQuiz: inQuiz.has(id), tab, spec })).join('') || `<p class="muted">${find ? 'Nothing matches.' : onlyUnused ? 'Every question here is on the quiz or the module exam.' : 'None.'}</p>`}</div>`;
 }
 
 /* ---------- One question ---------- */
@@ -643,6 +649,7 @@ async function tbAct(a, el) {
   switch (a) {
     case 'tbCh': t.ch = d.ch; pref('tbCh', d.ch); t.q = ''; t.edit = t.ask = t.pick = null; render(); window.scrollTo(0, 0); tbSideToCurrent(); return true;
     case 'tbFold': { const f = tbFolded(), m = Number(d.m); f.has(m) ? f.delete(m) : f.add(m); pref('tbFold', [...f].join(',')); render(); return true; }
+    case 'tbUnused': t.unused = !t.unused; render(); return true;
     case 'tbTab': t.tab = d.tab; pref('tbTab', d.tab); t.ask = t.pick = null; render(); return true;
     case 'tbAsk': { const q = chq(); if (!q || (q.correct || []).length === 1 && q.correct[0] === Number(d.i)) return true; t.ask = { key: d.ch + '/' + d.q, ch: d.ch, q: d.q, i: Number(d.i) }; t.pick = null; render(); return true; }
     case 'tbAskNo': t.ask = null; render(); return true;

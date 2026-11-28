@@ -2804,3 +2804,6 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
   .phone-cols .psy-col.pc-on { text-align: center; }
   .phone-cols th.pc-on { white-space: normal; }
 }
+
+/* Test Bank: All questions → Not used filter */
+.btn.tiny.tb-unused.on { background: var(--taupe-dark); border-color: var(--taupe-dark); color: #fff; }
