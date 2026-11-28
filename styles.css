@@ -2688,3 +2688,57 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 .tb-mod-btn:hover { background: var(--blush-soft); }
 .tb-mod-btn .tb-ch-done { margin-left: auto; }
 .tb-caret { width: 12px; font-size: 11px; color: var(--muted); }
+
+/* ---------- Phones (iPhone): one-row header with ☰, folder tabs that fit, full-screen pop-ups ---------- */
+.nav-burger, .on-phone, .on-phone-flex { display: none; }
+.nav-panel { background: var(--paper); width: min(340px, 88vw); height: 100%; display: flex; flex-direction: column; box-shadow: -10px 0 40px rgba(var(--ink-rgb), .2); justify-self: end; }
+.nav-head { display: flex; align-items: center; justify-content: space-between; padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px 20px; border-bottom: 1px solid var(--line-soft); }
+.nav-head b { font-family: var(--serif); font-size: 24px; font-weight: 600; }
+.nav-body { overflow-y: auto; padding: 4px 12px calc(24px + env(safe-area-inset-bottom, 0px)); }
+.nav-label { font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 16px 8px 4px; }
+.nav-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 48px; padding: 8px; border: 0; background: none; border-radius: 12px; font: inherit; font-size: 16px; color: var(--ink); text-align: left; cursor: pointer; }
+.nav-row:hover, .nav-row.on { background: var(--blush-soft); }
+.nav-row.on { font-weight: 500; }
+.nav-ic { width: 26px; height: 26px; display: grid; place-items: center; flex-shrink: 0; color: var(--taupe-dark); }
+.nav-ic svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.nav-ic img { width: 26px; height: 26px; }
+.nav-cohort { display: flex; gap: 8px; align-items: center; padding: 0 8px; }
+.nav-cohort select { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); }
+.aw-phone-switch { margin: 14px auto 0; width: fit-content; background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: 3px; gap: 2px; box-shadow: var(--shadow); }
+.aw-phone-switch button { border: 0; background: none; border-radius: 999px; padding: 8px 18px; font: inherit; font-size: 14px; color: var(--muted); cursor: pointer; }
+.aw-phone-switch button.on { background: var(--taupe-dark); color: #fff; }
+@media (max-width: 600px) {
+  html, body { overflow-x: clip; } /* (nothing can make the page wider than the phone) */
+  .off-phone { display: none !important; }
+  .on-phone { display: inline; }
+  .on-phone-flex { display: flex; }
+  /* Header: logo + Admin · ‹ cohort › · ☰, then the page title (or the folder tabs) */
+  .top { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "left menu" "title title"; gap: 6px 10px; padding: 10px 14px 6px; }
+  .top .head-left { grid-area: left; flex-wrap: nowrap; gap: 6px; }
+  .top .page-title { grid-area: title; min-width: 0; }
+  .top .icons { grid-area: menu; }
+  .top .icons > :not(.nav-burger) { display: none !important; }
+  .top .nav-burger { display: inline-flex; width: 44px; height: 44px; }
+  .brand b { font-size: 20px; }
+  .brand img { width: 34px; height: 34px; }
+  .top .brand { padding: 4px 8px 4px 4px; }
+  .top .section-switch button { padding: 10px 14px 11px; font-size: 14.5px; }
+  /* Pop-ups: full screen, the title bar stays put while the rest scrolls */
+  .overlay { padding: 0; place-items: stretch; grid-template-columns: minmax(0, 1fr); }
+  .overlay > .modal { width: 100% !important; max-width: 100vw; } /* (beats each pop-up's own desktop width) */
+  .modal { width: 100%; max-width: none; height: 100dvh; max-height: 100dvh; border-radius: 0; min-height: 0; }
+  .modal-body { flex: 1 1 auto; min-height: 0; }
+  .drawer, .drawer.wide { width: 100%; height: 100dvh; }
+  .modal-head, .drawer-head { padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px 16px; gap: 10px; flex-wrap: wrap; }
+  .modal-head h2, .drawer-head h2 { font-size: 21px; min-width: 0; }
+  .modal-body, .drawer-body { padding: 0 16px calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .x.big { min-width: 44px; min-height: 44px; }
+  /* Academy Week's day strip fits the screen (every day in view) */
+  .daystrip { width: 100%; }
+  .daystrip button { flex: 1 1 0; min-width: 0; padding: 6px 2px 10px; }
+  .daystrip b { font-size: 20px; }
+  .daystrip small { font-size: 9.5px; letter-spacing: .03em; }
+  .daystrip b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .daystrip button.phase { flex-grow: 1.5; }
+  .daystrip button.phase b { font-size: 13.5px; line-height: 1.9; }
+}

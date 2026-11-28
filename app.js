@@ -737,6 +737,7 @@ function render() {
 }
 
 const ICONS = {
+  burger: '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
   day: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/><circle cx="12" cy="15" r="1.6" fill="currentColor" stroke="none"/></svg>',
   week: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M8 3v4M16 3v4M3 10h18M9 10v10M15 10v10"/></svg>',
   staff: '<svg viewBox="0 0 24 24"><circle cx="12" cy="7.6" r="3.4"/><path d="M5.2 20c.8-3.9 3.5-6.2 6.8-6.2s6 2.3 6.8 6.2"/><path d="M10.4 16.6l1.6 1.6 1.6-1.6"/></svg>',
@@ -780,7 +781,7 @@ const COHORT_VIEWS = ['students', 'course', 'day', 'week', 'schedule'];
 function sectionSwitch() {
   const side = S.view === 'students' ? 'students' : S.view === 'course' ? 'course' : 'aw';
   return `<div class="side-switch section-switch" role="group" aria-label="Course Details, Students or Academy Week">
-    <button class="${side === 'course' ? 'on' : ''}" data-act="side" data-s="course">Course Details</button>
+    <button class="${side === 'course' ? 'on' : ''}" data-act="side" data-s="course"><span class="off-phone">Course Details</span><span class="on-phone">Course</span></button>
     <button class="${side === 'students' ? 'on' : 'stu-pop'}" data-act="side" data-s="students">Students</button>
     <button class="${side === 'aw' ? 'on' : ''}" data-act="side" data-s="aw">Academy Week</button></div>`;
 }
@@ -816,18 +817,21 @@ function shell() {
       ${(S.view === 'admin' ? adminHeaderLinks() : S.view === 'staff' ? staffTabs() : (aw ? icon('schedule', 'Schedule') + icon('day', 'Day') + icon('week', 'The Week') : ''))
         // Admin, Staff and Test Bank pages: the Test Bank and Staff buttons. (A cohort's pages: Students is in the middle switch.)
         + (['admin', 'staff', 'testbank'].includes(S.view) ? named('testbank', 'Test Bank', 'Test Bank: quiz and exam questions, with the right answers') + named('staff', 'Staff', 'Staff: pay, timesheets, the staff list') : '')}
+      <button class="icon-btn nav-burger" data-act="navOpen" aria-label="Menu">${ICONS.burger}</button>
       <div class="menu-wrap">
         <button class="icon-btn ${S.menuOpen || S.view === 'settings' ? 'on' : ''}" data-act="menu" title="Settings" aria-label="Settings">${ICONS.settings}</button>
         ${S.menuOpen ? menu() : ''}
       </div>
     </nav>
   </header>
+  ${aw ? awPhoneSwitch() : ''}
   <main class="wrap">
     ${offlineBar()}
     ${S.sheetErr ? `<div class="alert">Couldn’t read the Google Sheet: ${esc(S.sheetErr)} <button class="btn small" data-act="refresh">Try again</button></div>` : ''}
     ${COHORT_VIEWS.includes(S.view) ? removedNote() : ''}${{ admin: adminView, staff: staffView, testbank: testBankView, course: courseView, day: dayView, week: weekView, schedule: scheduleView, students: studentsView, settings: settingsView }[S.view]()}
   </main>
   ${S.open ? drawer() : ''}
+  ${S.navOpen ? navPanel() : ''}
   ${S.shareOpen ? shareModal() : ''}
   ${S.evalQr ? evalQrModal() : ''}
   ${S.fbOpen ? fbModal() : ''}
@@ -890,6 +894,33 @@ function cohortSteps() {
 // "Show former & test cohorts" at the bottom of its list (they're hidden, not removed: the app still uses them).
 const isTestCohort = key => /^(test|qa)\b/i.test(key);
 const isOldCohort = c => /former/i.test(c.status || '') || isTestCohort(c.key);
+// Phones: Day · Week · Schedule as a small switch under the section tabs (on desktop they're header icons).
+function awPhoneSwitch() {
+  return `<div class="aw-phone-switch on-phone-flex" role="group" aria-label="Academy Week view">${[['day', 'Day'], ['week', 'Week'], ['schedule', 'Schedule']]
+    .map(([v, l]) => `<button class="${S.view === v ? 'on' : ''}" data-act="view" data-v="${v}">${l}</button>`).join('')}</div>`;
+}
+// Phones: ☰ opens this panel instead of the header icons and the gear menu (desktop never shows ☰).
+function navPanel() {
+  const row = (act, label, icon, attrs = '', on = false) => `<button class="nav-row ${on ? 'on' : ''}" data-act="${act}" ${attrs}><span class="nav-ic">${icon || ''}</span><span>${label}</span></button>`;
+  const opt = c => `<option value="${esc(c.key)}" ${c.key === S.cohortKey ? 'selected' : ''}>${esc(c.key)}</option>`;
+  const cohorts = S.cohorts.filter(c => !isOldCohort(c) || c.key === S.cohortKey);
+  const links = S.view === 'admin' && typeof adminLinks === 'function'
+    ? row('qlOpen', 'Quick Log', typeof RECEIPT_ICON !== 'undefined' ? RECEIPT_ICON : '') + adminLinks().map(l => row('adminOpen', esc(l.name), linkIcon(l), `data-id="${esc(l.id)}"`)).join('') : '';
+  const staff = S.view === 'staff' && typeof QR_ICON !== 'undefined'
+    ? row('staffQrOpen', 'Staff Portal link and QR code', QR_ICON) + row('payLink', 'Staff Directory', PEOPLE_ICON, 'data-k="dir"') + row('payLink', 'Payroll Documents', LINK_ICONS.folder, 'data-k="docs"') : '';
+  return `<div class="overlay side nav-overlay" data-act="navClose"><aside class="nav-panel" data-stop role="dialog" aria-label="Menu">
+    <div class="nav-head"><b>Menu</b><button class="x big" data-act="navClose" aria-label="Close">×</button></div>
+    <div class="nav-body">
+      <p class="nav-label">Pages</p>
+      ${row('view', 'Admin', `<img src="logo.png" alt="">`, 'data-v="admin"', S.view === 'admin')}${row('view', 'Test Bank', ICONS.testbank, 'data-v="testbank"', S.view === 'testbank')}${row('view', 'Staff', ICONS.staff, 'data-v="staff"', S.view === 'staff')}
+      <p class="nav-label">Cohort</p>
+      <div class="nav-cohort"><select id="navCohortSel" data-change="cohort" aria-label="Cohort">${cohorts.map(opt).join('')}</select><button class="btn small" data-act="newCohortOpen">+ New</button></div>
+      ${links ? `<p class="nav-label">Quick links</p>${links}` : ''}
+      ${staff ? `<p class="nav-label">Staff links</p>${staff}` : ''}
+      <p class="nav-label">More</p>
+      ${row('view', 'Settings', ICONS.settings, 'data-v="settings"', S.view === 'settings')}${row('refresh', S.loading ? 'Loading…' : 'Refresh from the Google Sheet', '')}${row('signout', `Sign out <span class="muted small">${esc(S.user.email)}</span>`, '')}
+    </div></aside></div>`;
+}
 function menu() {
   const opt = c => `<option value="${esc(c.key)}" ${c.key === S.cohortKey ? 'selected' : ''}>${esc(c.key)}${c.status && !/active/i.test(c.status) ? ' (' + esc(c.status) + ')' : ''}</option>`;
   const main = S.cohorts.filter(c => !isOldCohort(c));
@@ -3779,7 +3810,7 @@ document.addEventListener('focusout', e => {
 
 document.addEventListener('change', async e => {
   const t = e.target;
-  if (t.dataset.change === 'cohort') { S.menuOpen = false; selectCohort(t.value); return; }
+  if (t.dataset.change === 'cohort') { S.menuOpen = false; S.navOpen = false; selectCohort(t.value); return; }
   if (t.dataset.change === 'cellSel') { setCells(t.dataset.sid, { [t.dataset.l]: t.value }); return; } // a roster dropdown (Students page)
   if (['candField', 'candScen', 'candEval'].includes(t.dataset.change)) { // an Additional Psychomotor Exam Candidate's info
     const r = candRow(t.dataset.row); if (!r) return;
@@ -3836,7 +3867,8 @@ document.addEventListener('keydown', e => {
     if (S.cellEd && !S.emailStu) { cellEdClose(); return; }
     if (S.renameAsk) { if (!S.renameBusy) { if (S.renameConfirm) { S.renameConfirm = false; render(); } else renameClose(); } return; }
     if (S.statusAsk) { if (!S.statusAsk.busy) { S.statusAsk = null; render(); } return; }
-    if (S.adminPanel) S.adminPanel = null; // (the link panel sits on top of whatever opened it)
+    if (S.navOpen) S.navOpen = false;
+    else if (S.adminPanel) S.adminPanel = null; // (the link panel sits on top of whatever opened it)
     else if (S.datePick) S.datePick = null;
     else if (S.dueEd) { S.dueEd = null; delete S.drafts['due-date']; }
     else if (emailEscape()) { /* closed an email pop-up */ }
@@ -3885,12 +3917,15 @@ document.addEventListener('click', e => {
 
 async function act(a, el = {}, e) {
   const d = el.dataset || {};
+  if (S.navOpen && el.closest && el.closest('.nav-panel') && a !== 'navClose') S.navOpen = false; // (picking anything in the ☰ menu closes it)
   const n = schedDay(); // (only the Schedule actions below use n)
   try {
     switch (a) {
       case 'signin': await Store.signIn(); break;
       case 'signout': S.menuOpen = false; await Store.signOut(); break;
       case 'menu': S.menuOpen = !S.menuOpen; S.showOld = false; render(); break;
+      case 'navOpen': S.navOpen = true; render(); break;
+      case 'navClose': S.navOpen = false; render(); break;
       case 'toggleOld': S.showOld = !S.showOld; render(); break;
       case 'schMenu': S.schMenu = !S.schMenu; render(); break;
       case 'refresh': S.menuOpen = false; await loadSheet(); break;
