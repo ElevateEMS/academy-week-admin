@@ -2641,6 +2641,9 @@ function awStudentsView() {
   const pre = false, filter = S.filter;
   // Peer evaluation results (once any are in): a column, a pop-up section, and the suggestions card.
   const peers = peerStats(), peerEvals = (S.evals || []).filter(e => e.kind === 'peer'), hasPeer = peerEvals.length > 0;
+  const awCols = pre ? [['textbook', 'Textbook'], ['next', 'Next'], ['final', 'Final'], ['orient', 'Orientation'], ['due', 'Due']]
+    : [['pc', 'Patient contacts'], ['skills', 'Skills'], ['psy', 'Psychomotor'], ['awW', 'Last Class Paperwork'], ['dispo', 'Final Disposition'], ...(hasPeer ? [['peers', 'Peer evals']] : []), ['conduct', 'Conduct']];
+  const apk = phoneCol(pre ? 'awPre' : 'aw', awCols), o = k => k === apk ? ' pc-on' : '';
   const suggestions = peerEvals.filter(e => String(e.suggestions || '').trim()).sort((a, b) => String(a.at).localeCompare(String(b.at)));
   const flagged = everyone.filter(s => peers[s.name] && peers[s.name].zeroCount).length;
   const cf = courseFeedback(); // the Student Feedback form's course questions and comments
@@ -2681,28 +2684,34 @@ function awStudentsView() {
       </div></details>` : ''}
     ${fbPdfRow()}
   </section>` : ''}
-  <section class="box table-box">
-    <table class="roster aw-table ${pre ? 'enroll-table' : ''} ${hasPeer ? 'has-peer' : ''}">
-      <thead>${(rs => `<tr><th ${rs}>#</th><th ${rs}>Student</th>${pre ? '<th class="c">Textbook</th><th class="c">Next</th><th class="c">Final</th><th class="c">Orientation</th><th class="c">Due: Next / Final</th>'
-        : `<th class="c" ${rs}>Patient contacts</th><th class="c" ${rs}>Skills</th><th class="c psy-head psy-col" colspan="2"><button class="psy-head-btn" data-act="stationsOpen" title="Set stations: how many Medical and Trauma stations are running">Psychomotor Exam</button></th><th class="c" ${rs} title="${ROSTER_TIPS.awW}">Last Class Paperwork</th><th class="c" ${rs} title="${ROSTER_TIPS.dispo}">Final Disposition</th>`}${hasPeer ? `<th class="c" ${rs}>Peer evals</th>` : ''}<th class="c" ${rs}>Conduct</th></tr>
-      ${pre ? '' : '<tr class="sub-head"><th class="c psy-col">Medical</th><th class="c psy-col">Trauma</th></tr>'}`)(pre ? '' : 'rowspan="2"')}</thead>
+  ${phoneColChips(pre ? 'awPre' : 'aw', awCols, apk)}<section class="box table-box">
+    <table class="roster aw-table phone-cols ${pre ? 'enroll-table' : ''} ${hasPeer ? 'has-peer' : ''}">
+      <thead>${(rs => `<tr><th ${rs}>#</th><th ${rs}>Student</th>${pre ? `<th class="c${o('textbook')}" data-k="textbook">Textbook</th><th class="c${o('next')}" data-k="next">Next</th><th class="c${o('final')}" data-k="final">Final</th><th class="c${o('orient')}" data-k="orient">Orientation</th><th class="c${o('due')}" data-k="due">Due: Next / Final</th>`
+        : `<th class="c${o('pc')}" data-k="pc" ${rs}>Patient contacts</th><th class="c${o('skills')}" data-k="skills" ${rs}>Skills</th><th class="c psy-head psy-col${o('psy')}" data-k="psy" colspan="2"><button class="psy-head-btn" data-act="stationsOpen" title="Set stations: how many Medical and Trauma stations are running">Psychomotor Exam</button></th><th class="c${o('awW')}" data-k="awW" ${rs} title="${ROSTER_TIPS.awW}">Last Class Paperwork</th><th class="c${o('dispo')}" data-k="dispo" ${rs} title="${ROSTER_TIPS.dispo}">Final Disposition</th>`}${hasPeer ? `<th class="c${o('peers')}" data-k="peers" ${rs}>Peer evals</th>` : ''}<th class="c${o('conduct')}" data-k="conduct" ${rs}>Conduct</th></tr>
+      ${pre ? '' : `<tr class="sub-head"><th class="c psy-col${o('psy')}" data-k="psy">Medical</th><th class="c psy-col${o('psy')}" data-k="psy">Trauma</th></tr>`}`)(pre ? '' : 'rowspan="2"')}</thead>
       <tbody>${shown.map(s => `<tr class="${s.out ? 'out' : ''}" data-act="openStudent" data-sid="${s.sid}">
         <td class="muted">${s.out ? '' : all.indexOf(s) + 1}</td>
         <td>${nameCell(s)}${minorTag(s)}${/paused/i.test(s.status) ? ' <span class="tag">Paused</span>' : ''}${s.out ? ` <span class="tag">${outLabel(s)}</span>` : ''}${s.out ? '' : enrollTags(s, { enroll: pre })}</td>
-        ${pre ? (p => `<td class="c">${yes(p.textbook)}</td><td class="c">${yes(p.paidNext)}</td><td class="c">${yes(p.paidFinal)}</td>
-        <td class="c"><button class="cell-link" data-act="emLateOpen" data-sid="${p.sid}" title="Late enrollee: their own orientation">${p.orient ? monthDay(p.orient) + (p.late ? ' · ' + esc(p.time || 'time?') : '') : 'TBD'}</button></td>
-        <td class="c"><button class="cell-link" data-act="emExtOpen" data-sid="${p.sid}" title="Extension: different payment deadlines">${p.next ? monthDay(p.next) : 'TBD'} / ${p.final ? monthDay(p.final) : 'TBD'}</button></td>`)(emPerson(s))
-        : `<td class="c"><span class="pc-cell"><span></span>${pcStepper(s, { row: true })}${s.fixes ? `<span class="to-fix" data-part="fix" title="Open their patient contacts">To fix: ${s.fixes}</span>` : '<span></span>'}</span></td>
-        <td class="c" data-part="skills"><span class="status ${s.skill}">${skillLabel[s.skill]}</span>${s.skill === 'behind' && s.behind.length ? `<span class="muted small"> ${esc(s.behind.join(', '))}</span>` : ''}</td>
-        <td class="c psy-col">${rosterCell(s, 'psyMed')}</td><td class="c psy-col">${rosterCell(s, 'psyTrauma')}</td><td class="c">${rosterCell(s, 'awW')}</td><td class="c">${rosterCell(s, 'dispo')}</td>`}
-        ${hasPeer ? `<td class="c" data-part="peers">${peerCell(peers[s.name])}</td>` : ''}
-        <td class="c" data-part="attendance">${s.warns ? `<span class="badge">${s.warns}</span>` : '<span class="muted">–</span>'}</td>
+        ${pre ? (p => `<td class="c${o('textbook')}" data-k="textbook">${yes(p.textbook)}</td><td class="c${o('next')}" data-k="next">${yes(p.paidNext)}</td><td class="c${o('final')}" data-k="final">${yes(p.paidFinal)}</td>
+        <td class="c${o('orient')}" data-k="orient"><button class="cell-link" data-act="emLateOpen" data-sid="${p.sid}" title="Late enrollee: their own orientation">${p.orient ? monthDay(p.orient) + (p.late ? ' · ' + esc(p.time || 'time?') : '') : 'TBD'}</button></td>
+        <td class="c${o('due')}" data-k="due"><button class="cell-link" data-act="emExtOpen" data-sid="${p.sid}" title="Extension: different payment deadlines">${p.next ? monthDay(p.next) : 'TBD'} / ${p.final ? monthDay(p.final) : 'TBD'}</button></td>`)(emPerson(s))
+        : `<td class="c${o('pc')}" data-k="pc"><span class="pc-cell"><span></span>${pcStepper(s, { row: true })}${s.fixes ? `<span class="to-fix" data-part="fix" title="Open their patient contacts">To fix: ${s.fixes}</span>` : '<span></span>'}</span></td>
+        <td class="c${o('skills')}" data-k="skills" data-part="skills"><span class="status ${s.skill}">${skillLabel[s.skill]}</span>${s.skill === 'behind' && s.behind.length ? `<span class="muted small"> ${esc(s.behind.join(', '))}</span>` : ''}</td>
+        <td class="c psy-col${o('psy')}" data-k="psy">${rosterCell(s, 'psyMed')}</td><td class="c psy-col${o('psy')}" data-k="psy">${rosterCell(s, 'psyTrauma')}</td><td class="c${o('awW')}" data-k="awW">${rosterCell(s, 'awW')}</td><td class="c${o('dispo')}" data-k="dispo">${rosterCell(s, 'dispo')}</td>`}
+        ${hasPeer ? `<td class="c${o('peers')}" data-k="peers" data-part="peers">${peerCell(peers[s.name])}</td>` : ''}
+        <td class="c${o('conduct')}" data-k="conduct" data-part="attendance">${s.warns ? `<span class="badge">${s.warns}</span>` : '<span class="muted">–</span>'}</td>
       </tr>`).join('') || `<tr><td colspan="${(pre ? 8 : 9) + (hasPeer ? 1 : 0)}" class="empty">No students match.</td></tr>`}</tbody>
     </table>
   </section>
   ${psychExtras()}`;
 }
 
+// Phones: the Students tables show # · Student · one column, picked with these chips (remembered per view on this device).
+function phoneCol(view, cols) { const k = pref('phoneCol-' + view); return cols.some(([c]) => c === k) ? k : cols[0][0]; }
+function phoneColChips(view, cols, pick) {
+  return `<div class="phone-col-chips on-phone-flex" role="tablist" aria-label="Column to show">${cols.map(([k, l]) =>
+    `<button class="${k === pick ? 'on' : ''}" role="tab" aria-selected="${k === pick}" data-act="phoneCol" data-view="${view}" data-k="${k}">${String(l).replace(/<br>/g, ' ')}</button>`).join('')}</div>`;
+}
 // Under a name on the Students page (each one opens its pop-up): needs orientation date, late enrollee (the whole
 // course), make-up orientation (until it's happened), $ overdue (a deadline passed, box not ticked in the sheet),
 // $ extension (until the extended payments are ticked). From a month before Academy Week (enroll: false) only $ overdue.
@@ -2930,15 +2939,16 @@ function rosterStudentsView() {
   // Folded: % widths that fill the box. Open: px widths, wider than the box (scroll sideways; # and Student stay put).
   const cols = open ? `<col style="width:44px"><col style="width:240px">${ec.map(([, , w]) => `<col style="width:${w}px">`).join('')}${ROSTER_COLS.map(() => '<col style="width:112px">').join('')}`
     : `<col style="width:3%"><col style="width:17%">${ROSTER_COLS.map(([k]) => `<col style="width:${ROSTER_W[k]}%">`).join('')}`;
-  return `<section class="box table-box roster-box">
-    <table class="roster roster-main ${open ? 'enroll-open' : ''}">
+  const pk = phoneCol('roster', [...ec, ...ROSTER_COLS]), on = k => k === pk ? ' pc-on' : '';
+  return `${phoneColChips('roster', [...ec, ...ROSTER_COLS], pk)}<section class="box table-box roster-box">
+    <table class="roster roster-main phone-cols ${open ? 'enroll-open' : ''}">
       <colgroup>${cols}</colgroup>
-      <thead><tr><th>#</th><th>Student</th>${ec.map(([k, l]) => `<th class="${k === 'email' ? '' : 'c'} col-${k} enroll-col">${l}</th>`).join('')}${ROSTER_COLS.map(([k, l]) => `<th class="c col-${k}" title="${esc(ROSTER_TIPS[k] || '')}">${l}</th>`).join('')}</tr></thead>
+      <thead><tr><th>#</th><th>Student</th>${ec.map(([k, l]) => `<th class="${k === 'email' ? '' : 'c'} col-${k} enroll-col${on(k)}" data-k="${k}">${l}</th>`).join('')}${ROSTER_COLS.map(([k, l]) => `<th class="c col-${k}${on(k)}" data-k="${k}" title="${esc(ROSTER_TIPS[k] || '')}">${l}</th>`).join('')}</tr></thead>
       <tbody>${shown.map(s => `<tr class="${s.out ? 'out' : ''}">
         <td class="muted">${s.out ? '' : all.indexOf(s) + 1}</td>
-        <td class="r-name">${nameCell(s)}${minorTag(s)}${s.out ? ` <span class="tag">${outLabel(s)}</span>` : nameMarks(s)}</td>
-        ${ec.map(([k]) => `<td class="${k === 'email' ? '' : 'c'} col-${k} enroll-col">${enrollCell(s, k)}</td>`).join('')}
-        ${ROSTER_COLS.map(([k]) => `<td class="c col-${k}">${rosterCell(s, k)}</td>`).join('')}
+        <td class="r-name">${nameCell(s)}${minorTag(s)}${s.out ? ` <span class="tag">${outLabel(s)}</span>` : nameMarks(s)}${!s.out && enrollOverdue(s) ? '<span class="ph-dot on-phone" title="Something in Enrollment is overdue"></span>' : ''}</td>
+        ${ec.map(([k]) => `<td class="${k === 'email' ? '' : 'c'} col-${k} enroll-col${on(k)}" data-k="${k}">${enrollCell(s, k)}</td>`).join('')}
+        ${ROSTER_COLS.map(([k]) => `<td class="c col-${k}${on(k)}" data-k="${k}">${rosterCell(s, k)}</td>`).join('')}
       </tr>`).join('') || `<tr><td colspan="${ROSTER_COLS.length + ec.length + 2}" class="empty">No students match.</td></tr>`}</tbody>
     </table>
   </section>
@@ -3925,6 +3935,7 @@ async function act(a, el = {}, e) {
       case 'signout': S.menuOpen = false; await Store.signOut(); break;
       case 'menu': S.menuOpen = !S.menuOpen; S.showOld = false; render(); break;
       case 'navOpen': S.navOpen = true; render(); break;
+      case 'phoneCol': pref('phoneCol-' + d.view, d.k); render(); break;
       case 'navClose': S.navOpen = false; render(); break;
       case 'toggleOld': S.showOld = !S.showOld; render(); break;
       case 'schMenu': S.schMenu = !S.schMenu; render(); break;

@@ -2786,3 +2786,21 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
   .tb-main .tb-find { width: 100%; font-size: 16px; }
   .tb-case-label { flex-wrap: wrap; }
 }
+
+/* ---------- Phones: Students tables = # · Student · one column, picked with chips ---------- */
+.phone-col-chips { gap: 6px; overflow-x: auto; padding: 2px 2px 10px; margin: 0 0 6px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.phone-col-chips::-webkit-scrollbar { display: none; }
+.phone-col-chips button { flex: 0 0 auto; border: 1px solid var(--line); background: var(--paper); color: var(--ink); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; min-height: 36px; }
+.phone-col-chips button.on { background: var(--taupe-dark); border-color: var(--taupe-dark); color: #fff; }
+.ph-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rose, #c0392b); margin-left: 6px; vertical-align: 2px; }
+@media (max-width: 600px) {
+  .ph-dot.on-phone { display: inline-block; }
+  .phone-cols { width: 100% !important; min-width: 0 !important; table-layout: auto !important; }
+  .phone-cols col { width: auto !important; }
+  .phone-cols > * > tr > th[data-k]:not(.pc-on), .phone-cols > * > tr > td[data-k]:not(.pc-on) { display: none !important; }
+  .phone-cols th, .phone-cols td { position: static !important; } /* (no sticky # / Student needed when it all fits) */
+  .phone-cols td:first-child, .phone-cols th:first-child { width: 28px; }
+  .phone-cols td.pc-on, .phone-cols th.pc-on { text-align: right; padding-right: 10px; }
+  .phone-cols .psy-col.pc-on { text-align: center; }
+  .phone-cols th.pc-on { white-space: normal; }
+}
