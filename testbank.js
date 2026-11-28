@@ -142,8 +142,8 @@ function tbMain() {
   const spec = set ? set.qids.filter(id => (q[id] || {}).kind === 'specialty').length : 0;
   const counter = !set ? '' : set.counts === false && other ? `<span class="tb-count">${set.qids.length} questions${set.pass ? ' · pass ' + set.pass + '%' : ''}</span>`
     : `<span class="tb-count ${set.qids.length === TB_QUIZ_SIZE && spec === TB_SPEC_PICKS ? 'ok' : ''}">Quiz: ${set.qids.length - spec} + ${spec} specialty = ${set.qids.length}${set.counts === false ? ' · not graded' : ' of ' + TB_QUIZ_SIZE}${set.qids.length > TB_QUIZ_SIZE ? ` · take ${set.qids.length - TB_QUIZ_SIZE} off` : ''}</span>`;
-  const pv = set ? `<button class="btn tiny" data-act="tbPreview" data-set="${/^\d+$/.test(cid) ? 'quiz-' + cid : cid}">Preview as student</button>` : '';
-  return `<div class="tb-head"><div><h2>${other ? '' : 'Chapter ' + Number(cid) + ' · '}${esc(tbTitle(cid))}</h2>${ch.module ? `<span class="muted small">Module ${ch.module}</span>` : ''}</div><div class="tb-head-right">${counter}${pv}</div></div>
+  const pv = set ? tbPvBtn(/^\d+$/.test(cid) ? 'quiz-' + cid : cid) : '';
+  return `<div class="tb-head"><div><h2>${other ? '' : 'Chapter ' + Number(cid) + ' · '}${esc(tbTitle(cid))}${pv}</h2></div><div class="tb-head-right">${counter}</div></div>
     ${set && set.intro ? `<p class="tb-intro">${esc(set.intro).replace(/\n/g, '<br>')}</p>` : ''}
     <div class="tb-bar"><nav class="tb-tabs">${tabs.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-act="tbTab" data-tab="${k}">${l} <span>${counts[k]}</span></button>`).join('')}</nav>
       <span class="tb-bar-right">${tab === 'all' ? `<button class="btn tiny tb-unused ${onlyUnused ? 'on' : ''}" data-act="tbUnused" aria-pressed="${onlyUnused}" title="Only questions that aren’t on the quiz or the module exam">Not used (${nUnused})</button>` : ''}${t.newQ ? '' : `<button class="btn tiny" data-act="tbNew" data-ch="${cid}">+ New question</button>`}<input class="tb-find" id="tb-find" placeholder="Search this chapter" value="${esc(t.q)}" autocomplete="off"></span></div>
@@ -159,19 +159,24 @@ function tbCard(cid, qid, q, o) {
   const tags = [q.kind === 'specialty' ? `<span class="tb-tag spec">Specialty${q.part ? ' · Part ' + q.part : ''}</span>` : '', q.type === 'multi' ? '<span class="tb-tag">Select all</span>' : '',
     q.type === 'drag' ? '<span class="tb-tag">Drag &amp; drop</span>' : '', q.type === 'dropdown' ? '<span class="tb-tag">Dropdowns</span>' : '', q.type === 'tf' ? '<span class="tb-tag">True / False</span>' : '',
     q.mine ? '<span class="tb-tag mine">Yours</span>' : '', o.exam && o.inQuiz ? `<span class="tb-tag ok">Also on the Chapter ${Number(cid)} quiz</span>` : ''].join('');
+  const onExamTag = !o.exam && /^\d+$/.test(cid) && ((tbExamSet(cid) || {}).qids || []).includes(qid) ? `<span class="tb-tag exam">✓ On Module ${tbModuleOf(cid)} exam</span>` : '';
   const numeric = /^\d+$/.test(cid), exSet = tbExamSet(cid), onExam = !!(exSet && exSet.qids.includes(qid)), m = numeric ? tbModuleOf(cid) : 0;
   const caseQ = q.kind === 'specialty';
-  const quizBtn = !numeric || o.exam || caseQ ? '' : o.inQuiz ? `<button class="btn tiny" data-act="tbQuiz" data-ch="${cid}" data-q="${qid}" data-on="0" title="Take it off the Chapter ${Number(cid)} quiz">Take off quiz</button>`
-    : `<button class="btn tiny" data-act="tbQuiz" data-ch="${cid}" data-q="${qid}" data-on="1">Add to quiz</button>`;
-  const examBtn = !exSet || (caseQ && !o.exam) ? '' : caseQ ? '' : o.exam ? `<button class="btn tiny" data-act="tbExam" data-ch="${cid}" data-q="${qid}" data-on="0">Take off exam</button>`
-    : onExam ? `<button class="btn tiny on-exam" data-act="tbExam" data-ch="${cid}" data-q="${qid}" data-on="0" title="Click to take it off the Module ${m} exam">✓ On Module ${m} exam</button>`
-    : `<button class="btn tiny" data-act="tbExam" data-ch="${cid}" data-q="${qid}" data-on="1">+ Module ${m} exam</button>`;
+  // Small icons next to the pencil (each asks first): ⊕ / ⊖ the chapter quiz, the test sheet = the module exam (filled when it's on).
+  const ib = (what, on, tip, icon, cls = '') => `<button class="copy-btn tb-ib ${cls}" data-act="tbCfm" data-what="${what}" data-on="${on}" data-ch="${cid}" data-q="${qid}" title="${tip}" aria-label="${tip}">${icon}</button>`;
+  const quizBtn = !numeric || o.exam || caseQ ? '' : o.inQuiz ? ib('quiz', 0, `Take off the Chapter ${Number(cid)} quiz`, TB_MINUS_ICON)
+    : ib('quiz', 1, `Add to the Chapter ${Number(cid)} quiz`, TB_PLUS_ICON);
+  const examBtn = !exSet || caseQ ? '' : o.exam || onExam ? ib('exam', 0, o.exam ? `Take off the Module ${m} exam` : `On the Module ${m} exam (click to take it off)`, TB_EXAM_ICON, 'on')
+    : ib('exam', 1, `Add to the Module ${m} exam`, TB_EXAM_ICON);
+  const cfm = t.cfm && t.cfm.key === key ? t.cfm : null;
   const qx = t.qx && t.qx.key === key ? t.qx : null, del = t.del === key;
   const body = edit ? tbEditBody(cid, qid, q) : tbShowBody(cid, qid, q, ask, pick);
   return `<article class="tb-card ${o.inQuiz && o.tab !== 'quiz' && !o.exam ? 'in-quiz' : ''}">
-    <div class="tb-card-top">${o.n ? `<span class="tb-num">${o.n}</span>` : ''}<span class="tb-tags">${o.inQuiz && o.tab !== 'quiz' && !o.exam ? '<span class="tb-tag ok">✓ On quiz</span>' : ''}${tags}</span>
+    <div class="tb-card-top">${o.n ? `<span class="tb-num">${o.n}</span>` : ''}<span class="tb-tags">${o.inQuiz && o.tab !== 'quiz' && !o.exam ? '<span class="tb-tag ok">✓ On quiz</span>' : ''}${onExamTag}${tags}</span>
       <span class="tb-card-btns">${edit ? '' : `${quizBtn}${examBtn}<button class="copy-btn" data-act="tbEdit" data-ch="${cid}" data-q="${qid}" title="Fix the wording" aria-label="Fix the wording">${ICONS.pencil}</button>${q.mine ? `<button class="copy-btn" data-act="tbDel" data-key="${key}" title="Delete this question" aria-label="Delete this question">${ICONS.trash}</button>` : ''}`}</span></div>
     ${qx ? `<div class="tb-ask">This one is also on the <b>Module ${qx.m} exam</b>. Take it off the exam too? <button class="btn tiny primary" data-act="tbQx" data-both="1">Take off both</button><button class="btn tiny" data-act="tbQx" data-both="0">Just the quiz</button><button class="link" data-act="tbQxNo">Cancel</button></div>` : ''}
+    ${cfm ? `<div class="tb-ask">${cfm.what === 'quiz' ? (cfm.on ? `Add this to the <b>Chapter ${Number(cid)} quiz</b>?` : `Take this off the <b>Chapter ${Number(cid)} quiz</b>?`)
+      : (cfm.on ? `Add this to the <b>Module ${m} exam</b>?` : `Take this off the <b>Module ${m} exam</b>?`)} <button class="btn tiny primary" data-act="tbCfmYes">${cfm.on ? 'Add' : 'Take off'}</button><button class="link" data-act="tbCfmNo">Cancel</button></div>` : ''}
     ${del ? `<div class="tb-ask">Delete this question? It comes off any quiz or exam it’s on. <button class="btn tiny primary danger" data-act="tbDelYes" data-ch="${cid}" data-q="${qid}">Delete</button><button class="link" data-act="tbDelNo">Cancel</button></div>` : ''}
     ${body}
     <div class="tb-card-foot">${q.ref ? `<span class="muted small">${esc(q.ref)}</span>` : '<span></span>'}
@@ -295,9 +300,8 @@ function tbExamMain() {
     return `<h3 class="tb-exam-ch">Chapter ${Number(cid)} · ${esc(tbTitle(cid))} <span class="muted small">${mine.length}</span></h3>`
       + mine.map(x => tbCard(cid, x.id, x.q, { exam: true, inQuiz: quiz.has(x.id), tab: 'exam' })).join('');
   }).join('');
-  return `<div class="tb-head"><div><h2>Module ${m} Exam</h2><span class="muted small">Chapters ${a}–${b} · 2 hours · ${TB_EXAM_SIZE} questions</span></div>
-      <div class="tb-head-right"><span class="tb-count ${ok ? 'ok' : ''}">Exam: ${total - spec} + ${spec} specialty = ${total} of ${TB_EXAM_SIZE}${total > TB_EXAM_SIZE ? ` · take ${total - TB_EXAM_SIZE} off` : total < TB_EXAM_SIZE ? ` · add ${TB_EXAM_SIZE - total}` : ''}${spec !== TB_EXAM_SPEC ? ` · ${TB_EXAM_SPEC} specialty to pick` : ''}</span>
-        <button class="btn tiny" data-act="tbPreview" data-set="${t.ch}">Preview as student</button></div></div>
+  return `<div class="tb-head"><div><h2>Module ${m} Exam${tbPvBtn(t.ch)}</h2><span class="muted small">Chapters ${a}–${b} · 2 hours · ${TB_EXAM_SIZE} questions</span></div>
+      <div class="tb-head-right"><span class="tb-count ${ok ? 'ok' : ''}">Exam: ${total - spec} + ${spec} specialty = ${total} of ${TB_EXAM_SIZE}${total > TB_EXAM_SIZE ? ` · take ${total - TB_EXAM_SIZE} off` : total < TB_EXAM_SIZE ? ` · add ${TB_EXAM_SIZE - total}` : ''}${spec !== TB_EXAM_SPEC ? ` · ${TB_EXAM_SPEC} specialty to pick` : ''}</span></div></div>
     <div class="tb-case-pick"><label>Case study <select data-change="tbExamCase" data-m="${m}"><option value="">Pick a chapter…</option>${Array.from({ length: b - a + 1 }, (_, i) => String(a + i).padStart(2, '0'))
       .map(cid => `<option value="${cid}" ${set.caseCh === cid ? 'selected' : ''}>Chapter ${Number(cid)} · ${esc(tbTitle(cid))}</option>`).join('')}</select></label>
       <span class="muted small">All 5 parts go on the exam, back to back (Parts 1 and 2 are also on that chapter’s quiz).</span></div>
@@ -467,6 +471,10 @@ const TB_CATS = [
   { key: 'ops', label: 'Operations', ch: [1, 2, 3, 4, 8, 9, 35, 36, 37, 38, 39], sim: 14 },
 ];
 const TB_CAT_SPREAD = [5, 6, 10], TB_SIM_MAX = 120, TB_SIM_MIN = 70, TB_SIM_PASS = 80;
+const TB_PLUS_ICON = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></svg>';
+const TB_MINUS_ICON = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></svg>';
+const TB_PV_ICON = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M10.2 8.8l5 3.2-5 3.2z"/></svg>';
+const tbPvBtn = setId => `<button class="copy-btn tb-pv" data-act="tbPreview" data-set="${setId}" title="Preview as student" aria-label="Preview as student">${TB_PV_ICON}</button>`;
 const TB_PRAC_ICON = '<svg viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 4.5V3.5h6v1M9 4.5a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1"/><path d="M8.8 13.2l2.2 2.2 4.4-4.6"/></svg>';
 const tbCatLabel = k => (TB_CATS.find(c => c.key === k) || {}).label || '';
 // A question's category: by its chapter; the spread chapters land on one by a steady hash (same answer every time).
@@ -690,6 +698,17 @@ async function tbAct(a, el) {
       await tbSaveQ(d.ch, d.q, { stem, choices, ref }, 'wording', { stem: q.stem, choices: q.choices, ref: q.ref || '' }, { stem, choices, ref });
       toast('Saved.'); return true;
     }
+    case 'tbCfm': { // (an icon on a card: ask first; taking a quiz question off that's also on the exam asks "both or just the quiz")
+      const on = d.on === '1', ex = tbExamSet(d.ch), key = d.ch + '/' + d.q;
+      t.del = null; t.qx = null;
+      if (t.cfm && t.cfm.key === key && t.cfm.what === d.what) { t.cfm = null; render(); return true; }
+      if (d.what === 'quiz' && !on && ex && ex.qids.includes(d.q)) { t.cfm = null; t.qx = { key, ch: d.ch, q: d.q, m: tbModuleOf(d.ch) }; render(); return true; }
+      t.cfm = { key, what: d.what, on, ch: d.ch, q: d.q }; render(); return true;
+    }
+    case 'tbCfmNo': t.cfm = null; render(); return true;
+    case 'tbCfmYes': { const c = t.cfm; t.cfm = null; if (!c) return true;
+      if (c.what === 'quiz') await tbQuizToggle(c.ch, c.q, c.on); else await tbExamToggle(c.ch, c.q, c.on);
+      render(); return true; }
     case 'tbQuiz': {
       const ex = tbExamSet(d.ch);
       if (d.on === '0' && ex && ex.qids.includes(d.q)) { t.qx = { key: d.ch + '/' + d.q, ch: d.ch, q: d.q, m: tbModuleOf(d.ch) }; render(); return true; }

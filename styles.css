@@ -2807,3 +2807,14 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 
 /* Test Bank: All questions → Not used filter */
 .btn.tiny.tb-unused.on { background: var(--taupe-dark); border-color: var(--taupe-dark); color: #fff; }
+
+/* Test Bank: icon buttons (preview by the title; quiz ⊕/⊖ and exam sheet by the pencil) */
+.tb-head h2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.copy-btn.tb-pv { width: 30px; height: 30px; color: var(--taupe-dark); }
+.copy-btn.tb-pv svg { width: 20px; height: 20px; }
+.copy-btn.tb-ib { width: 28px; height: 28px; }
+.copy-btn.tb-ib svg { width: 18px; height: 18px; }
+.copy-btn.tb-ib.on { color: #8a6420; background: var(--honey-soft); }
+.copy-btn.tb-ib.on svg { fill: rgba(224, 164, 58, .25); }
+.tb-card-btns { gap: 4px; }
+@media (max-width: 600px) { .copy-btn.tb-ib, .copy-btn.tb-pv, .tb-card-btns .copy-btn { width: 38px; height: 38px; } }
