@@ -2955,7 +2955,7 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
   .roster-main { min-width: 0; }
   .box.table-box, .box.table-box[style] { overflow-x: auto !important; overflow-y: visible !important; -webkit-overflow-scrolling: touch; } /* (Roster / In-Person: swipe sideways inside the box) */
   .roster-main th:nth-child(1), .roster-main td:nth-child(1), .aw-table thead tr:first-child th:nth-child(1), .aw-table tbody td:nth-child(1) { position: sticky; left: 0; z-index: 2; background: var(--paper); box-sizing: border-box; width: 30px; min-width: 30px; max-width: 30px; padding-left: 6px; padding-right: 2px; }
-  .roster-main th:nth-child(2), .roster-main td:nth-child(2), .aw-table thead tr:first-child th:nth-child(2), .aw-table tbody td:nth-child(2) { position: sticky; left: 24px; z-index: 2; background: var(--paper); box-shadow: 1px 0 0 var(--line); width: 128px; min-width: 128px; max-width: 128px; white-space: normal; }
+  .roster-main th:nth-child(2), .roster-main td:nth-child(2), .aw-table thead tr:first-child th:nth-child(2), .aw-table tbody td:nth-child(2) { position: sticky; left: 24px; z-index: 2; background: var(--paper); box-shadow: 1px 0 0 var(--line); width: 150px; min-width: 150px; max-width: 150px; white-space: normal; }
   .roster-main thead th:nth-child(-n+2), .aw-table thead tr:first-child th:nth-child(-n+2) { background: var(--blush); z-index: 3; }
   .roster-main.enroll-open th:nth-child(2), .roster-main.enroll-open td:nth-child(2) { left: 24px; }
   .roster-main tbody td:nth-child(2), .aw-table tbody td:nth-child(2) { box-shadow: 1px 0 0 var(--line); }
@@ -2968,7 +2968,9 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
   .roster-main { width: auto !important; table-layout: fixed; }
   .roster-main col { width: 104px !important; }
   .roster-main col:nth-child(1) { width: 30px !important; }
-  .roster-main col:nth-child(2) { width: 128px !important; }
+  .roster-main col:nth-child(2) { width: 150px !important; }
+  /* <18: a small raised tag right after the name (fits on the name's line) */
+  .roster td .minor-tag { margin-left: 3px; padding: 0 4px; font-size: 9.5px; line-height: 1.5; vertical-align: 6px; border-radius: 6px; }
   .roster-main.enroll-open col.c-email, .roster-main.enroll-open col:nth-child(3) { width: 200px !important; }
   /* Schedule: the day strip as wide as the Day view's */
   .sched-top { grid-template-columns: minmax(0, 1fr) auto; }
