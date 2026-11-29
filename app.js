@@ -896,8 +896,9 @@ const isTestCohort = key => /^(test|qa)\b/i.test(key);
 const isOldCohort = c => /former/i.test(c.status || '') || isTestCohort(c.key);
 // Phones: Day · Week · Schedule as a small switch under the section tabs (on desktop they're header icons).
 function awPhoneSwitch() {
-  return `<div class="aw-phone-switch on-phone-flex" role="group" aria-label="Academy Week view">${[['day', 'Day'], ['week', 'Week'], ['schedule', 'Schedule']]
-    .map(([v, l]) => `<button class="${S.view === v ? 'on' : ''}" data-act="view" data-v="${v}">${l}</button>`).join('')}</div>`;
+  const tool = S.view === 'week' ? hideToggle('todo') : S.view === 'schedule' ? schedMore(schedDay(), 'in-row') : '';
+  return `<div class="aw-phone-row on-phone-flex"><span></span><div class="aw-phone-switch" role="group" aria-label="Academy Week view">${[['day', 'Day'], ['week', 'Week'], ['schedule', 'Schedule']]
+    .map(([v, l]) => `<button class="${S.view === v ? 'on' : ''}" data-act="view" data-v="${v}">${l}</button>`).join('')}</div><span class="aw-phone-tool">${tool}</span></div>`;
 }
 // Phones: ☰ opens this panel instead of the header icons and the gear menu (desktop never shows ☰).
 function navPanel() {
@@ -1456,6 +1457,21 @@ function dayView() {
 const BAG = '<svg viewBox="0 0 24 24"><rect x="4" y="7.5" width="16" height="12.5" rx="2.5"/><path d="M9 7.5V6a3 3 0 0 1 6 0v1.5M4 12.5h16"/></svg>';
 const DONE_ICON = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.2 12.3l2.6 2.6 5-5.2"/></svg>';
 // The Day page strip has Prep and Finalize at either end; the Schedule page's doesn't.
+// The Schedule's ⋯ menu (Print, instructor link, Scenario Library…). Phones show it in the Day · Week · Schedule row instead.
+function schedMore(n, cls = '') {
+  const token = S.cohortDoc && S.cohortDoc.shareToken;
+  return `<div class="sched-more ${cls}">
+      <button class="icon-btn ${S.schMenu ? 'on' : ''}" data-act="schMenu" title="Print, instructor link, template" aria-label="More">⋯</button>
+      ${S.schMenu ? `<div class="menu" data-stop>
+        <button class="menu-item" data-act="printDay">Print Day ${n}</button>
+        <button class="menu-item" data-act="printAll">Print all 5 days</button>
+        <button class="menu-item" data-act="shareOpen">${token ? 'Instructor link & QR' : 'Make instructor link'}</button>
+        <button class="menu-item" data-act="libOpen">Scenario Library</button>
+      </div>` : ''}
+    </div>`;
+}
+// A day's label without a date at its end ("Sat 12/12" → "Sat"): the date shows on its own line.
+const dayLbl = x => String(x.label || '').replace(/\s*\d{1,2}\/\d{1,2}(\/\d{2,4})?\s*$/, '');
 function dayStrip({ phases = true } = {}) {
   const n = phases ? curDay() : schedDay(), today = currentWeekDay();
   const days = weekDays();
@@ -1464,7 +1480,7 @@ function dayStrip({ phases = true } = {}) {
   return `<div class="daystrip">
     ${phases ? phase(PREP, 'Before') : ''}
     ${days.map(x => `<button class="${x.n === n ? 'on' : ''} ${x.n === today ? 'today' : ''}" data-act="day" data-n="${x.n}">
-      <small>${esc(x.label || 'Day')}</small><b>${x.n}</b><small>${x.iso ? shortDate(x.iso) : ''}</small></button>`).join('')}
+      <small>${esc(dayLbl(x) || 'Day')}</small><b>${x.n}</b><small>${x.iso ? shortDate(x.iso) : ''}</small></button>`).join('')}
     ${phases ? phase(FINAL, 'After') : ''}
   </div>`;
 }
@@ -1565,7 +1581,7 @@ function weekView() {
   <div class="week ${hidden('todo') ? 'hide-done' : ''}">
     ${weekDays().map(d => `<section class="week-col ${d.n === today ? 'today' : ''}" ${cfg().weekH ? `style="height:${cfg().weekH}px"` : ''}>
       <button class="week-head" data-act="day" data-n="${d.n}" data-open="1" title="Open Day ${d.n}">
-        <small>${esc(d.label)}${d.iso ? ' ' + shortDate(d.iso) : ''}</small><b>Day ${d.n}</b>${d.sub ? `<small>${esc(d.sub)}</small>` : ''}
+        <small>${esc(dayLbl(d))}${d.iso ? ' ' + shortDate(d.iso) : ''}</small><b>Day ${d.n}</b>${d.sub ? `<small>${esc(d.sub)}</small>` : ''}
       </button>
       <div class="week-part"><p class="mini-head with-plus">To Do ${addPlus(d.n, 'todo', 'Add a to-do for Day ' + d.n)}</p>${addRow(d.n, 'todo', 'Type a to-do, then Enter')}${todoList(d.n, { compact: true, carry: false })}</div>
       <div class="week-part shaded"><p class="mini-head">Notes</p>${notesArea(d.n, 'Notes')}</div>
@@ -1649,15 +1665,7 @@ function scheduleView() {
   <div class="sched-top">
     <span></span>
     ${dayStrip({ phases: false })}
-    <div class="sched-more">
-      <button class="icon-btn ${S.schMenu ? 'on' : ''}" data-act="schMenu" title="Print, instructor link, template" aria-label="More">⋯</button>
-      ${S.schMenu ? `<div class="menu" data-stop>
-        <button class="menu-item" data-act="printDay">Print Day ${n}</button>
-        <button class="menu-item" data-act="printAll">Print all 5 days</button>
-        <button class="menu-item" data-act="shareOpen">${token ? 'Instructor link & QR' : 'Make instructor link'}</button>
-        <button class="menu-item" data-act="libOpen">Scenario Library</button>
-      </div>` : ''}
-    </div>
+    ${schedMore(n)}
   </div>
   <div class="sched-grid">
     <div class="sched-col">
