@@ -2477,9 +2477,10 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 
 /* Header (cohort pages): Admin | ‹ cohort › on the left, Students · Course · Academy Week in the middle. */
 .cohort-nav { position: relative; display: inline-flex; align-items: center; gap: 2px; }
-.cohort-nav .cohort-step { width: 26px; height: 26px; font-size: 22px; }
+.cohort-nav .cohort-step { width: 40px; height: 40px; border-radius: 10px; font-size: 22px; } /* (a big target; the arrow itself stays small) */
 .cohort-name { border: 0; background: transparent; cursor: pointer; font-family: var(--serif); font-size: 22px; font-weight: 600; color: var(--head-ink); padding: 2px 6px; border-radius: 8px; white-space: nowrap; }
 .cohort-name:hover { background: var(--head-hover); }
+.cohort-name.static, .cohort-name.static:hover { cursor: default; background: transparent; }
 .cohort-menu { position: absolute; top: 42px; left: 0; right: auto; min-width: 220px; z-index: 30; }
 .cohort-menu .menu-item.on { font-weight: 600; }
 .section-switch { margin: 0; }
@@ -2498,12 +2499,12 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 .roster-main td.col-email .copy-line > span:first-child { display: inline-block; max-width: 190px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 .enroll-chip { display: inline-flex; align-items: center; gap: 6px; }
 .late-dot { width: 7px; height: 7px; border-radius: 50%; background: #c9695e; display: inline-block; }
-/* Which side you're on, by Admin: a faint gold glow on "Admin" (Admin page) or on ‹ cohort › (its pages); white on Navy. */
-.top .brand { padding: 4px 12px 4px 6px; border-radius: 14px; }
-.cohort-nav { padding: 2px 4px; border-radius: 14px; }
-.cohort-nav.here, .top .brand.on { background: rgba(242, 193, 78, .16); box-shadow: 0 0 14px 2px rgba(242, 193, 78, .35); }
+/* Which side you're on, by Admin: the other side fades (Admin page → ‹ cohort › faded; a cohort's pages → Admin faded).
+   Staff and Test Bank: both full. Hovering a faded one brings it back. */
+.top .brand { padding: 4px 12px 4px 6px; border-radius: 14px; transition: opacity .15s; }
+.cohort-nav { padding: 2px 4px; border-radius: 14px; transition: opacity .15s; }
 .top .brand.on b { color: var(--head-ink); }
-:root[data-theme="navy"] .cohort-nav.here, :root[data-theme="navy"] .top .brand.on { background: rgba(255, 255, 255, .08); box-shadow: 0 0 14px 2px rgba(255, 255, 255, .18); }
+.top:has(.cohort-nav.here) .brand:not(:hover), .top:has(.brand.on) .cohort-nav:not(:hover) { opacity: .45; }
 
 .roster.aw-table thead th:first-child { padding-left: 12px; }
 .roster.aw-table thead tr:first-child > th[rowspan] { padding-top: 9px; padding-bottom: 9px; }
@@ -2908,6 +2909,7 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
   .top .cohort-nav { grid-area: cohort; justify-self: center; }
   .top .icons { grid-area: menu; justify-self: end; }
   .cohort-nav.here, .top .brand.on, :root[data-theme] .cohort-nav.here, :root[data-theme] .top .brand.on { background: none; box-shadow: none; }
+  .top .brand, .top .cohort-nav { opacity: 1 !important; } /* (phones: no fading) */
   .top .brand img, .top .brand.on img, .top .brand:hover img { filter: none; transform: none; }
   .top .nav-burger { display: inline-grid; place-items: center; padding: 0; }
   .sample-bar { padding-top: env(safe-area-inset-top, 0px); }

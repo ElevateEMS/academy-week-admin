@@ -793,19 +793,16 @@ function sectionSwitch() {
     <button class="${side === 'students' ? 'on' : 'stu-pop'}" data-act="side" data-s="students">Students</button>
     <button class="${side === 'aw' ? 'on' : ''}" data-act="side" data-s="aw">Academy Week</button></div>`;
 }
-// Next to Admin: ‹ cohort ›. The arrows step through cohorts; the name opens the list of cohorts.
+// Next to Admin: ‹ cohort ›. The arrows step through cohorts. The name: on a cohort page just the name; elsewhere (Admin,
+// Staff, Test Bank) it opens that cohort on Students → Roster. (The full list, + New cohort and former cohorts: the gear menu / ☰.)
 function cohortNav() {
   if (!S.cohortKey) return '';
-  const { prev, next } = cohortSteps();
+  const { prev, next } = cohortSteps(), here = COHORT_VIEWS.includes(S.view);
   const step = (k, dir) => k ? `<button class="cohort-step" data-act="cohortStep" data-k="${esc(k)}" title="${esc(k)}" aria-label="${dir}: ${esc(k)}">${dir === 'Previous' ? '‹' : '›'}</button>`
     : `<span class="cohort-step off" aria-hidden="true">${dir === 'Previous' ? '‹' : '›'}</span>`;
-  const list = S.cohorts.filter(c => !isOldCohort(c) || c.key === S.cohortKey || S.showOld).sort((a, b) => (cohortRank(a.key) ?? 1e9) - (cohortRank(b.key) ?? 1e9));
-  const hasOld = S.cohorts.some(isOldCohort);
-  return `<div class="cohort-nav ${COHORT_VIEWS.includes(S.view) ? 'here' : ''}">${step(prev, 'Previous')}
-    <button class="cohort-name" data-act="cohortMenu" title="${COHORT_VIEWS.includes(S.view) ? 'Pick a cohort' : 'Open ' + esc(S.cohortKey)}">${esc(S.cohortKey)}</button>${step(next, 'Next')}
-    ${S.cohortMenu ? `<div class="menu cohort-menu" data-stop>${list.map(c => `<button class="menu-item ${c.key === S.cohortKey ? 'on' : ''}" data-act="cohortGo" data-k="${esc(c.key)}">${esc(c.key)}${c.status && !/active/i.test(c.status) ? ` <span class="muted small">${esc(c.status)}</span>` : ''}</button>`).join('')}
-      ${hasOld ? `<button class="menu-item muted" data-act="cohortOld">${S.showOld ? 'Hide' : 'Show'} former &amp; test cohorts</button>` : ''}
-      <button class="menu-item" data-act="newCohortOpen">+ New cohort</button></div>` : ''}</div>`;
+  return `<div class="cohort-nav ${here ? 'here' : ''}">${step(prev, 'Previous')}
+    ${here ? `<span class="cohort-name static">${esc(S.cohortKey)}</span>`
+      : `<button class="cohort-name" data-act="cohortOpenHere" title="Open ${esc(S.cohortKey)}">${esc(S.cohortKey)}</button>`}${step(next, 'Next')}</div>`;
 }
 
 function shell() {
@@ -3987,6 +3984,7 @@ async function act(a, el = {}, e) {
         if (['day', 'week', 'schedule'].includes(v)) pref('awView', v);
         render(); window.scrollTo(0, 0); break;
       }
+      case 'cohortOpenHere': S.view = 'students'; S.stuMode = 'roster'; pref('view', 'students'); render(); window.scrollTo(0, 0); break;
       case 'cohortStep': selectCohort(d.k); window.scrollTo(0, 0); break; // (on a cohort page: opens on Students → Roster)
       case 'stuMode': S.stuMode = d.v; render(); break;
       case 'enrollToggle': S.enrollOpen = !enrollOpen(); pref('enrollOpen', S.enrollOpen ? 1 : ''); render(); break;
