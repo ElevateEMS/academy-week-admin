@@ -1362,8 +1362,8 @@ function infoBox() {
     ${row('Students', `<button class="cell-link info-go" data-act="view" data-v="students" title="Open the Students page">${list.length} enrolled${paused ? ` · ${paused} paused` : ''}${dropped ? ` · ${dropped} dropped` : ''}</button>`)}
   </div>
   <div class="info-links">
-    ${S.sheet.folderUrl ? `<a class="btn small" href="${esc(S.sheet.folderUrl)}" target="_blank" rel="noopener" data-name="${esc(S.cohortKey)} Folder">Cohort folder ↗</a>` : ''}
-    ${S.sheet.sheetUrl ? `<a class="btn small" href="${esc(S.sheet.sheetUrl)}" target="_blank" rel="noopener" data-name="${esc(S.cohortKey)} Sheet">Cohort sheet ↗</a>` : ''}
+    ${S.sheet.folderUrl ? `<a class="btn small" href="${esc(S.sheet.folderUrl)}" target="_blank" rel="noopener" data-name="${esc(S.cohortKey)} Folder"><span class="off-phone">Cohort folder</span><span class="on-phone">Folder</span> ↗</a>` : ''}
+    ${S.sheet.sheetUrl ? `<a class="btn small" href="${esc(S.sheet.sheetUrl)}" target="_blank" rel="noopener" data-name="${esc(S.cohortKey)} Sheet"><span class="off-phone">Cohort sheet</span><span class="on-phone">Sheet</span> ↗</a>` : ''}
     ${exportBtn('small')}
   </div>`;
 }

@@ -2930,10 +2930,17 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
   .sched-top { grid-template-columns: minmax(0, 1fr) auto; }
   .sched-top > span:first-child { display: none; }
   .sched-top .daystrip { width: 100%; }
-  /* To-dos with a button (Open · 0/5 bags, …): the buttons on their own line under the words, × at its right */
-  .td-row label > span:has(> .td-right .btn) { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
-  .td-row label > span > .td-right:has(.btn) { order: 3; flex: 1 0 100%; float: none; display: flex; margin: 6px 0 0; }
+  /* To-dos with a button (Open · 0/5 bags, …): the buttons right after the words, × at the far right; the buttons
+     drop under the words together only when they don't fit */
+  .td-row label > span:has(> .td-right .btn) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+  .td-row label > span > .td-right:has(.btn) { order: 3; flex: 1 0 auto; float: none; display: flex; margin: 0; }
   .td-right:has(.btn) > .x:last-child { margin-left: auto; }
+  .td-right .btn.small, .td-right .btn.tiny { min-height: 32px; padding: 3px 11px; font-size: 13px; }
+  .td-right .due-chip { min-height: 30px; }
+  .td-right:has(.btn) > .x.due-add { display: none; } /* (hover-only, so never seen on a phone; it took up room) */
+  /* Course Details: Folder · Sheet · Export on one row */
+  .info-links { flex-wrap: nowrap; gap: 8px; }
+  .info-links .btn.small { padding: 6px 14px; white-space: nowrap; gap: 4px; }
   /* A box header with a wide button (Staffing: View full schedule): title left, button right, no overlap */
   .box-head:has(.head-actions .btn) { justify-content: space-between; }
   .box-head:has(.head-actions .btn) .head-actions { position: static; }
