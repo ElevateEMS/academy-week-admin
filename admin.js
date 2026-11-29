@@ -85,8 +85,10 @@ function adminInfoBox() {
     const c = custom[k.slice(2)], v = String(c.value || '');
     return row(esc(c.label), !v ? none : /^(https?:\/\/|www\.)\S+$/i.test(v) ? site(c.label, v) : esc(v)); // a link opens in the panel
   };
-  return `<section class="box shaded admin-info">
-    ${adminHead('Business Info', `<button class="eye" data-act="adminInfoOpen" title="Edit business info" aria-label="Edit business info">${ICONS.pencil}</button>`)}
+  // Phones: folded to its title until tapped (remembered on this device); desktop always shows it all.
+  const folded = pref('infoFold') !== 'open';
+  return `<section class="box shaded admin-info ${folded ? 'ph-folded' : ''}">
+    ${adminHead(`<button class="info-fold on-phone" data-act="infoFold" aria-expanded="${!folded}"><span class="inq-caret">${folded ? '▸' : '▾'}</span></button>Business Info`, `<button class="eye" data-act="adminInfoOpen" title="Edit business info" aria-label="Edit business info">${ICONS.pencil}</button>`)}
     <div class="info-rows">${infoOrder().map(rowFor).join('')}</div>
   </section>`;
 }

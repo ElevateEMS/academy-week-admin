@@ -43,7 +43,7 @@ const Practice = (() => {
     if (!root) return;
     const page = st.page === 'study' ? studyView() : st.page === 'sim' ? simView() : st.page === 'past' ? pastView() : homeView();
     root.innerHTML = `<div class="pr"><header class="pr-head"><div class="pr-head-in">
-        ${st.page === 'home' ? '' : `<button class="pr-back" data-p="home" aria-label="Back">←</button>`}
+        ${st.page === 'home' ? '' : `<button class="pr-back" data-p="home" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>`}
         <div><div class="pr-title">${st.page === 'study' ? 'Study Mode' : st.page === 'sim' ? 'NREMT Simulation' : st.page === 'past' ? 'Past attempts' : 'NREMT Practice'}</div>
           ${st.cfg.preview ? '<div class="pr-sub">Previewing as student · nothing is saved</div>' : ''}</div>
         <span class="pr-head-btns">${st.cfg.info ? `<button class="pr-i ${st.info ? 'on' : ''}" data-p="info" aria-label="About this page" aria-expanded="${!!st.info}">i</button>` : ''}
