@@ -3480,7 +3480,8 @@ async function saveBagList(bag) {
 function skillsSheetModal() {
   return `<div class="overlay" data-act="skillsSheetClose"><div class="modal pdf" data-stop>
     <div class="modal-head"><h2>Skills Tracking</h2><button class="x big" data-act="skillsSheetClose" aria-label="Close">×</button></div>
-    <iframe src="skills-tracking.pdf#view=FitH&navpanes=0" title="Skills Tracking sheet"></iframe>
+    ${isPhone() ? `<div class="pdf-pages">${[1, 2].map(i => `<img src="skills-tracking-${i}.png" alt="Skills Tracking, page ${i}">`).join('')}</div>` // (phones: pictures of the 2 pages; an iPhone shows a PDF in a frame zoomed in. Remake them if the PDF changes.)
+      : '<iframe src="skills-tracking.pdf#view=FitH&navpanes=0" title="Skills Tracking sheet"></iframe>'}
   </div></div>`;
 }
 function bagEdModal() {
@@ -4567,9 +4568,7 @@ async function act(a, el = {}, e) {
         } else toast('Templates saved.');
         break;
       }
-      case 'skillsSheet':
-        if (matchMedia('(max-width: 600px)').matches) { window.open('skills-tracking.pdf', '_blank', 'noopener'); break; } // (phones: the iPhone's PDF viewer fits the width; in a pop-up it's zoomed in)
-        S.skillsSheet = true; render(); break;
+      case 'skillsSheet': S.skillsSheet = true; render(); break;
       case 'skillsSheetClose': S.skillsSheet = false; render(); break;
       case 'bagEdOpen': S.bagEd = true; render(); break;
       case 'bagEdClose': S.bagEd = false; render(); break;

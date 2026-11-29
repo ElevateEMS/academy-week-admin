@@ -942,6 +942,9 @@ body select.pi-add:hover, body select.pi-add:focus { color: var(--ink); outline:
 @media (max-width: 720px) { .icons .head-search { width: 150px; } }
 .modal.pdf { width: min(1000px, 100%); height: calc(100vh - 40px); }
 .modal.pdf iframe { flex: 1; width: 100%; border: 0; border-radius: 0 0 18px 18px; background: #fff; }
+.pdf-pages { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; background: var(--line-soft); padding: 8px 8px calc(16px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 8px; align-content: start; }
+.pdf-pages img { width: 100%; height: auto; display: block; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .12); }
+@media (max-width: 600px) { .overlay > .modal.pdf { height: 100dvh; } }
 
 /* Editing an item's words in place */
 .txt-edit { font: inherit; color: var(--ink); border: 0; border-bottom: 1px solid var(--taupe); background: transparent; outline: none; padding: 0 0 1px; width: 100%; min-width: 120px; }
