@@ -3053,7 +3053,7 @@ function studentPageTop(s) {
             : s.phone ? `${copyLine(s.phone, 'Phone')}<button class="copy-btn" data-act="phoneEdit" data-sid="${s.sid}" title="Change their phone" aria-label="Change their phone">${ICONS.pencil}</button>`
             : `<button class="link" data-act="phoneEdit" data-sid="${s.sid}">Add phone</button>`}</dd>
           <dt>Portal</dt><dd>${/^(paused|limited)$/i.test(s.status) ? `<span class="limited-pill">${esc(s.status)}</span>` : esc(s.status || 'Active')}</dd>
-          ${s.minor ? `<dt>Parent/Guardian</dt><dd><button class="link" data-act="guardianOpen" data-sid="${s.sid}">${g.name ? esc(g.name) + (g.relation ? ' · ' + esc(g.relation) : '') : 'Add their info'}</button></dd>` : ''}
+          ${s.minor ? `<dt>Guardian</dt><dd><button class="link" data-act="guardianOpen" data-sid="${s.sid}">${g.name ? esc(g.name) + (g.relation ? ' · ' + esc(g.relation) : '') : 'Add their info'}</button></dd>` : ''}
         </dl></section>
       <section class="sp-card"><h3>Enrollment &amp; payments</h3>
         <dl class="sp-kv">
