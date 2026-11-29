@@ -2914,11 +2914,19 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
   .top .nav-burger { display: inline-grid; place-items: center; padding: 0; }
   .sample-bar { padding-top: env(safe-area-inset-top, 0px); }
   .sample-bar + .top { padding-top: 10px; }
-  /* Pages with the folder tabs: the title area only as tall as the tabs, and that room goes above the logo row instead
-     (same header height; the row sits further from the iPhone's blur behind the clock) */
-  .top:has(.section-switch) { padding-top: calc(30px + env(safe-area-inset-top, 0px)); }
-  .sample-bar + .top:has(.section-switch) { padding-top: 30px; }
-  .top .page-title:has(.section-switch) { min-height: 0; }
+  /* The logo / cohort / ☰ row: the same spot on every page, clear of the iPhone's blur behind the clock; the title area
+     only as tall as what's in it (folder tabs or a page title) */
+  .top { padding-top: calc(30px + env(safe-area-inset-top, 0px)); }
+  .sample-bar + .top { padding-top: 30px; }
+  .top .page-title { min-height: 0; }
+  /* Admin page: Test Bank · Staff · Links (the ☰ menu no longer has them) */
+  .admin-ph-nav { justify-content: center; gap: 28px; margin: 0 0 16px; }
+  .ph-nav-btn { all: unset; cursor: pointer; display: grid; justify-items: center; gap: 5px; font-size: 12.5px; color: var(--muted); }
+  .ph-nav-ic { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--paper); border: 1px solid var(--line); box-shadow: var(--shadow); color: var(--taupe-dark); }
+  .ph-nav-ic svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .ph-nav-btn:active .ph-nav-ic { background: var(--blush-soft); }
+  .nav-plus { font-size: 22px; line-height: 1; color: var(--taupe-dark); }
+  .ph-links .modal-body { padding-top: 4px; }
   /* Roster | In-Person and Staff & Pay | Scheduling: one row, centered: [Enrollment icon] tabs [Skills Tracking icon];
      In-Person's filter chips (when there are any) on a row under it */
   .stu-top { display: grid; grid-template-columns: 40px auto 40px; grid-template-areas: "left tabs right" "chips chips chips"; justify-content: center; align-items: center; gap: 0 8px; }

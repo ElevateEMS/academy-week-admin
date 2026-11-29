@@ -837,6 +837,7 @@ function shell() {
   </main>
   ${S.open ? drawer() : ''}
   ${S.navOpen ? navPanel() : ''}
+  ${S.phLinks ? phLinksModal() : ''}
   ${S.shareOpen ? shareModal() : ''}
   ${S.evalQr ? evalQrModal() : ''}
   ${S.fbOpen ? fbModal() : ''}
@@ -906,26 +907,29 @@ function awPhoneSwitch() {
     .map(([v, l]) => `<button class="${S.view === v ? 'on' : ''}" data-act="view" data-v="${v}">${l}</button>`).join('')}</div><span class="aw-phone-tool">${tool}</span></div>`;
 }
 // Phones: ☰ opens this panel instead of the header icons and the gear menu (desktop never shows ☰).
+// Phones: the ☰ menu. + New cohort, the Staff page's links, Settings / Refresh / Sign out. (Cohorts: the ‹ › arrows;
+// Admin: the logo; Test Bank, Staff and the quick links: the buttons on the Admin page.)
 function navPanel() {
   const row = (act, label, icon, attrs = '', on = false) => `<button class="nav-row ${on ? 'on' : ''}" data-act="${act}" ${attrs}><span class="nav-ic">${icon || ''}</span><span>${label}</span></button>`;
-  const opt = c => `<option value="${esc(c.key)}" ${c.key === S.cohortKey ? 'selected' : ''}>${esc(c.key)}</option>`;
-  const cohorts = S.cohorts.filter(c => !isOldCohort(c) || c.key === S.cohortKey);
-  const links = S.view === 'admin' && typeof adminLinks === 'function'
-    ? row('qlOpen', 'Quick Log', typeof RECEIPT_ICON !== 'undefined' ? RECEIPT_ICON : '') + adminLinks().map(l => row('adminOpen', esc(l.name), linkIcon(l), `data-id="${esc(l.id)}"`)).join('') : '';
   const staff = S.view === 'staff' && typeof QR_ICON !== 'undefined'
     ? row('staffQrOpen', 'Staff Portal link and QR code', QR_ICON) + row('payLink', 'Staff Directory', PEOPLE_ICON, 'data-k="dir"') + row('payLink', 'Payroll Documents', LINK_ICONS.folder, 'data-k="docs"') : '';
   return `<div class="overlay side nav-overlay" data-act="navClose"><aside class="nav-panel" data-stop role="dialog" aria-label="Menu">
     <div class="nav-head"><b>Menu</b><button class="x big" data-act="navClose" aria-label="Close">×</button></div>
     <div class="nav-body">
-      <p class="nav-label">Pages</p>
-      ${row('view', 'Admin', `<img src="logo.png" alt="">`, 'data-v="admin"', S.view === 'admin')}${row('view', 'Test Bank', ICONS.testbank, 'data-v="testbank"', S.view === 'testbank')}${row('view', 'Staff', ICONS.staff, 'data-v="staff"', S.view === 'staff')}
       <p class="nav-label">Cohort</p>
-      <div class="nav-cohort"><select id="navCohortSel" data-change="cohort" aria-label="Cohort">${cohorts.map(opt).join('')}</select><button class="btn small" data-act="newCohortOpen">+ New</button></div>
-      ${links ? `<p class="nav-label">Quick links</p>${links}` : ''}
+      ${row('newCohortOpen', 'New cohort', '<span class="nav-plus">+</span>')}
       ${staff ? `<p class="nav-label">Staff links</p>${staff}` : ''}
       <p class="nav-label">More</p>
       ${row('view', 'Settings', ICONS.settings, 'data-v="settings"', S.view === 'settings')}${row('refresh', S.loading ? 'Loading…' : 'Refresh from the Google Sheet', '')}${row('signout', `Sign out <span class="muted small">${esc(S.user.email)}</span>`, '')}
     </div></aside></div>`;
+}
+// Phones: the Admin page's Links button → Quick Log and the quick links (the icons along the top of the Admin page on a Mac).
+function phLinksModal() {
+  const row = (act, label, icon, attrs = '') => `<button class="nav-row" data-act="${act}" ${attrs}><span class="nav-ic">${icon || ''}</span><span>${label}</span></button>`;
+  return `<div class="overlay" data-act="phLinksClose"><div class="modal confirm ph-links" data-stop>
+    <div class="modal-head"><h2>Links</h2><button class="x big" data-act="phLinksClose" aria-label="Close">×</button></div>
+    <div class="modal-body">${row('qlOpen', 'Quick Log', typeof RECEIPT_ICON !== 'undefined' ? RECEIPT_ICON : '')}${adminLinks().map(l => row('adminOpen', esc(l.name), linkIcon(l), `data-id="${esc(l.id)}"`)).join('')}</div>
+  </div></div>`;
 }
 function menu() {
   const opt = c => `<option value="${esc(c.key)}" ${c.key === S.cohortKey ? 'selected' : ''}>${esc(c.key)}${c.status && !/active/i.test(c.status) ? ' (' + esc(c.status) + ')' : ''}</option>`;
@@ -2894,7 +2898,11 @@ const ROSTER_COLS = [['cpr', 'CPR'], ['fp', 'Background<br>Check'],
   ['nremt', 'NREMT<br>Exam']]; // (Last Class Paperwork, Final Disposition, Skills and Psychomotor: the In-Person view)
 // Enrollment (folds open right after Student; the rest slides off to the right): px widths while it's open.
 const ENROLL_COLS = [['email', 'Email', 250], ['book', 'Textbook', 84], ['pay', 'Payments', 170], ['orient', 'Orientation', 140], ['paper', 'First Class<br>Paperwork', 104]];
-const enrollOpen = () => S.enrollOpen ?? !!pref('enrollOpen');
+// Enrollment columns, per cohort: open until the standard final payment date (orientation + 29 days, emails.js usualDue),
+// closed after; open while there's no orientation date. A tap on Enrollment sets that cohort's own choice (pref enrollOpen-{cohort}).
+const enrollOpen = () => { const v = pref('enrollOpen-' + S.cohortKey); if (v === '1' || v === '0') return v === '1';
+  const fin = usualDue().final; return !isIsoDate(fin) || todayIso() <= fin; };
+const setEnrollOpen = on => pref('enrollOpen-' + S.cohortKey, on ? '1' : '0');
 // Anything in Enrollment overdue: First Class Paperwork past its date, or a payment past due and not ticked.
 const enrollOverdue = s => !!(overdueCells(s).paper || overdueOf(emPerson(s)));
 const CLIPBOARD_ICON = '<svg viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 4.5V3.5h6v1"/><path d="M8.5 10h7M8.5 13.5h7M8.5 17h4.5"/></svg>';
@@ -3908,6 +3916,7 @@ document.addEventListener('keydown', e => {
     if (S.renameAsk) { if (!S.renameBusy) { if (S.renameConfirm) { S.renameConfirm = false; render(); } else renameClose(); } return; }
     if (S.statusAsk) { if (!S.statusAsk.busy) { S.statusAsk = null; render(); } return; }
     if (S.navOpen) S.navOpen = false;
+    else if (S.phLinks) S.phLinks = false;
     else if (S.adminPanel) S.adminPanel = null; // (the link panel sits on top of whatever opened it)
     else if (S.datePick) S.datePick = null;
     else if (S.dueEd) { S.dueEd = null; delete S.drafts['due-date']; }
@@ -3958,6 +3967,7 @@ document.addEventListener('click', e => {
 async function act(a, el = {}, e) {
   const d = el.dataset || {};
   if (S.navOpen && el.closest && el.closest('.nav-panel') && a !== 'navClose') S.navOpen = false; // (picking anything in the ☰ menu closes it)
+  if (S.phLinks && el.closest && el.closest('.ph-links')) S.phLinks = false; // (and in the Links pop-up)
   const n = schedDay(); // (only the Schedule actions below use n)
   try {
     switch (a) {
@@ -3965,6 +3975,8 @@ async function act(a, el = {}, e) {
       case 'signout': S.menuOpen = false; await Store.signOut(); break;
       case 'menu': S.menuOpen = !S.menuOpen; S.showOld = false; render(); break;
       case 'navOpen': S.navOpen = true; render(); break;
+      case 'phLinksOpen': S.phLinks = true; render(); break;
+      case 'phLinksClose': S.phLinks = false; render(); break;
       case 'infoFold': pref('infoFold', pref('infoFold') === 'open' ? 'folded' : 'open'); render(); break;
       case 'setSec': S.setSec = d.k || null; render(); window.scrollTo(0, 0); break;
       case 'phFold': pref(d.k, phFolded(d.k, d.def !== 'open') ? 'open' : 'folded'); render(); break;
@@ -3987,7 +3999,7 @@ async function act(a, el = {}, e) {
       case 'cohortOpenHere': S.view = 'students'; S.stuMode = 'roster'; pref('view', 'students'); render(); window.scrollTo(0, 0); break;
       case 'cohortStep': selectCohort(d.k); window.scrollTo(0, 0); break; // (on a cohort page: opens on Students → Roster)
       case 'stuMode': S.stuMode = d.v; render(); break;
-      case 'enrollToggle': S.enrollOpen = !enrollOpen(); pref('enrollOpen', S.enrollOpen ? 1 : ''); render(); break;
+      case 'enrollToggle': setEnrollOpen(!enrollOpen()); render(); break;
       case 'droppedToggle': if (e) e.preventDefault(); S.droppedOpen = !S.droppedOpen; render(); break;
       case 'cellEd': S.cellEd = { sid: d.sid, k: d.k }; render(); break;
       case 'cellEdClose': cellEdClose(); break;
