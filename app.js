@@ -2912,12 +2912,15 @@ function enrollToggle() {
   return `<button class="chip enroll-chip off-phone ${open ? 'on' : ''}" data-act="enrollToggle" title="${tip}">Enrollment ${open ? '▾' : '▸'}${late ? '<span class="late-dot" aria-label="overdue"></span>' : ''}</button>`
     + `<button class="eye enroll-ic on-phone-flex ${open ? 'on' : ''}" data-act="enrollToggle" title="${tip}" aria-label="Enrollment" aria-pressed="${open}">${CLIPBOARD_ICON}${late ? '<span class="late-dot" aria-label="overdue"></span>' : ''}</button>`;
 }
+// Phones: the Orientation cell short enough for one line, "9/19 · 6:30p" (the Mac: "Sep 19 · 6:30 PM").
+const phoneOrient = p => { const [, m, d] = p.orient.split('-').map(Number);
+  return m + '/' + d + (p.late ? ' · ' + String(p.time || 'time?').replace(/\s*([ap])\.?m\.?$/i, (_, x) => x.toLowerCase()) : ''); };
 function enrollCell(s, k) {
   const p = emPerson(s), no = '<span class="r-no">–</span>';
   if (k === 'email') return validEmail(p.email) ? copyLine(p.email, 'Email') : '<span class="tbd">no email</span>';
   if (k === 'book') return p.textbook || p.bookCode ? bookMark(s, p) : no;
   if (k === 'pay') return payChips(p);
-  if (k === 'orient') return `<button class="cell-link" data-act="emLateOpen" data-sid="${p.sid}" title="Late enrollee: their own orientation">${p.orient ? monthDay(p.orient) + (p.late ? ' · ' + esc(p.time || 'time?') : '') : 'TBD'}</button>`;
+  if (k === 'orient') return `<button class="cell-link" data-act="emLateOpen" data-sid="${p.sid}" title="Late enrollee: their own orientation">${p.orient ? `<span class="off-phone">${monthDay(p.orient) + (p.late ? ' · ' + esc(p.time || 'time?') : '')}</span><span class="on-phone">${esc(phoneOrient(p))}</span>` : 'TBD'}</button>`;
   if (k === 'paper') return rosterCell(s, 'paper');
   return '';
 }
