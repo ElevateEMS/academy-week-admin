@@ -2926,7 +2926,11 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
   .ph-nav-ic svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .ph-nav-btn:active .ph-nav-ic { background: var(--blush-soft); }
   .nav-plus { font-size: 22px; line-height: 1; color: var(--taupe-dark); }
-  .ph-links .modal-body { padding-top: 4px; }
+  /* Links: a sheet up from the bottom, only as tall as the list (not full screen like the other pop-ups) */
+  .overlay:has(> .ph-links) { align-items: end; }
+  .overlay > .modal.ph-links { height: auto; max-height: 80dvh; border-radius: 18px 18px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .ph-links .modal-head { padding: 12px 12px 6px 18px; }
+  .ph-links .modal-body { padding: 0 10px 14px; }
   /* Roster | In-Person and Staff & Pay | Scheduling: one row, centered: [Enrollment icon] tabs [Skills Tracking icon];
      In-Person's filter chips (when there are any) on a row under it */
   .stu-top { display: grid; grid-template-columns: 40px auto 40px; grid-template-areas: "left tabs right" "chips chips chips"; justify-content: center; align-items: center; gap: 0 8px; }
