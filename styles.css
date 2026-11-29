@@ -2941,7 +2941,7 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
   .stu-top .stu-top-right > .skills-ic { grid-area: right; justify-self: center; }
   .stu-top .aw-chips { grid-area: chips; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
   .stu-top .aw-chips:not(:empty) { margin-top: 10px; }
-  .eye.enroll-ic, .eye.skills-ic { position: relative; width: 40px; height: 40px; opacity: .7; border-radius: 10px; }
+  .eye.enroll-ic, .eye.skills-ic { position: relative; width: 40px; height: 40px; opacity: .7; border-radius: 10px; justify-content: center; align-items: center; }
   .eye.enroll-ic svg, .eye.skills-ic svg { width: 21px; height: 21px; }
   .eye.enroll-ic.on { opacity: 1; background: var(--blush-soft); color: var(--ink); }
   .eye.enroll-ic .late-dot { position: absolute; top: 6px; right: 6px; }
