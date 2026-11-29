@@ -789,7 +789,7 @@ const COHORT_VIEWS = ['students', 'course', 'day', 'week', 'schedule'];
 function sectionSwitch() {
   const side = S.view === 'students' ? 'students' : S.view === 'course' ? 'course' : 'aw';
   return `<div class="side-switch section-switch" role="group" aria-label="Course Details, Students or Academy Week">
-    <button class="${side === 'course' ? 'on' : ''}" data-act="side" data-s="course"><span class="off-phone">Course Details</span><span class="on-phone">Course</span></button>
+    <button class="${side === 'course' ? 'on' : ''}" data-act="side" data-s="course">Course Details</button>
     <button class="${side === 'students' ? 'on' : 'stu-pop'}" data-act="side" data-s="students">Students</button>
     <button class="${side === 'aw' ? 'on' : ''}" data-act="side" data-s="aw">Academy Week</button></div>`;
 }
