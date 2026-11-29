@@ -3944,6 +3944,7 @@ async function act(a, el = {}, e) {
       case 'menu': S.menuOpen = !S.menuOpen; S.showOld = false; render(); break;
       case 'navOpen': S.navOpen = true; render(); break;
       case 'infoFold': pref('infoFold', pref('infoFold') === 'open' ? 'folded' : 'open'); render(); break;
+      case 'phFold': pref(d.k, pref(d.k) === 'open' ? 'folded' : 'open'); render(); break;
       case 'phoneCol': pref('phoneCol-' + d.view, d.k); render(); break;
       case 'navClose': S.navOpen = false; render(); break;
       case 'toggleOld': S.showOld = !S.showOld; render(); break;

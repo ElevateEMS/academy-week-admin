@@ -2825,19 +2825,29 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 /* ---------- Phones: Staff (Directory rows as small blocks; Availability fits; Schedule days stacked) ---------- */
 @media (max-width: 600px) {
   .staff-table .st-head { display: none; }
+  /* name · title | pay bar / phone · email / Portal · W-9 · Feedback (same spots for everyone) */
   .staff-table .st-row, .staff-table.no-portal .st-row, .staff-table.no-w9 .st-row, .staff-table.no-portal.no-w9 .st-row {
-    grid-template-columns: auto auto minmax(0, 1fr); grid-template-areas: "name name phone" "email email email" "portal w9 yr" "fb fb fb"; gap: 4px 12px; padding: 12px 2px; }
-  .st-row > .st-name { grid-area: name; }
-  .st-row > .st-phone { grid-area: phone; text-align: right; }
-  .st-row > .st-email { grid-area: email; font-size: 14px; color: var(--muted); }
+    grid-template-columns: 92px 72px minmax(0, 1fr) 100px; grid-template-areas: "name name name yr" "phone email email email" "portal w9 fb fb"; gap: 3px 8px; padding: 10px 2px; }
+  .st-row > .st-name { grid-area: name; line-height: 1.35; }
+  .st-row > .st-name > .link-btn { margin-right: 8px; }
+  .st-row > .st-name > .st-role { display: inline-block; }
+  .st-row > .st-phone { grid-area: phone; font-size: 14px; white-space: nowrap; }
+  .st-row > .st-email { grid-area: email; font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
   .st-row > .st-portal { grid-area: portal; text-align: left; font-size: 13px; }
   .st-row > .st-w9 { grid-area: w9; text-align: left; font-size: 13px; }
   .st-row > .st-portal::before { content: 'Portal '; color: var(--muted); }
   .st-row > .st-w9::before { content: 'W-9 '; color: var(--muted); }
-  .st-row > .yr { grid-area: yr; }
-  .st-row > .yr .yr-bar { max-width: 100%; }
+  .st-row > .yr, .st-row > .st-unpaid { grid-area: yr; align-self: start; margin-top: 7px; }
+  .st-row > .yr { gap: 2px; }
+  .st-row > .yr .yr-bar { max-width: 100%; height: 5px; }
+  .st-row > .yr .yr-num { font-size: 11.5px; text-align: right; white-space: nowrap; }
+  .st-row > .st-unpaid { text-align: right; margin-top: 3px; }
   .st-row > .st-fb { grid-area: fb; text-align: left; font-size: 13px; }
-  .st-row > .st-fb:not(:has(button))::before { content: 'Feedback '; color: var(--muted); }
+  .st-row > .st-fb::before { content: 'Feedback '; color: var(--muted); }
+  /* Staff Directory + Availability fold (start folded) */
+  h2 > .ph-fold { pointer-events: auto; cursor: pointer; padding: 6px 0; }
+  .staff-list-box.ph-folded > :not(.box-head), .stf-avail.ph-folded > :not(.box-head) { display: none; }
+  .staff-list-box.ph-folded > .box-head, .stf-avail.ph-folded > .box-head { margin-bottom: 0; }
   /* Availability */
   .stf-av-head { justify-content: space-between; }
   .stf-av-head .head-actions { position: static; }
@@ -2857,6 +2867,8 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 
 /* ---------- Phones, round 2: header, switches, Admin order, sideways tables, Schedule strip, to-do buttons ---------- */
 .info-fold { all: unset; cursor: pointer; margin-right: 6px; color: var(--muted); }
+.ph-fold { all: unset; pointer-events: none; } /* (Staff Directory / Availability title: the whole title folds on phones) */
+.ph-fold .inq-caret { margin-right: 6px; color: var(--muted); }
 @media (max-width: 600px) {
   /* Header: logo (= Admin) · ‹ cohort › centered · ☰; crisp (no glow), and it fills the status bar in the home-screen app */
   .top { grid-template-columns: 52px minmax(0, 1fr) 52px; grid-template-areas: "brand cohort menu" "title title title"; padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
