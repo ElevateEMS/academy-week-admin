@@ -802,7 +802,7 @@ function cohortNav() {
     : `<span class="cohort-step off" aria-hidden="true">${dir === 'Previous' ? '‹' : '›'}</span>`;
   return `<div class="cohort-nav ${here ? 'here' : ''}">${step(prev, 'Previous')}
     ${here ? `<span class="cohort-name static">${esc(S.cohortKey)}</span>`
-      : `<button class="cohort-name" data-act="cohortOpenHere" title="Open ${esc(S.cohortKey)}">${esc(S.cohortKey)}</button>`}${step(next, 'Next')}</div>`;
+      : `<button class="cohort-name" data-act="cohortOpenHere">${esc(S.cohortKey)}</button>`}${step(next, 'Next')}</div>`;
 }
 
 function shell() {
@@ -813,7 +813,7 @@ function shell() {
   ${Store.configured ? '' : '<div class="sample-bar">Sample mode: pretend students and staff, saved in this browser only.</div>'}
   <header class="top">
     <div class="head-left">
-      <button class="brand ${S.view === 'admin' ? 'on' : ''}" data-act="view" data-v="admin" title="Admin"><img src="logo.png" alt=""><b>Admin</b></button>
+      <button class="brand ${S.view === 'admin' ? 'on' : ''}" data-act="view" data-v="admin" aria-label="Admin"><img src="logo.png" alt=""><b>Admin</b></button>
       <span class="head-div" aria-hidden="true"></span>
       ${cohortNav()}
     </div>
