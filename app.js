@@ -13,6 +13,12 @@
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Phones show a student as "Last, Nickname" (or "Last, First" without one) instead of "Last, First (Nickname)".
+// Display only: the saved name never changes. nmH = both, the right one shown by screen size; isPhone for <option> text.
+const phoneName = n => { const m = String(n ?? '').match(/^([^,()]+),\s*([^()]*?)\s*(?:\(([^)]+)\))?\s*$/);
+  return m ? m[1].trim() + ', ' + (m[3] || m[2]).trim() : String(n ?? ''); };
+const nmH = n => { const sh = phoneName(n); return sh === String(n ?? '') ? esc(n) : `<span class="off-phone">${esc(n)}</span><span class="on-phone">${esc(sh)}</span>`; };
+const isPhone = () => matchMedia('(max-width: 600px)').matches;
 const slug = s => String(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'x';
 const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem('aw-' + k); localStorage.setItem('aw-' + k, v); } catch { return null; } };
 
@@ -685,6 +691,7 @@ function render() {
     raf = 0;
     if (S.dragging) return; // redrawing mid-drag would drop what you're holding (dragend redraws)
     if (S.view !== 'week') S.weekOpen = null; // (phones: the Week's days start folded each time it opens)
+    if (S.view !== 'settings') S.setSec = null; // (phones: Settings opens on its list of sections)
     const a = document.activeElement;
     const id = a && a.id;
     const sel = id && typeof a.selectionStart === 'number' ? [a.selectionStart, a.selectionEnd] : null;
@@ -1665,8 +1672,8 @@ function scheduleView() {
   for (let s = 1; s <= sq.count; s++) ['A', 'B'].forEach(t => ((sq.s[s] || {})[t] || []).forEach(x => placed.add(x)));
   const free = names.filter(x => !placed.has(x));
   const team = (s, t) => `<div class="team"><p>Team ${t}</p>
-      ${((sq.s[s] || {})[t] || []).map(x => `<span class="name-chip">${esc(x)}<button class="x" data-act="squadDel" data-s="${s}" data-t="${t}" data-name="${esc(x)}" aria-label="Remove">×</button></span>`).join('')}
-      ${free.length ? `<select data-change="squadAdd" data-s="${s}" data-t="${t}"><option value="">+ add student</option>${free.map(x => `<option>${esc(x)}</option>`).join('')}</select>` : ''}
+      ${((sq.s[s] || {})[t] || []).map(x => `<span class="name-chip">${nmH(x)}<button class="x" data-act="squadDel" data-s="${s}" data-t="${t}" data-name="${esc(x)}" aria-label="Remove">×</button></span>`).join('')}
+      ${free.length ? `<select data-change="squadAdd" data-s="${s}" data-t="${t}"><option value="">+ add student</option>${free.map(x => `<option value="${esc(x)}">${esc(isPhone() ? phoneName(x) : x)}</option>`).join('')}</select>` : ''}
     </div>`;
 
   return `
@@ -2141,7 +2148,7 @@ function binderModal() {
     <div class="modal-head"><h2>Binder Covers</h2><button class="x big" data-act="binderClose" aria-label="Close">×</button></div>
     <div class="modal-body">
       <p class="muted small">Uncheck anyone who isn’t coming to academy week. They stay on the roster (the sheet isn’t changed), but they’re left off the covers, squads and counts.</p>
-      <div class="binder-list">${list.map(s => `<label class="${s.out ? 'off' : ''}">${circle(!s.out, `data-act="attend" data-sid="${s.sid}"`)}<span>${esc(s.name)}</span></label>`).join('')}</div>
+      <div class="binder-list">${list.map(s => `<label class="${s.out ? 'off' : ''}">${circle(!s.out, `data-act="attend" data-sid="${s.sid}"`)}<span>${nmH(s.name)}</span></label>`).join('')}</div>
     </div>
     <div class="modal-foot"><span class="muted small">${count} cover${count === 1 ? '' : 's'}, one page each</span>
       <button class="btn primary" data-act="binderPrint" ${count ? '' : 'disabled'}>Print ${count} cover${count === 1 ? '' : 's'}</button></div>
@@ -2624,7 +2631,7 @@ function psychEdModal() {
       <div class="ce-save"><button class="btn small" data-act="psychNoteSave" data-row="${r.row}">Save note</button></div>
       ${s ? `<div class="psy-result">${ceLine(s, ['V', 'Psychomotor Exam (roster)', 'select'])}<p class="muted small">Sets itself to Pass once both stations pass. Change it here if needed.</p></div>` : ''}`;
   return `<div class="overlay" data-act="psychClose"><div class="modal confirm cell-ed ${!s && r ? 'cand-modal' : ''}" data-stop>
-    <div class="modal-head"><h2>Psychomotor exam <span class="muted small">${esc(name)}</span></h2><button class="x big" data-act="psychClose" aria-label="Close">×</button></div>
+    <div class="modal-head"><h2>Psychomotor exam <span class="muted small">${nmH(name)}</span></h2><button class="x big" data-act="psychClose" aria-label="Close">×</button></div>
     <div class="modal-body">${body}</div></div></div>`;
 }
 function watchAskModal() {
@@ -2938,7 +2945,7 @@ const watchOf = s => { const w = (S.studentsDoc[s.sid] || {}).watch; return w &&
 function nameCell(s) {
   const w = watchOf(s), lim = /^(paused|limited)$/i.test(s.status);
   const tip = [s.name, lim ? 'Portal: ' + s.status : '', w ? 'Monitoring: ' + (w.why || 'no note') : ''].filter(Boolean).join(' · ');
-  return `<span class="name-link ${lim ? 'limited' : ''} ${w ? 'watch' : ''}" role="button" tabindex="0" data-act="openStudent" data-sid="${s.sid}" title="${esc(tip)}">${esc(s.name)}</span>`;
+  return `<span class="name-link ${lim ? 'limited' : ''} ${w ? 'watch' : ''}" role="button" tabindex="0" data-act="openStudent" data-sid="${s.sid}" title="${esc(tip)}">${nmH(s.name)}</span>`;
 }
 // A little dot after a name on the Roster (the words are in its hover text and on their student page).
 function nameMarks(s) {
@@ -3113,7 +3120,7 @@ function cellEdModal() {
       <div class="ce-save"><button class="btn primary" data-act="gradeSave" data-sid="${s.sid}">Save</button></div>`;
   }
   return `<div class="overlay" data-act="cellEdClose"><div class="modal confirm cell-ed" data-stop>
-    <div class="modal-head"><h2>${esc(title)} <span class="muted small">${esc(s.name)}</span></h2><button class="x big" data-act="cellEdClose" aria-label="Close">×</button></div>
+    <div class="modal-head"><h2>${esc(title)} <span class="muted small">${nmH(s.name)}</span></h2><button class="x big" data-act="cellEdClose" aria-label="Close">×</button></div>
     <div class="modal-body">${body}</div></div></div>`;
 }
 function cellEdClose() { S.cellEd = null; Object.keys(S.drafts).filter(k => /^ce-/.test(k)).forEach(k => delete S.drafts[k]); render(); }
@@ -3293,7 +3300,7 @@ function guardianModal() {
         <dt>Phone</dt><dd>${g.phone ? `<a href="${esc(telHref(g.phone))}" data-chrome>${esc(g.phone)}</a>` : '–'}</dd>
       </dl><p class="muted small">Copied on ${esc(firstName(s.name))}’s emails (CC on their own, BCC on the cohort’s group ones).</p>`;
   return `<div class="overlay" data-act="guardianClose"><div class="modal confirm guardian-modal" data-stop>
-    <div class="modal-head"><h2>Parent/Guardian <span class="muted small">${esc(s.name)}</span></h2>
+    <div class="modal-head"><h2>Parent/Guardian <span class="muted small">${nmH(s.name)}</span></h2>
       <span class="panel-actions">${editing ? '' : `<button class="eye" data-act="guardianEdit" title="Edit" aria-label="Edit">${ICONS.pencil}</button>`}<button class="x big" data-act="guardianClose" aria-label="Close">×</button></span></div>
     <div class="modal-body">${body}</div>
     ${editing ? `<div class="modal-foot"><button class="btn" data-act="guardianClose">Cancel</button><button class="btn primary" data-act="guardianSave">Save</button></div>` : ''}
@@ -3337,8 +3344,14 @@ function settingsView() {
   // A tile: title, one short line, and its button (or its own control).
   const tile = (title, line, foot) => `<section class="set-tile"><h3>${title}</h3><p>${line}</p><div class="set-foot">${foot}</div></section>`;
   const open = (act, label = 'Open') => `<button class="btn primary small" data-act="${act}">${label}</button>`;
-  const group = (name, tiles) => `<h2 class="set-group">${name}</h2><div class="set-grid">${tiles.join('')}</div>`;
-  return `<div class="settings">
+  // Phones: a list of the sections first (each opens on its own, ‹ Settings goes back); Mac: every section on one page.
+  const secs = [['emails', 'Emails', 'Email Templates, Book Codes, Quick Links'], ['course', 'Course &amp; Academy Week', 'Templates, Schedule Template, Scenario Library, Bag Contents'],
+    ['prefs', 'Preferences', 'Look, Checked Items, Page Layout, FAQ']];
+  const group = (name, tiles) => { const k = secs.find(x => x[1] === name)[0];
+    return `<div class="set-sec ${S.setSec === k ? 'open' : ''}"><button class="set-back" data-act="setSec" data-k="">‹ Settings</button>
+      <h2 class="set-group">${name}</h2><div class="set-grid">${tiles.join('')}</div></div>`; };
+  return `<div class="settings ${S.setSec ? 'sec-open' : ''}">
+    <div class="set-list">${secs.map(([k, name, what]) => `<button class="set-row" data-act="setSec" data-k="${k}"><span><b>${name}</b><span class="muted small">${what}</span></span><span class="set-chev">›</span></button>`).join('')}</div>
     ${group('Emails', [
       tile('Email Templates', 'What each email says, when it’s due and who it goes to.', open('emtOpen', 'Edit')),
       tile('Book Codes', `Textbook access codes, each given out once. <b>${freeCodes().length}</b> unused.`, open('bookCodesOpen')),
@@ -3955,6 +3968,7 @@ async function act(a, el = {}, e) {
       case 'menu': S.menuOpen = !S.menuOpen; S.showOld = false; render(); break;
       case 'navOpen': S.navOpen = true; render(); break;
       case 'infoFold': pref('infoFold', pref('infoFold') === 'open' ? 'folded' : 'open'); render(); break;
+      case 'setSec': S.setSec = d.k || null; render(); window.scrollTo(0, 0); break;
       case 'phFold': pref(d.k, phFolded(d.k, d.def !== 'open') ? 'open' : 'folded'); render(); break;
       case 'weekFold': S.weekOpen = { ...(S.weekOpen || {}), [d.n]: !(S.weekOpen || {})[d.n] }; render(); break;
       case 'phoneCol': pref('phoneCol-' + d.view, d.k); render(); break;

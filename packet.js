@@ -130,7 +130,7 @@ function bpModal() {
     <div class="modal-head"><h2>Student Binders</h2>${p.busy ? '' : '<button class="x big" data-act="bpClose" aria-label="Close">×</button>'}</div>
     <div class="modal-body">
       <p class="muted small">Uncheck anyone who isn’t coming to academy week (they’re left off the packets, squads and counts; the sheet isn’t changed).</p>
-      <div class="binder-list">${people.map(s => `<label class="${s.out ? 'off' : ''}">${circle(!s.out, `data-act="attend" data-sid="${s.sid}"`)}<span>${esc(s.name)}</span></label>`).join('')}</div>
+      <div class="binder-list">${people.map(s => `<label class="${s.out ? 'off' : ''}">${circle(!s.out, `data-act="attend" data-sid="${s.sid}"`)}<span>${nmH(s.name)}</span></label>`).join('')}</div>
       <p class="mini-head">Each student’s packet <span class="count">changes here are for this print only</span></p>
       ${packetCounter(list, p.counts, 'bpCount', p.busy ? 'disabled' : '')}
       ${p.err ? `<div class="alert">${esc(p.err)}</div>` : ''}

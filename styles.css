@@ -162,6 +162,7 @@ input.circle:focus-visible { outline: 2px solid var(--taupe); outline-offset: 2p
 /* The bar's color runs edge to edge behind it (not clipped, so the icons' hover labels can hang below the bar). */
 .top::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 100vw; transform: translateX(-50%); background: var(--head-bg); z-index: -1; pointer-events: none; }
 :root[data-theme="navy"] .top { padding-bottom: 12px; margin-bottom: 14px; }
+:root:not([data-theme="navy"]) .top:has(.section-switch) { margin-bottom: 14px; } /* (Warm, Calm: room between the folder tabs and the page) */
 .page-title { text-align: center; min-height: 62px; display: flex; flex-direction: column; justify-content: center; } /* (room for a 2-line title everywhere, so the header never changes height) */
 .page-title h1 { font-size: 38px; line-height: 1.05; color: var(--head-ink); }
 .page-title h1 span { color: var(--head-muted); font-weight: 500; }
@@ -515,6 +516,19 @@ textarea.lined::placeholder { color: var(--taupe-dark); font-style: italic; opac
 .set-group { font-family: Jost, sans-serif; font-size: 12px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 26px 0 10px 4px; }
 .set-group:first-child { margin-top: 4px; }
 .set-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.set-list, .set-back { display: none; } /* (phones only: the list of sections, and ‹ Settings) */
+.set-list + .set-sec .set-group { margin-top: 4px; }
+@media (max-width: 600px) {
+  .settings:not(.sec-open) .set-sec, .settings.sec-open .set-list, .settings.sec-open .set-sec:not(.open) { display: none; }
+  .set-list { display: block; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+  .set-row { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; cursor: pointer; }
+  .set-row + .set-row { border-top: 1px solid var(--line-soft); }
+  .set-row > span:first-child { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .set-row b { font-weight: 500; font-size: 16px; }
+  .set-chev { font-size: 22px; color: var(--muted); line-height: 1; }
+  .set-back { all: unset; display: inline-flex; align-items: center; min-height: 40px; cursor: pointer; font-size: 15px; color: var(--ink); margin-bottom: 4px; }
+  .settings.sec-open .set-group { margin-top: 4px; }
+}
 .set-tile { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 6px; }
 .set-tile h3 { font-family: var(--serif); font-size: 19px; font-weight: 600; margin: 0; }
 .set-tile p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); flex: 1; }
