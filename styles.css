@@ -2890,9 +2890,10 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
   .roster-main th:nth-child(2), .roster-main td:nth-child(2), .aw-table thead tr:first-child th:nth-child(2), .aw-table tbody td:nth-child(2) { position: sticky; left: 24px; z-index: 2; background: var(--paper); box-shadow: 1px 0 0 var(--line); width: 128px; min-width: 128px; max-width: 128px; white-space: normal; }
   .roster-main thead th:nth-child(-n+2), .aw-table thead tr:first-child th:nth-child(-n+2) { background: var(--blush); z-index: 3; }
   .roster-main.enroll-open th:nth-child(2), .roster-main.enroll-open td:nth-child(2) { left: 24px; }
-  .roster-main tbody td:nth-child(2), .aw-table tbody td:nth-child(2) { box-shadow: -8px 0 0 var(--paper), 1px 0 0 var(--line), inset 0 -1px 0 var(--line); }
-  .roster-main tbody td:nth-child(-n+2), .aw-table tbody td:nth-child(-n+2) { background-image: linear-gradient(to top, var(--line) 1px, transparent 1px); }
-  .roster-main thead th:nth-child(2), .aw-table thead tr:first-child th:nth-child(2) { box-shadow: -8px 0 0 var(--blush), 1px 0 0 var(--line); }
+  .roster-main tbody td:nth-child(2), .aw-table tbody td:nth-child(2) { box-shadow: 1px 0 0 var(--line); }
+  /* One row line, the same in every column (the pinned cells' backgrounds would hide the table's own dotted line) */
+  .roster-main tbody td, .aw-table tbody td { border-bottom: 0; background-image: linear-gradient(to top, var(--line) 1px, transparent 1px) !important; }
+  .roster-main thead th:nth-child(2), .aw-table thead tr:first-child th:nth-child(2) { box-shadow: 1px 0 0 var(--line); }
   .aw-table tbody td:nth-child(2), .aw-table tbody td:nth-child(2) * { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
   .aw-table tbody td:nth-child(2) .enroll-tags { display: block; margin: 2px 0 0; }
   .aw-table tbody td:nth-child(2) .enroll-tags::before { display: none; }
