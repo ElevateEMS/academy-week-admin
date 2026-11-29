@@ -684,6 +684,7 @@ function render() {
   raf = setTimeout(() => { // (not requestAnimationFrame: that pauses in background tabs)
     raf = 0;
     if (S.dragging) return; // redrawing mid-drag would drop what you're holding (dragend redraws)
+    if (S.view !== 'week') S.weekOpen = null; // (phones: the Week's days start folded each time it opens)
     const a = document.activeElement;
     const id = a && a.id;
     const sel = id && typeof a.selectionStart === 'number' ? [a.selectionStart, a.selectionEnd] : null;
@@ -1223,6 +1224,10 @@ const PIRATE = '<svg viewBox="0 0 24 24"><circle cx="12" cy="8.2" r="4.6"/><path
 const ARROW_OUT = '<svg class="arrow-out" viewBox="0 0 24 24"><path d="M8 16L16 8M9.5 8H16v6.5"/></svg>';
 const FILE_DOWN = '<svg viewBox="0 0 24 24"><path d="M6.5 3.5h7l4 4v13h-11z"/><path d="M13.5 3.5v4h4"/><path d="M12 10.5v6M9.5 14l2.5 2.5 2.5-2.5"/></svg>';
 const PRINTER = '<svg viewBox="0 0 24 24"><path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="8" rx="2"/><path d="M7 14h10v6.5H7z"/></svg>';
+// Phones: a box title that folds the box (k = its saved choice; def = folded until picked). Desktop: just the title.
+const phFolded = (k, def = true) => { const v = pref(k); return v ? v !== 'open' : def; };
+const phFoldBtn = (k, title, def = true) => { const f = phFolded(k, def);
+  return `<button class="ph-fold" data-act="phFold" data-k="${k}"${def ? '' : ' data-def="open"'} aria-expanded="${!f}"><span class="inq-caret on-phone">${f ? '▸' : '▾'}</span>${title}</button>`; };
 const hideToggle = k => { const h = hidden(k), label = h ? 'Show checked' : 'Hide checked';
   return `<button class="eye ${h ? 'off' : ''}" data-act="hideDone" data-k="${k}" title="${label}" aria-label="${label}">${h ? EYE_OFF : EYE}</button>`; };
 
@@ -1501,7 +1506,7 @@ function box(b, n) {
     }).join('');
     body = head('Priorities') + itemList(n, 'priority') + (slots ? `<ul class="checks slots">${slots}</ul>` : '');
   } else if (b === 'todo') {
-    body = head('To Do', hideToggle('todo') + addPlus(n, 'todo', 'Add a to-do')) + addRow(n, 'todo', 'Type a to-do, then Enter') + todoList(n);
+    body = head(phFoldBtn('todoFold', 'To Do', false), hideToggle('todo') + addPlus(n, 'todo', 'Add a to-do')) + addRow(n, 'todo', 'Type a to-do, then Enter') + todoList(n);
   } else if (b === 'shopping') {
     const open = S.shopping.filter(x => !x.bought).sort((a, c) => a.created - c.created);
     const bought = S.shopping.filter(x => x.bought).sort((a, c) => c.created - a.created);
@@ -1561,14 +1566,14 @@ function box(b, n) {
     // Unpacked first; packed ones drop to the bottom (or hide).
     const byOrder = (a, c) => orderOf(a) - orderOf(c);
     const list = [...S.packing.filter(x => !x.packed).sort(byOrder), ...S.packing.filter(x => x.packed).sort(byOrder)];
-    body = head('Packing List', (list.some(x => x.packed) ? hideToggle('pack') : '') + plusBtn('pack', 'packIn', 'Add something to pack'))
+    body = head(phFoldBtn('packFold', 'Packing List', false), (list.some(x => x.packed) ? hideToggle('pack') : '') + plusBtn('pack', 'packIn', 'Add something to pack'))
       + (S.changesAdd === 'pack' ? `<div class="add-row"><input id="packIn" data-draft="pack" data-add="pack" data-chadd="pack" placeholder="Type an item, then Enter" value="${esc(S.drafts.pack || '')}"></div>` : '')
       + `<ul class="checks">${list.map(x => `<li class="${x.packed ? 'done' : ''}">
           <label>${circle(x.packed, `data-act="packed" data-id="${x.id}"`)}<span>${hlTxt('pack', x.id, x.text, x.hl)}</span></label>
           <button class="x" data-act="delPack" data-id="${x.id}" aria-label="Delete">×</button></li>`).join('') || '<li class="empty">Nothing on the list yet.</li>'}</ul>`;
   }
-  const h = cfg().heights[b];
-  return `<section class="box box-${b} ${shaded ? 'shaded' : ''} ${hideKey && hidden(hideKey) ? 'hide-done' : ''}" data-box-id="${b}" ${h ? `style="flex:0 0 auto;height:${h}px"` : ''}>
+  const h = cfg().heights[b], fold = b === 'todo' ? 'todoFold' : b === 'packing' ? 'packFold' : null;
+  return `<section class="box box-${b} ${shaded ? 'shaded' : ''} ${hideKey && hidden(hideKey) ? 'hide-done' : ''} ${fold && phFolded(fold, false) ? 'ph-folded' : ''}" data-box-id="${b}" ${h ? `style="flex:0 0 auto;height:${h}px"` : ''}>
     ${body}<div class="resize" data-resize="${b}" title="Drag to make taller or shorter · double-click to reset"></div></section>`;
 }
 
@@ -1579,14 +1584,17 @@ function weekView() {
   return `
   <p class="week-hint muted small"><span class="off-phone">Drag to-dos from one day to another · </span>${hideToggle('todo')}</p>
   <div class="week ${hidden('todo') ? 'hide-done' : ''}">
-    ${weekDays().map(d => `<section class="week-col ${d.n === today ? 'today' : ''}" ${cfg().weekH ? `style="height:${cfg().weekH}px"` : ''}>
-      <button class="week-head" data-act="day" data-n="${d.n}" data-open="1" title="Open Day ${d.n}">
+    ${weekDays().map(d => { const open = (S.weekOpen || {})[d.n], left = itemsFor(d.n, 'todo').filter(t => !t.done).length;
+      return `<section class="week-col ${d.n === today ? 'today' : ''} ${open ? '' : 'ph-folded'}" ${cfg().weekH ? `style="height:${cfg().weekH}px"` : ''}>
+      <div class="week-ph-head on-phone-flex"><button class="week-fold" data-act="weekFold" data-n="${d.n}" aria-expanded="${!!open}"><span class="inq-caret">${open ? '▾' : '▸'}</span><b>Day ${d.n}</b><small>${esc(dayLbl(d))}${d.iso ? ' ' + shortDate(d.iso) : ''}</small>${left ? `<span class="muted small week-left">${left} to-do${left === 1 ? '' : 's'}</span>` : ''}</button>
+        <button class="link-btn week-open" data-act="day" data-n="${d.n}" data-open="1">Open ›</button></div>
+      <button class="week-head off-phone" data-act="day" data-n="${d.n}" data-open="1" title="Open Day ${d.n}">
         <small>${esc(dayLbl(d))}${d.iso ? ' ' + shortDate(d.iso) : ''}</small><b>Day ${d.n}</b>${d.sub ? `<small>${esc(d.sub)}</small>` : ''}
       </button>
       <div class="week-part"><p class="mini-head with-plus">To Do ${addPlus(d.n, 'todo', 'Add a to-do for Day ' + d.n)}</p>${addRow(d.n, 'todo', 'Type a to-do, then Enter')}${todoList(d.n, { compact: true, carry: false })}</div>
       <div class="week-part shaded"><p class="mini-head">Notes</p>${notesArea(d.n, 'Notes')}</div>
       <div class="resize" data-resize="week" title="Drag to make all five days taller or shorter · double-click to reset"></div>
-    </section>`).join('')}
+    </section>`; }).join('')}
   </div>`;
 }
 
@@ -1669,10 +1677,10 @@ function scheduleView() {
   </div>
   <div class="sched-grid">
     <div class="sched-col">
-    <section class="box"><div class="box-head static"><h2>Class Schedule</h2><button class="add-plus" data-act="schAdd" data-list="blocks" title="Add a time" aria-label="Add a time">+</button></div>
+    <section class="box ${phFolded('schBlocksFold') ? 'ph-folded' : ''}"><div class="box-head static"><h2>${phFoldBtn('schBlocksFold', 'Class Schedule')}</h2><button class="add-plus" data-act="schAdd" data-list="blocks" title="Add a time" aria-label="Add a time">+</button></div>
       <div class="sched-rows">${blockRows || '<p class="empty">No times yet.</p>'}</div>
     </section>
-    <section class="box"><div class="box-head static"><h2>Squads</h2>
+    <section class="box ${phFolded('schSquadsFold') ? 'ph-folded' : ''}"><div class="box-head static"><h2>${phFoldBtn('schSquadsFold', 'Squads')}</h2>
         <label class="squad-count">Squads <select data-change="squadCount">${[0, 2, 3, 4, 5, 6].map(c => `<option value="${c}" ${sq.count === c ? 'selected' : ''}>${c || 'none'}</option>`).join('')}</select></label></div>
       ${sq.from && sq.from !== n ? `<p class="muted small">Same squads as Day ${sq.from}. Changing them here changes Day ${n} and the days after it.</p>` : sq.count ? '<p class="muted small">These carry forward to the following days until you change them.</p>' : ''}
       ${sq.count ? `<div class="squads">${Array.from({ length: sq.count }, (_, i) => i + 1).map(s => `<div class="squad"><h3>Squad ${s}</h3>${team(s, 'A')}${team(s, 'B')}</div>`).join('')}</div>
@@ -1680,7 +1688,7 @@ function scheduleView() {
     </section>
     </div>
     <div class="sched-col">
-    <section class="box"><div class="box-head static"><h2>Station Content</h2><button class="add-plus" data-act="schAdd" data-list="stations" title="Add a station" aria-label="Add a station">+</button></div>
+    <section class="box ${phFolded('schStationsFold') ? 'ph-folded' : ''}"><div class="box-head static"><h2>${phFoldBtn('schStationsFold', 'Station Content')}</h2><button class="add-plus" data-act="schAdd" data-list="stations" title="Add a station" aria-label="Add a station">+</button></div>
       ${stationRows || '<p class="empty">No stations this day.</p>'}
       <label class="field sched-foot">Note under the stations
         <input id="${k('sn')}" data-draft="${k('sn')}" data-sch="stationNote" value="${dv(k('sn'), d.stationNote)}" placeholder="e.g. Stations with two topics: split into 30 minute segments."></label>
@@ -3944,7 +3952,8 @@ async function act(a, el = {}, e) {
       case 'menu': S.menuOpen = !S.menuOpen; S.showOld = false; render(); break;
       case 'navOpen': S.navOpen = true; render(); break;
       case 'infoFold': pref('infoFold', pref('infoFold') === 'open' ? 'folded' : 'open'); render(); break;
-      case 'phFold': pref(d.k, pref(d.k) === 'open' ? 'folded' : 'open'); render(); break;
+      case 'phFold': pref(d.k, phFolded(d.k, d.def !== 'open') ? 'open' : 'folded'); render(); break;
+      case 'weekFold': S.weekOpen = { ...(S.weekOpen || {}), [d.n]: !(S.weekOpen || {})[d.n] }; render(); break;
       case 'phoneCol': pref('phoneCol-' + d.view, d.k); render(); break;
       case 'navClose': S.navOpen = false; render(); break;
       case 'toggleOld': S.showOld = !S.showOld; render(); break;

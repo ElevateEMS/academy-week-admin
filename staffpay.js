@@ -142,8 +142,8 @@ function staffListBox(a) {
   const active = a.people.filter(p => !p.inactive);
   const showPortal = active.some(p => !p.account), showW9 = active.some(p => p.role !== 'Volunteer' && !(p.w9 && p.w9.on));
   const cols = (showPortal ? '' : ' no-portal') + (showW9 ? '' : ' no-w9');
-  const folded = pref('staffDirFold') !== 'open'; // (phones only: folds until opened; remembered)
-  return `<section class="box staff-list-box ${folded ? 'ph-folded' : ''}"><div class="box-head admin-head"><span class="box-head-left"><button class="eye" data-act="shirtsOpen" title="Staff Shirts" aria-label="Staff Shirts">${SHIRT_ICON}</button></span><h2><button class="ph-fold" data-act="phFold" data-k="staffDirFold" aria-expanded="${!folded}"><span class="inq-caret on-phone">${folded ? '▸' : '▾'}</span>Staff Directory</button></h2><span class="head-actions">
+  const folded = phFolded('staffDirFold'); // (phones only: folds until opened; remembered)
+  return `<section class="box staff-list-box ${folded ? 'ph-folded' : ''}"><div class="box-head admin-head"><span class="box-head-left"><button class="eye" data-act="shirtsOpen" title="Staff Shirts" aria-label="Staff Shirts">${SHIRT_ICON}</button></span><h2>${phFoldBtn('staffDirFold', 'Staff Directory')}</h2><span class="head-actions">
       <button class="eye inq-reload ${staffLoading.all ? 'spin' : ''}" data-act="staffRefresh" title="${staffLoading.all ? 'Checking for changes…' : 'Read the sheets again'}" aria-label="Refresh">${RESET}</button>
       <button class="add-plus small-plus" data-act="staffEdOpen" title="Add someone" aria-label="Add someone">+</button></span></div>
     <div class="staff-table${cols}">
@@ -896,8 +896,8 @@ function stfAvailBox(co, days) {
       <div class="stf-card">${co.locked ? '<b>Locked</b><span class="muted small">staff reach out to you now</span>' : co.lockOn ? `Staff availability due<b>${monthDay(co.lockOn)}</b>` : '<span class="muted small">No Academy Week date yet</span>'}</div></aside>`;
   const right = `<aside class="stf-side">${hide && gone ? `<div class="stf-card"><b>${gone}</b>${gone === 1 ? 'staff member' : 'staff'} hidden<span class="muted small">no ✓ or ? yet</span>
       <button class="link" data-act="stfHideNo">Show all</button></div>` : ''}</aside>`; // (the eye's count; empty otherwise)
-  const folded = pref('stfAvFold') !== 'open'; // (phones only: folds until opened; remembered)
-  return `<section class="box stf-avail ${folded ? 'ph-folded' : ''}"><div class="box-head stf-av-head"><h2><button class="ph-fold" data-act="phFold" data-k="stfAvFold" aria-expanded="${!folded}"><span class="inq-caret on-phone">${folded ? '▸' : '▾'}</span>Availability</button></h2>
+  const folded = phFolded('stfAvFold'); // (phones only: folds until opened; remembered)
+  return `<section class="box stf-avail ${folded ? 'ph-folded' : ''}"><div class="box-head stf-av-head"><h2>${phFoldBtn('stfAvFold', 'Availability')}</h2>
       <span class="head-actions"><button class="eye ${hide ? 'off' : ''}" data-act="stfHideNo" title="${label}" aria-label="${label}">${hide ? EYE_OFF : EYE}</button>
         <button class="eye inq-reload ${stfLoading[key] ? 'spin' : ''}" data-act="stfRefresh" title="Read the Staffing tab again" aria-label="Refresh">${RESET}</button>
         ${co.staffingUrl ? `<a class="btn tiny" href="${esc(co.staffingUrl)}" target="_blank" rel="noopener" data-name="${esc(key)} Staffing">Staffing tab ↗</a>` : ''}</span></div>

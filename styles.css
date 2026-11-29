@@ -1400,10 +1400,10 @@ li.done .x.due-add { display: none; }
   .course-board .box-notes { order: 4; }
   .course-board .box-setup.setup-bar { order: 5; } /* done and collapsed: at the bottom */
   .prep-board .box-todo { order: 1; }
-  .prep-board .box-notes { order: 3; }
-  .prep-board .box-shopping { order: 4; }
-  .prep-board .box-packing { order: 5; }
-  .prep-board .box-scenarios { order: 2; }
+  .prep-board .box-shopping { order: 2; }
+  .prep-board .box-packing { order: 3; }
+  .prep-board .box-scenarios { order: 4; }
+  .prep-board .box-notes { order: 5; } /* (Staffing) */
 }
 
 /* Ship student shirts: the icons, Pirate Ship and the due chip stay on the item's row; the words wrap instead. */
@@ -2844,10 +2844,22 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
   .st-row > .st-unpaid { text-align: right; margin-top: 3px; }
   .st-row > .st-fb { grid-area: fb; text-align: left; font-size: 13px; }
   .st-row > .st-fb::before { content: 'Feedback '; color: var(--muted); }
-  /* Staff Directory + Availability fold (start folded) */
+  /* Boxes that fold (title = phFoldBtn): Staff Directory, Availability, To Do, Packing List, Schedule boxes */
   h2 > .ph-fold { pointer-events: auto; cursor: pointer; padding: 6px 0; }
-  .staff-list-box.ph-folded > :not(.box-head), .stf-avail.ph-folded > :not(.box-head) { display: none; }
-  .staff-list-box.ph-folded > .box-head, .stf-avail.ph-folded > .box-head { margin-bottom: 0; }
+  .box.ph-folded > :not(.box-head) { display: none; }
+  .box.ph-folded > .box-head { margin-bottom: 0; }
+  /* Week: each day is a bar that folds (all folded each visit); Open › goes to that day */
+  .week-col.ph-folded { padding-bottom: 0; }
+  .week-col.ph-folded > .week-part { display: none; }
+  .week-ph-head { align-items: center; gap: 8px; margin: 0 -12px; padding: 4px 12px; background: var(--blush); border-radius: 13px 13px 0 0; }
+  .week-col.ph-folded > .week-ph-head { border-radius: 13px; }
+  .week-col:not(.ph-folded) > .week-ph-head { margin-bottom: 8px; }
+  .week-fold { all: unset; flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; padding: 8px 0; cursor: pointer; }
+  .week-fold .inq-caret { color: var(--taupe-dark); }
+  .week-fold b { font-family: var(--serif); font-size: 20px; font-weight: 600; }
+  .week-fold small { font-size: 11px; color: var(--taupe-dark); letter-spacing: .06em; text-transform: uppercase; }
+  .week-fold .week-left { margin-left: auto; white-space: nowrap; }
+  .week-open { font-size: 14px; white-space: nowrap; padding: 8px 0 8px 6px; }
   /* Availability */
   .stf-av-head { justify-content: space-between; }
   .stf-av-head .head-actions { position: static; }
