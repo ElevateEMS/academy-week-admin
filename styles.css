@@ -1492,7 +1492,8 @@ button.status-opt { cursor: pointer; } button.status-opt:hover { background: var
 @media (hover: none) { .sticky .sticky-bell { opacity: .5; } }
 /* Delete: top right corner of the note (on hover); the text keeps clear of it */
 .sticky { position: relative; }
-.sticky .sticky-x { position: absolute; top: 1px; right: 1px; font-size: 16px; padding: 2px 5px; }
+.sticky .sticky-x { position: static; float: right; margin: -6px -6px 2px 6px; font-size: 16px; padding: 2px 5px; } /* (floats: the note's words wrap around it instead of running under it) */
+.sticky-foot { clear: both; }
 .sticky textarea { padding-right: 4px; }
 .sticky-foot { min-height: 16px; }
 .sticky.moving { box-shadow: 0 6px 20px rgba(var(--shadow-rgb), .22); transform: scale(1.02); position: relative; z-index: 2; }
@@ -2969,8 +2970,8 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
   .roster-main col { width: 104px !important; }
   .roster-main col:nth-child(1) { width: 30px !important; }
   .roster-main col:nth-child(2) { width: 150px !important; }
-  /* <18: a small raised tag right after the name (fits on the name's line) */
-  .roster td .minor-tag { margin-left: 3px; padding: 0 4px; font-size: 9.5px; line-height: 1.5; vertical-align: 6px; border-radius: 6px; }
+  /* <18: a small tag right after the name, centered on it (fits on the name's line) */
+  .roster td .minor-tag { margin-left: 3px; padding: 0 4px; font-size: 9.5px; line-height: 1.5; vertical-align: middle; border-radius: 6px; position: relative; top: -1px; }
   .roster-main.enroll-open col.c-email, .roster-main.enroll-open col:nth-child(3) { width: 200px !important; }
   /* Schedule: the day strip as wide as the Day view's */
   .sched-top { grid-template-columns: minmax(0, 1fr) auto; }

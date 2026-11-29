@@ -957,7 +957,7 @@ function fbBulletinCard() {
   const own = who => { const o = all.owners[who], m = o.n ? mean(o.avg) : null; return m != null ? `${who} ${m.toFixed(1)}` : ''; };
   const bits = [course != null ? 'Course ' + course.toFixed(1) : '', own('Nick'), own('Bella')].filter(Boolean);
   return `<button class="fb-card" data-act="fbAdminOpen"><span class="fb-card-title">Instructor &amp; Course Feedback <span class="fb-card-arrow">▸</span></span>
-    <span class="muted small">${bits.length ? bits.join(' · ') : 'No feedback yet'}</span></button>`;
+    ${bits.length ? `<span class="muted small">${bits.join(' · ')}</span>` : ''}</button>`; // (nothing yet from the Student Feedback form: just the title)
 }
 function fbAdminModal() {
   const tab = S.fbAdmin === 'owners' || S.fbAdmin === 'reviews' ? S.fbAdmin : 'course', real = fbReal();
