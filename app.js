@@ -3350,7 +3350,7 @@ function settingsView() {
   const c = cfg();
   const dv = (k, v) => esc(S.drafts[k] ?? v);
   // A tile: title, one short line, and its button (or its own control).
-  const tile = (title, line, foot) => `<section class="set-tile"><h3>${title}</h3><p>${line}</p><div class="set-foot">${foot}</div></section>`;
+  const tile = (title, line, foot, cls = '') => `<section class="set-tile ${cls}"><h3>${title}</h3><p>${line}</p><div class="set-foot">${foot}</div></section>`;
   const open = (act, label = 'Open') => `<button class="btn primary small" data-act="${act}">${label}</button>`;
   // Phones: a list of the sections first (each opens on its own, ‹ Settings goes back); Mac: every section on one page.
   const secs = [['emails', 'Emails', 'Email Templates, Book Codes, Quick Links'], ['course', 'Course &amp; Academy Week', 'Templates, Schedule Template, Scenario Library, Bag Contents'],
@@ -3359,7 +3359,9 @@ function settingsView() {
     return `<div class="set-sec ${S.setSec === k ? 'open' : ''}"><button class="set-back" data-act="setSec" data-k="">‹ Settings</button>
       <h2 class="set-group">${name}</h2><div class="set-grid">${tiles.join('')}</div></div>`; };
   return `<div class="settings ${S.setSec ? 'sec-open' : ''}">
-    <div class="set-list">${secs.map(([k, name, what]) => `<button class="set-row" data-act="setSec" data-k="${k}"><span><b>${name}</b><span class="muted small">${what}</span></span><span class="set-chev">›</span></button>`).join('')}</div>
+    <div class="set-list">${[['emtOpen', 'Emails', 'What each email says, when it’s due and who it goes to'], ['bookCodesOpen', 'Book Codes', `${freeCodes().length} unused`],
+      ['linksEdOpen', 'Quick Links', 'The Links button on the Admin page'], ['setSec', 'Course &amp; Academy Week', secs[1][2], 'course'], ['setSec', 'Preferences', 'Look, Checked Items, Page Layout', 'prefs'],
+      ['faqOpen', 'FAQ', 'How things work']].map(([act, name, what, k]) => `<button class="set-row" data-act="${act}"${k ? ` data-k="${k}"` : ''}><span><b>${name}</b><span class="muted small">${what}</span></span>${k ? '<span class="set-chev">›</span>' : ''}</button>`).join('')}</div>
     ${group('Emails', [
       tile('Email Templates', 'What each email says, when it’s due and who it goes to.', open('emtOpen', 'Edit')),
       tile('Book Codes', `Textbook access codes, each given out once. <b>${freeCodes().length}</b> unused.`, open('bookCodesOpen')),
@@ -3378,7 +3380,7 @@ function settingsView() {
         `<div class="seg">${[[false, 'Show'], [true, 'Hide']].map(([v, l]) =>
           `<button class="${!!(S.settings && S.settings.hideCheckedDefault) === v ? 'on' : ''}" data-act="hideDefault" data-v="${v ? 1 : 0}">${l}</button>`).join('')}</div>`),
       tile('Page Layout', 'Put every box you’ve dragged back where it started.', `<button class="btn small" data-act="resetLayout">Reset layout</button>`),
-      tile('FAQ - How it works', 'Answers to how things work, like Pay as, paper W-9s and when PDFs save.', open('faqOpen')),
+      tile('FAQ - How it works', 'Answers to how things work, like Pay as, paper W-9s and when PDFs save.', open('faqOpen'), 'off-phone'), // (phones: its own row in the list)
     ])}
   </div>`;
 }
