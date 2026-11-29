@@ -695,7 +695,7 @@ function render() {
     const a = document.activeElement;
     const id = a && a.id;
     const sel = id && typeof a.selectionStart === 'number' ? [a.selectionStart, a.selectionEnd] : null;
-    const scrolls = [...document.querySelectorAll('[data-keep-scroll]')].map(el => [el.dataset.keepScroll, el.scrollTop]);
+    const scrolls = [...document.querySelectorAll('[data-keep-scroll]')].map(el => [el.dataset.keepScroll, el.scrollTop, el.scrollLeft]); // (up-down and sideways)
     // Text boxes (Notes, sticky notes) and the boxes around them keep how far they were scrolled.
     const tScrolls = [...document.querySelectorAll('textarea[id]')].filter(el => el.scrollTop).map(el => [el.id, el.scrollTop]);
     const bScrolls = [...document.querySelectorAll('.box[data-box-id], section.box')].filter(el => el.scrollTop)
@@ -711,7 +711,7 @@ function render() {
     // Header icons: the app's own hover label (data-tip, styles.css) instead of the browser's slow tooltip,
     // which a redraw would cancel.
     document.querySelectorAll('header.top [title]').forEach(el => { el.dataset.tip = el.title; el.removeAttribute('title'); });
-    scrolls.forEach(([k, top]) => { const el = document.querySelector(`[data-keep-scroll="${k}"]`); if (el) el.scrollTop = top; });
+    scrolls.forEach(([k, top, left]) => { const el = document.querySelector(`[data-keep-scroll="${k}"]`); if (el) { el.scrollTop = top; el.scrollLeft = left; } });
     if (id && !liveNote) { // (a sticky note goes straight back below: focusing its fresh copy first would save that older copy)
       const el = document.getElementById(id);
       if (el) { el.focus({ preventScroll: true }); if (sel && el.setSelectionRange) try { el.setSelectionRange(...sel); } catch {} }
@@ -2704,7 +2704,7 @@ function awStudentsView() {
       </div></details>` : ''}
     ${fbPdfRow()}
   </section>` : ''}
-  <section class="box table-box">
+  <section class="box table-box" data-keep-scroll="awTable">
     <table class="roster aw-table phone-cols ${pre ? 'enroll-table' : ''} ${hasPeer ? 'has-peer' : ''}">
       <thead>${(rs => `<tr><th ${rs}>#</th><th ${rs}>Student</th>${pre ? `<th class="c${o('textbook')}" data-k="textbook">Textbook</th><th class="c${o('next')}" data-k="next">Next</th><th class="c${o('final')}" data-k="final">Final</th><th class="c${o('orient')}" data-k="orient">Orientation</th><th class="c${o('due')}" data-k="due">Due: Next / Final</th>`
         : `<th class="c${o('pc')}" data-k="pc" ${rs}>Patient contacts</th><th class="c${o('skills')}" data-k="skills" ${rs}>Skills</th><th class="c psy-head psy-col${o('psy')}" data-k="psy" colspan="2"><button class="psy-head-btn" data-act="stationsOpen" title="Set stations: how many Medical and Trauma stations are running">Psychomotor Exam</button></th><th class="c${o('awW')}" data-k="awW" ${rs} title="${ROSTER_TIPS.awW}">Last Class Paperwork</th><th class="c${o('dispo')}" data-k="dispo" ${rs} title="${ROSTER_TIPS.dispo}">Final Disposition</th>`}${hasPeer ? `<th class="c${o('peers')}" data-k="peers" ${rs}>Peer evals</th>` : ''}<th class="c${o('conduct')}" data-k="conduct" ${rs}>Conduct</th></tr>
@@ -2963,7 +2963,7 @@ function rosterStudentsView() {
   const cols = open ? `<col style="width:44px"><col style="width:240px">${ec.map(([, , w]) => `<col style="width:${w}px">`).join('')}${ROSTER_COLS.map(() => '<col style="width:112px">').join('')}`
     : `<col style="width:3%"><col style="width:17%">${ROSTER_COLS.map(([k]) => `<col style="width:${ROSTER_W[k]}%">`).join('')}`;
   const pk = phoneCol('roster', [...ec, ...ROSTER_COLS]), on = k => k === pk ? ' pc-on' : '';
-  return `<section class="box table-box roster-box">
+  return `<section class="box table-box roster-box" data-keep-scroll="rosterTable">
     <table class="roster roster-main phone-cols ${open ? 'enroll-open' : ''}">
       <colgroup>${cols}</colgroup>
       <thead><tr><th>#</th><th>Student</th>${ec.map(([k, l]) => `<th class="${k === 'email' ? '' : 'c'} col-${k} enroll-col${on(k)}" data-k="${k}">${l}</th>`).join('')}${ROSTER_COLS.map(([k, l]) => `<th class="c col-${k}${on(k)}" data-k="${k}" title="${esc(ROSTER_TIPS[k] || '')}">${l}</th>`).join('')}</tr></thead>
