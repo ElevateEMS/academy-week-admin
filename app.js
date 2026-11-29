@@ -3987,7 +3987,7 @@ async function act(a, el = {}, e) {
         if (['day', 'week', 'schedule'].includes(v)) pref('awView', v);
         render(); window.scrollTo(0, 0); break;
       }
-      case 'cohortStep': selectCohort(d.k, { keepView: true }); window.scrollTo(0, 0); break;
+      case 'cohortStep': selectCohort(d.k); window.scrollTo(0, 0); break; // (on a cohort page: opens on Students → Roster)
       case 'stuMode': S.stuMode = d.v; render(); break;
       case 'enrollToggle': S.enrollOpen = !enrollOpen(); pref('enrollOpen', S.enrollOpen ? 1 : ''); render(); break;
       case 'droppedToggle': if (e) e.preventDefault(); S.droppedOpen = !S.droppedOpen; render(); break;
@@ -4089,7 +4089,7 @@ async function act(a, el = {}, e) {
       case 'cohortMenu':
         if (!COHORT_VIEWS.includes(S.view)) { S.stuMode = 'roster'; S.view = 'students'; pref('view', 'students'); render(); window.scrollTo(0, 0); break; }
         S.cohortMenu = !S.cohortMenu; render(); break;
-      case 'cohortGo': S.cohortMenu = false; if (d.k !== S.cohortKey) selectCohort(d.k, { keepView: true }); else render(); break;
+      case 'cohortGo': S.cohortMenu = false; if (d.k !== S.cohortKey) selectCohort(d.k); else render(); break;
       case 'cohortOld': S.showOld = !S.showOld; render(); break;
       case 'day':
         S.day = Number(d.n); pref('day-' + S.cohortKey, d.n);
