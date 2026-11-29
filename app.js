@@ -2893,9 +2893,12 @@ const ENROLL_COLS = [['email', 'Email', 250], ['book', 'Textbook', 84], ['pay', 
 const enrollOpen = () => S.enrollOpen ?? !!pref('enrollOpen');
 // Anything in Enrollment overdue: First Class Paperwork past its date, or a payment past due and not ticked.
 const enrollOverdue = s => !!(overdueCells(s).paper || overdueOf(emPerson(s)));
+const CLIPBOARD_ICON = '<svg viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 4.5V3.5h6v1"/><path d="M8.5 10h7M8.5 13.5h7M8.5 17h4.5"/></svg>';
 function enrollToggle() {
   const open = enrollOpen(), late = students().filter(s => !s.out).some(enrollOverdue);
-  return `<button class="chip enroll-chip ${open ? 'on' : ''}" data-act="enrollToggle" title="${open ? 'Hide' : 'Show'} email, textbook, payments, orientation and first class paperwork${late ? ' · something in it is overdue' : ''}">Enrollment ${open ? '▾' : '▸'}${late ? '<span class="late-dot" aria-label="overdue"></span>' : ''}</button>`;
+  const tip = `${open ? 'Hide' : 'Show'} email, textbook, payments, orientation and first class paperwork${late ? ' · something in it is overdue' : ''}`;
+  return `<button class="chip enroll-chip off-phone ${open ? 'on' : ''}" data-act="enrollToggle" title="${tip}">Enrollment ${open ? '▾' : '▸'}${late ? '<span class="late-dot" aria-label="overdue"></span>' : ''}</button>`
+    + `<button class="eye enroll-ic on-phone-flex ${open ? 'on' : ''}" data-act="enrollToggle" title="${tip}" aria-label="Enrollment" aria-pressed="${open}">${CLIPBOARD_ICON}${late ? '<span class="late-dot" aria-label="overdue"></span>' : ''}</button>`;
 }
 function enrollCell(s, k) {
   const p = emPerson(s), no = '<span class="r-no">–</span>';
@@ -2984,8 +2987,8 @@ function droppedList() {
 function awTopRight() {
   const all = students().filter(s => !s.out), counts = { behind: all.filter(s => s.skill === 'behind').length, fixes: all.filter(s => s.fixes).length };
   const chip = (k, l) => counts[k] ? `<button class="chip ${S.filter === k ? 'on' : ''}" data-act="filter" data-f="${S.filter === k ? 'all' : k}">${l} <b>${counts[k]}</b></button>` : '';
-  return chip('behind', 'Behind on skills') + chip('fixes', 'Contacts to fix')
-    + `<button class="eye" data-act="skillsSheet" title="Skills Tracking sheet" aria-label="Skills Tracking sheet">${SHEET}</button>`;
+  return `<span class="aw-chips">${chip('behind', 'Behind on skills') + chip('fixes', 'Contacts to fix')}</span>`
+    + `<button class="eye skills-ic" data-act="skillsSheet" title="Skills Tracking sheet" aria-label="Skills Tracking sheet">${SHEET}</button>`;
 }
 function studentsView() {
   if (!S.sheet) return loadingView();
@@ -4550,7 +4553,9 @@ async function act(a, el = {}, e) {
         } else toast('Templates saved.');
         break;
       }
-      case 'skillsSheet': S.skillsSheet = true; render(); break;
+      case 'skillsSheet':
+        if (matchMedia('(max-width: 600px)').matches) { window.open('skills-tracking.pdf', '_blank', 'noopener'); break; } // (phones: the iPhone's PDF viewer fits the width; in a pop-up it's zoomed in)
+        S.skillsSheet = true; render(); break;
       case 'skillsSheetClose': S.skillsSheet = false; render(); break;
       case 'bagEdOpen': S.bagEd = true; render(); break;
       case 'bagEdClose': S.bagEd = false; render(); break;

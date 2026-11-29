@@ -2409,6 +2409,7 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 /* Keep an eye on: an orange name with a flag. */
 .name-link.watch { background: #fde3cf; color: #9a4a17; border-radius: 6px; padding: 1px 7px 1px 5px; margin-left: -5px; }
 .stu-top-right { display: inline-flex; align-items: center; gap: 12px; }
+.aw-chips { display: inline-flex; align-items: center; gap: 12px; } .aw-chips:empty { display: none; }
 .watch-chip.on { background: #e0702a; border-color: #e0702a; color: #fff; }
 /* Overdue (past its deadline, not done). */
 .r-cell.overdue { background: var(--rose-soft); color: #8d4f48; border-color: transparent; }
@@ -2894,12 +2895,19 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
   .top .nav-burger { display: inline-grid; place-items: center; padding: 0; }
   .sample-bar { padding-top: env(safe-area-inset-top, 0px); }
   .sample-bar + .top { padding-top: 10px; }
-  /* Roster | In-Person and Staff & Pay | Scheduling: centered, just as wide as their buttons; Enrollment under them, left */
-  .stu-top { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
-  .stu-top .stu-tabs { order: -1; align-self: center; grid-template-columns: 124px 124px; height: 38px; }
-  .stu-top .stu-top-left { align-self: flex-start; }
-  .stu-top .stu-top-right { align-self: flex-end; }
-  .stu-top .stu-top-left:empty, .stu-top .stu-top-right:empty { display: none; }
+  /* Roster | In-Person and Staff & Pay | Scheduling: one row, centered: [Enrollment icon] tabs [Skills Tracking icon];
+     In-Person's filter chips (when there are any) on a row under it */
+  .stu-top { display: grid; grid-template-columns: 40px auto 40px; grid-template-areas: "left tabs right" "chips chips chips"; justify-content: center; align-items: center; gap: 0 8px; }
+  .stu-top .stu-tabs { grid-area: tabs; grid-template-columns: 112px 112px; height: 38px; }
+  .stu-top .stu-top-left { grid-area: left; justify-self: center; }
+  .stu-top .stu-top-right { display: contents; }
+  .stu-top .stu-top-right > .skills-ic { grid-area: right; justify-self: center; }
+  .stu-top .aw-chips { grid-area: chips; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .stu-top .aw-chips:not(:empty) { margin-top: 10px; }
+  .eye.enroll-ic, .eye.skills-ic { position: relative; width: 40px; height: 40px; opacity: .7; border-radius: 10px; }
+  .eye.enroll-ic svg, .eye.skills-ic svg { width: 21px; height: 21px; }
+  .eye.enroll-ic.on { opacity: 1; background: var(--blush-soft); color: var(--ink); }
+  .eye.enroll-ic .late-dot { position: absolute; top: 6px; right: 6px; }
   /* Admin page: Business Info (folds), Bulletin, Inquiries, Changes for Future Classes */
   .admin-board { display: flex; flex-direction: column; }
   .admin-board > .board-col { display: contents; }
@@ -2953,7 +2961,7 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 /* Phones: Day · Week · Schedule row (Week's eye / Schedule's ⋯ on the right; the originals hide) */
 .aw-phone-row { display: none; }
 @media (max-width: 600px) {
-  .aw-phone-row { display: grid; grid-template-columns: 44px auto 44px; justify-content: center; align-items: center; gap: 8px; margin: 14px 0 0; }
+  .aw-phone-row { display: grid; grid-template-columns: 44px auto 44px; justify-content: center; align-items: center; gap: 8px; margin: 14px 0 12px; }
   .aw-phone-tool { display: flex; justify-content: center; }
   .aw-phone-tool .sched-more { position: relative; }
   .aw-phone-tool .sched-more .menu { right: 0; left: auto; }
