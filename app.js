@@ -3199,7 +3199,7 @@ function drawer() {
   const note = S.drafts[dk('note')] ?? s.note;
   const allC = !!S.drafts[dk('call')]; // "All contacts" picked: a note for every contact, no number
   return `<div class="overlay side" data-act="closeStudent"><aside class="drawer ${part ? '' : 'wide'}" data-stop>
-    <div class="drawer-head"><h2><button class="name-edit" data-act="renameAsk" data-sid="${s.sid}" title="Change name, email or cohort">${esc(s.name)}<span class="name-pencil" aria-hidden="true">${ICONS.pencil}</span></button>${minorTag(s)}<button class="watch-btn ${watchOf(s) ? 'on' : ''}" data-act="watchAsk" data-sid="${s.sid}" title="${esc(watchOf(s) ? 'Monitoring: ' + (watchOf(s).why || 'no note') : 'Monitor this student')}" aria-label="${watchOf(s) ? 'Monitoring' : 'Monitor student'}"><span class="off-phone">${watchOf(s) ? 'Monitoring' : 'Monitor student'}</span><span class="on-phone">${FLAG_ICON}</span></button>${subFolderBtn(s)}</h2><button class="x big" data-act="closeStudent" aria-label="Close">×</button></div>
+    <div class="drawer-head"><h2><button class="name-edit" data-act="renameAsk" data-sid="${s.sid}" title="Change name, email or cohort">${esc(s.name)}<span class="name-pencil" aria-hidden="true">${ICONS.pencil}</span></button>${minorTag(s)}${subFolderBtn(s)}</h2><button class="x big" data-act="closeStudent" aria-label="Close">×</button></div>
     <div class="drawer-body" data-keep-scroll="drawer">
       ${part ? '' : studentPageTop(s)}
 
@@ -3262,8 +3262,9 @@ function drawer() {
           <button class="x" data-act="delWarning" data-id="${w.id}" aria-label="Delete">×</button></li>`).join('') || '<li class="empty">Nothing recorded.</li>'}</ul>
       </section>` : ''}
       ${part ? '<button class="link show-all" data-act="openAll">Show everything</button>' : `<section class="drop-sec">
-        <button class="btn small" data-act="recordSave" data-sid="${s.sid}" ${S.recordBusy ? 'disabled' : ''} title="Save a PDF of everything about ${esc(firstName(s.name))} (incl. monitoring notes) in the Admin folder">${SP_ICONS.record}${S.recordBusy === s.sid ? 'Saving…' : 'Save<span class="off-phone"> record</span>'}</button>
+        <button class="btn small watch-foot ${watchOf(s) ? 'on' : ''}" data-act="watchAsk" data-sid="${s.sid}" title="${esc(watchOf(s) ? 'Monitoring: ' + (watchOf(s).why || 'no note') : 'Monitor this student')}">${FLAG_ICON}${watchOf(s) ? 'Monitoring' : 'Monitor<span class="off-phone"> student</span>'}</button>
         <button class="btn small" data-act="portalStatus" data-sid="${s.sid}" ${S.portalBusy === s.sid ? 'disabled' : ''}>${/^paused$/i.test(s.status) ? SP_ICONS.play + 'Unpause<span class="off-phone"> portal</span>' : SP_ICONS.pause + 'Pause<span class="off-phone"> portal</span>'}</button>
+        <button class="btn small" data-act="recordSave" data-sid="${s.sid}" ${S.recordBusy ? 'disabled' : ''} title="Save a PDF of everything about ${esc(firstName(s.name))} (incl. monitoring notes) in the Admin folder">${SP_ICONS.record}${S.recordBusy === s.sid ? 'Saving…' : 'Save<span class="off-phone"> record</span>'}</button>
         <button class="btn small drop-btn" data-act="dropAsk" data-sid="${s.sid}">${SP_ICONS.leave}Drop<span class="off-phone"> / Withdraw</span></button>
       </section>`}
     </div>

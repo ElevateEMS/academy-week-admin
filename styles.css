@@ -2597,6 +2597,9 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 .dropped-list .rec-link { margin-left: 8px; font-size: 13px; }
 .drop-sec .btn { display: inline-flex; align-items: center; gap: 6px; }
 .drop-sec .btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.drop-sec .btn.watch-foot.on { background: #e0702a; border-color: #e0702a; color: #fff; } /* (monitoring: solid orange, white flag) */
+.drop-sec .btn.watch-foot.on:hover { background: #c95f1f; border-color: #c95f1f; }
+.drop-sec .btn.watch-foot.on svg { fill: currentColor; }
 /* Remove from app (Final Steps' last line), its pop-up's nudge, and a removed cohort's note */
 .remove-btn { color: #a3625a; border-color: #d9b5b0; }
 .remove-btn:hover { background: #f6ebe9; }
@@ -2943,9 +2946,6 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
   .ph-links .modal-body { padding: 0 10px 14px; }
   /* Student pop-up: Monitor = a flag (filled while monitoring); no sideways sliding; Save · Pause · Drop on one row;
      Academy Week: VAOEMS · NREMT and 1st · 2nd · 3rd side by side */
-  .watch-btn { width: 36px; height: 36px; padding: 0; display: inline-grid; place-items: center; border-radius: 50%; margin-left: 8px; vertical-align: middle; }
-  .watch-btn svg { width: 18px; height: 18px; stroke-width: 1.8; }
-  .watch-btn.on svg { fill: currentColor; }
   .sub-folder { vertical-align: middle; margin-left: 6px; padding: 7px; }
   .drawer-body { overflow-x: hidden; }
   .sp-tabs { margin: 0 -16px 6px; padding: 0 16px; flex-wrap: nowrap; }
