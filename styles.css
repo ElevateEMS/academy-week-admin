@@ -3012,6 +3012,14 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
   /* <18: a small tag right after the name, centered on it (fits on the name's line) */
   .roster td .minor-tag { margin-left: 3px; padding: 0 4px; font-size: 9.5px; line-height: 1.5; vertical-align: middle; border-radius: 6px; position: relative; top: -1px; }
   .roster-main.enroll-open col.c-email, .roster-main.enroll-open col:nth-child(3) { width: 200px !important; }
+  /* Same column widths with Enrollment open or closed: # 30 · Student 150 · CPR→NREMT 104 each; Enrollment's own
+     columns as wide as they need (the Mac's 1300px minimum and its % widths don't apply on phones) */
+  .roster.roster-main { min-width: 0 !important; width: auto !important; table-layout: auto !important; }
+  .roster-main tr > :nth-child(1) { width: 30px; min-width: 30px; max-width: 30px; }
+  .roster-main tr > :nth-child(2) { width: 150px; min-width: 150px; max-width: 150px; }
+  .roster-main th[data-k]:not(.enroll-col), .roster-main td[data-k]:not(.enroll-col) { width: 104px; min-width: 104px; max-width: 104px; }
+  .roster-main .col-email { min-width: 200px; }
+  .roster-main .col-pay { min-width: 170px; }
   /* Schedule: the day strip as wide as the Day view's */
   .sched-top { grid-template-columns: minmax(0, 1fr) auto; }
   .sched-top > span:first-child { display: none; }
