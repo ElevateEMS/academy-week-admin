@@ -3035,19 +3035,20 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
   .aw-table tbody td:nth-child(2) .enroll-tags { display: block; margin: 2px 0 0; }
   .aw-table tbody td:nth-child(2) .enroll-tags::before { display: none; }
   .roster-main { width: auto !important; table-layout: fixed; }
-  .roster-main col { width: 86px !important; }
+  .roster-main col { width: var(--rc) !important; }
   .roster-main col:nth-child(1) { width: 30px !important; }
   .roster-main col:nth-child(2) { width: 150px !important; }
   .roster-main [data-act="emLateOpen"] { white-space: nowrap; } /* (Orientation "9/19 · 6:30p": one line) */
   /* <18: a small tag right after the name, centered on it (fits on the name's line) */
   .roster td .minor-tag { margin-left: 3px; padding: 0 4px; font-size: 9.5px; line-height: 1.5; vertical-align: middle; border-radius: 6px; position: relative; top: -1px; }
   .roster-main.enroll-open col.c-email, .roster-main.enroll-open col:nth-child(3) { width: 200px !important; }
-  /* Same column widths with Enrollment open or closed: # 30 · Student 150 · CPR→NREMT 86 each; Enrollment's own
+  /* Same column widths with Enrollment open or closed: # 30 · Student 150 · CPR→NREMT --rc each (half the space right of Student, so CPR + Background Check fill the screen); Enrollment's own
      columns as wide as they need (the Mac's 1300px minimum and its % widths don't apply on phones) */
+  .roster-main { --rc: max(80px, calc((100vw - 214px) / 2)); } /* (box = screen − 34; # 30 + Student 150) */
   .roster.roster-main { min-width: 0 !important; width: auto !important; table-layout: auto !important; }
   .roster-main tr > :nth-child(1) { width: 30px; min-width: 30px; max-width: 30px; }
   .roster-main tr > :nth-child(2) { width: 150px; min-width: 150px; max-width: 150px; }
-  .roster-main th[data-k]:not(.enroll-col), .roster-main td[data-k]:not(.enroll-col) { width: 86px; min-width: 86px; max-width: 86px; }
+  .roster-main th[data-k]:not(.enroll-col), .roster-main td[data-k]:not(.enroll-col) { width: var(--rc); min-width: var(--rc); max-width: var(--rc); }
   .roster-main .col-email { min-width: 200px; }
   .roster-main .col-pay { min-width: 170px; }
   /* Schedule: the day strip as wide as the Day view's */

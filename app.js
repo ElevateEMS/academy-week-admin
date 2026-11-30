@@ -2907,7 +2907,7 @@ function rosterCell(s, k) {
 // All the same width (after # 3 and Student 17), so the columns are evenly spaced.
 const ROSTER_W = Object.fromEntries(['cpr', 'fp', 'ride', 'pc', 'assign', 'comp', 'grade', 'nremt'].map(k => [k, 80 / 8]));
 const ROSTER_COLS = [['cpr', 'CPR'], ['fp', 'Background<br>Check'],
-  ['ride', 'Clinical<br>Clearance'], ['pc', 'Patient<br>Contacts'], ['assign', 'Assignments'], ['comp', 'Academy Week<br>Attestation'], ['grade', 'Course<br>Grade'],
+  ['ride', 'Clinical<br>Clearance'], ['pc', 'Patient<br>Contacts'], ['assign', 'Assignments'], ['comp', '<span class="off-phone">Academy Week</span><span class="on-phone">AW</span><br>Attestation'], ['grade', 'Course<br>Grade'],
   ['nremt', 'NREMT<br>Exam']]; // (Last Class Paperwork, Final Disposition, Skills and Psychomotor: the In-Person view)
 // Enrollment (folds open right after Student; the rest slides off to the right): px widths while it's open.
 const ENROLL_COLS = [['email', 'Email', 250], ['book', 'Textbook', 84], ['pay', 'Payments', 170], ['orient', 'Orientation', 140], ['paper', 'First Class<br>Paperwork', 104]];
