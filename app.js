@@ -1404,12 +1404,19 @@ function infoBox() {
 
 // Review Sessions box: who signed up for each review session date (the Student Hub's "Review Session Sign-Ups" tab,
 // one row per student) and the questions they sent, with her Reviewed tick (column J). S.rev = { key, rows, loading, err }.
+// Each cohort's last sign-ups are kept (here and on the device), so switching cohorts shows them right away while a
+// fresh read from the sheet happens in the background. A failed read keeps what's showing.
+const revSaved = key => { try { return JSON.parse(localStorage.getItem('rev-' + key) || 'null'); } catch (e) { return null; } };
+const revKeep = (key, rows) => { try { localStorage.setItem('rev-' + key, JSON.stringify(rows)); } catch (e) { /* (private window: just not kept) */ } };
 function revLoad(force) {
   const key = S.cohortKey;
   if (!key || (!force && S.rev && S.rev.key === key)) return;
-  S.rev = { key, rows: force && S.rev && S.rev.key === key ? S.rev.rows : null, loading: true, open: (S.rev && S.rev.key === key && S.rev.open) || {} };
-  Sheets.reviewSignups(key).then(o => { if (S.rev.key !== key) return; S.rev.rows = o.rows || []; S.rev.loading = false; S.rev.err = ''; render(); })
-    .catch(err => { if (S.rev.key !== key) return; S.rev.loading = false; S.rev.err = err.message || String(err); render(); });
+  S.revAll = S.revAll || {};
+  const r = S.rev = S.revAll[key] = S.revAll[key] || { key, rows: revSaved(key), open: {} };
+  if (r.loading) return;
+  r.loading = true;
+  Sheets.reviewSignups(key).then(o => { r.rows = o.rows || []; r.loading = false; r.err = ''; revKeep(key, r.rows); if (S.rev === r) render(); })
+    .catch(err => { r.loading = false; if (!r.rows) r.err = err.message || String(err); if (S.rev === r) render(); });
 }
 const revDay = iso => parseIso(iso).toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + shortDate(iso);
 function reviewBox() {
@@ -4418,7 +4425,7 @@ async function act(a, el = {}, e) {
       case 'revRev': {
         const x = S.rev && (S.rev.rows || []).find(y => String(y.row) === String(d.row)); if (!x) break;
         const on = !x.reviewed; x.reviewed = on; render();
-        try { await Sheets.setReviewReviewed(S.cohortKey, x.row, x.email, on); }
+        try { await Sheets.setReviewReviewed(S.cohortKey, x.row, x.email, on); revKeep(S.cohortKey, S.rev.rows); }
         catch (err) { x.reviewed = !on; render(); toast('Couldn’t save the tick: ' + (err.message || err)); }
         break;
       }
