@@ -87,6 +87,8 @@ function tbSideToCurrent() {
   if (top < side.scrollTop + 8) side.scrollTop = top - 40; else if (bottom > side.scrollTop + side.clientHeight - 8) side.scrollTop = bottom - side.clientHeight + 40;
 }
 // Phones: the side list as one picker at the top of the page (the iPhone's own list), grouped by module like the side list.
+// Phones: NREMT Practice gets its own button above the chapter menu (on the Mac it's the top of the sidebar).
+const tbPhonePrac = () => `<button class="tb-ph-prac on-phone-flex" data-act="tbPractice" title="Opens the students’ practice page (preview)">${TB_PRAC_ICON}<span>NREMT Practice</span></button>`;
 function tbPhonePick() {
   const t = tb();
   const specN = ids => ids.filter(id => (tbQ(id) || {}).kind === 'specialty').length;
@@ -94,7 +96,6 @@ function tbPhonePick() {
   const examDone = m => { const set = t.sets['exam-m' + m]; return set && set.qids.length === TB_EXAM_SIZE && specN(set.qids) === TB_EXAM_SPEC; };
   const opt = (v, label, done) => `<option value="${v}" ${t.ch === v ? 'selected' : ''}>${esc(label)}${done ? '  ✓' : ''}</option>`;
   return `<label class="tb-phone-pick on-phone-flex"><span class="sr-only">Chapter</span><select data-change="tbPick" aria-label="Chapter">
-    <option value="practice">NREMT Practice (student preview)</option>
     ${Object.entries(TB_MODULES).map(([m, [a, b]]) => `<optgroup label="Module ${m} · Ch ${a}–${b}">${Array.from({ length: b - a + 1 }, (_, i) => { const n = a + i, cid = String(n).padStart(2, '0');
       return opt(cid, `Chapter ${n} · ${tbTitle(cid)}`, quizDone(cid)); }).join('')}${t.sets['exam-m' + m] ? opt('exam-m' + m, `Module ${m} Exam`, examDone(m)) : ''}</optgroup>`).join('')}
     <optgroup label="Other quizzes">${TB_OTHER.map(([cid, l]) => opt(cid, l, false)).join('')}</optgroup></select></label>`;
@@ -151,7 +152,7 @@ function tbMain() {
   // Phones: one row = the chapter picker (it already says the title), ▷ and a short count ("20/20").
   const phCount = !set ? '' : set.counts === false ? `<span class="tb-count">${set.qids.length} q</span>`
     : `<span class="tb-count ${set.qids.length === TB_QUIZ_SIZE && spec === TB_SPEC_PICKS ? 'ok' : ''}">${set.qids.length}/${TB_QUIZ_SIZE}</span>`;
-  return `<div class="tb-head"><div class="tb-ph-row on-phone-flex">${tbPhonePick()}${pv}${phCount}</div><div class="off-phone"><h2>${other ? '' : 'Chapter ' + Number(cid) + ' · '}${esc(tbTitle(cid))}${pv}</h2></div><div class="tb-head-right off-phone">${counter}</div></div>
+  return `<div class="tb-head">${tbPhonePrac()}<div class="tb-ph-row on-phone-flex">${tbPhonePick()}${pv}${phCount}</div><div class="off-phone"><h2>${other ? '' : 'Chapter ' + Number(cid) + ' · '}${esc(tbTitle(cid))}${pv}</h2></div><div class="tb-head-right off-phone">${counter}</div></div>
     ${set && set.intro ? `<p class="tb-intro">${esc(set.intro).replace(/\n/g, '<br>')}</p>` : ''}
     <div class="tb-bar"><nav class="tb-tabs">${tabs.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-act="tbTab" data-tab="${k}">${l} <span>(${counts[k]})</span></button>`).join('')}</nav>
       <span class="tb-bar-right">${t.newQ ? '' : `<button class="btn tiny" data-act="tbNew" data-ch="${cid}">+ New question</button>`}<input class="tb-find" id="tb-find" placeholder="Search this chapter" value="${esc(t.q)}" autocomplete="off"></span></div>
@@ -319,7 +320,7 @@ function tbExamMain() {
     return `<h3 class="tb-exam-ch">Chapter ${Number(cid)} · ${esc(tbTitle(cid))} <span class="muted small">${mine.length}</span></h3>`
       + mine.map(x => tbCard(cid, x.id, x.q, { exam: true, inQuiz: quiz.has(x.id), tab: 'exam' })).join('');
   }).join('');
-  return `<div class="tb-head"><div class="tb-ph-row on-phone-flex">${tbPhonePick()}${tbPvBtn(t.ch)}<span class="tb-count ${ok ? 'ok' : ''}">${total}/${TB_EXAM_SIZE}</span></div>
+  return `<div class="tb-head">${tbPhonePrac()}<div class="tb-ph-row on-phone-flex">${tbPhonePick()}${tbPvBtn(t.ch)}<span class="tb-count ${ok ? 'ok' : ''}">${total}/${TB_EXAM_SIZE}</span></div>
       <div><h2 class="off-phone">Module ${m} Exam${tbPvBtn(t.ch)}</h2><span class="muted small">Chapters ${a}–${b} · 2 hours · ${TB_EXAM_SIZE} questions</span></div>
       <div class="tb-head-right off-phone"><span class="tb-count ${ok ? 'ok' : ''}">Exam: ${total - spec} + ${spec} specialty = ${total} of ${TB_EXAM_SIZE}${total > TB_EXAM_SIZE ? ` · take ${total - TB_EXAM_SIZE} off` : total < TB_EXAM_SIZE ? ` · add ${TB_EXAM_SIZE - total}` : ''}${spec !== TB_EXAM_SPEC ? ` · ${TB_EXAM_SPEC} specialty to pick` : ''}</span></div></div>
     <div class="tb-case-pick"><label>Case study <select data-change="tbExamCase" data-m="${m}"><option value="">Pick a chapter…</option>${Array.from({ length: b - a + 1 }, (_, i) => String(a + i).padStart(2, '0'))
