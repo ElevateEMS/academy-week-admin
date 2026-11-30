@@ -378,13 +378,12 @@ function tbNewForm(cid) {
   } else mid = `<p class="muted small">${nq.type === 'multi' ? 'Tick every right answer (students must get all of them).' : 'Tick the right answer.'}</p>
     ${Array.from({ length: nq.type === 'tf' ? 2 : nq.n }, (_, i) => choice(i)).join('')}
     ${nq.type !== 'tf' && nq.n < 6 ? '<button class="link small tb-new-add step" data-act="tbNewMore">+ Add a choice</button>' : ''}`;
-  return `<article class="tb-card tb-new"><div class="tb-new-head"><b>New question</b><div class="seg">${TB_NEW_TYPES.map(([k, l]) => `<button class="${nq.type === k ? 'on' : ''}" data-act="tbNewType" data-v="${k}">${esc(l)}</button>`).join('')}</div></div>
+  return `<article class="tb-card tb-new"><div class="tb-new-head"><b class="tb-new-title">New question</b><span class="tb-new-acts"><button class="btn tiny primary" data-act="tbNewSave">Save question</button><button class="tb-new-x" data-act="tbNewNo" title="Cancel" aria-label="Cancel">×</button></span><div class="seg">${TB_NEW_TYPES.map(([k, l]) => `<button class="${nq.type === k ? 'on' : ''}" data-act="tbNewType" data-v="${k}">${esc(l)}</button>`).join('')}</div></div>
     <textarea id="tbn-stem" data-draft="tbn-stem" rows="3" placeholder="Type the question">${dv('tbn-stem')}</textarea>
     ${mid}
     <input id="tbn-ref" data-draft="tbn-ref" value="${dv('tbn-ref')}" placeholder="Page reference (e.g. Chapter ${numeric ? Number(cid) : 2}, Page 53)" autocomplete="off">
     <div class="tb-new-flags">${numeric ? `<label>${circle(nq.quiz, 'data-act="tbNewFlag" data-k="quiz"')} Put it on the Chapter ${Number(cid)} quiz</label>
-      <label>${circle(nq.exam, 'data-act="tbNewFlag" data-k="exam"')} Put it on the Module ${m} exam</label>` : `<span class="muted small">It goes on the ${esc(tbTitle(cid))} quiz.</span>`}</div>
-    <div class="tb-ask"><button class="btn tiny primary" data-act="tbNewSave">Save question</button><button class="link" data-act="tbNewNo">Cancel</button></div></article>`;
+      <label>${circle(nq.exam, 'data-act="tbNewFlag" data-k="exam"')} Put it on the Module ${m} exam</label>` : `<span class="muted small">It goes on the ${esc(tbTitle(cid))} quiz.</span>`}</div></article>`;
 }
 // The new build list / drag & drop / dropdowns question as saved: { type, layout, stem, choices, gaps, groups, zones? }, or a message.
 function tbNewGapDoc(nq, stem) {

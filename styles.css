@@ -2699,7 +2699,15 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 .tb-exam-ch:first-child { margin-top: 0; }
 .tb-exam-tip { margin-bottom: 8px; }
 .tb-new { border-color: #e0702a; display: grid; gap: 8px; }
-.tb-new-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.tb-new { container-type: inline-size; }
+/* New question | type buttons | Save ×  — narrow: the type buttons drop to their own line, Save × stay top right */
+.tb-new-head { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "t s a"; align-items: center; gap: 10px 12px; }
+.tb-new-title { grid-area: t; }
+.tb-new-head .seg { grid-area: s; justify-self: end; flex-wrap: wrap; }
+.tb-new-acts { grid-area: a; display: inline-flex; align-items: center; gap: 6px; }
+.tb-new-x { all: unset; box-sizing: border-box; width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 20px; line-height: 1; color: var(--muted); cursor: pointer; }
+.tb-new-x:hover { background: var(--blush-soft); color: var(--ink); }
+@container (max-width: 760px) { .tb-new-head { grid-template-columns: 1fr auto; grid-template-areas: "t a" "s s"; } .tb-new-head .seg { justify-self: start; } }
 .tb-new textarea, .tb-new input:not([type=checkbox]):not([type=radio]) { width: 100%; border: 1px solid var(--line); border-radius: 9px; padding: 7px 10px; background: #fff; font: inherit; }
 .tb-new p { margin: 0; }
 .tb-new-choice { display: flex; align-items: center; gap: 8px; }
@@ -2707,7 +2715,6 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 .tb-right.sq { border-radius: 5px; }
 .tb-right.on { background: var(--sage); border-color: var(--sage); }
 .tb-new-flags { display: flex; gap: 22px; flex-wrap: wrap; }
-.tb-new .seg { flex-wrap: wrap; }
 .tb-new > .link { margin-left: 0; }
 .tb-new > .link.step { margin-left: 42px; }
 .tb-new > .link.step.list { margin-left: 30px; }
