@@ -1385,8 +1385,10 @@ function infoBox() {
     <div class="info-row"><span>Location</span><b class="one-line" title="${esc(x.awLocation)}">${x.awLocation ? esc(x.awLocation) : tbd}</b></div>
     ${row('JBL course code', i.jbl ? esc(i.jbl) : tbd)}
     ${row('Google Meet', meet)}
-    ${row('Review sessions', rev.length ? `<details><summary>${upcoming.length ? ph(`${rev.length} date${rev.length === 1 ? '' : 's'} · next ${shortDate(upcoming[0])}`, `next ${shortDate(upcoming[0])}`) : `${rev.length} date${rev.length === 1 ? '' : 's'}`}${revWaiting() ? ` · <span class="rv-qn">${revWaiting()} question${revWaiting() === 1 ? '' : 's'}</span>` : ''}</summary><span class="muted small">${esc(rev.join(', '))}</span></details>`
-      + `<button class="eye rv-cal" data-act="revPop" title="Sign-ups and questions" aria-label="Review session sign-ups and questions">${CAL_ICON}</button>` : tbd)}
+    ${row('Review sessions', rev.length ? (() => { // one tap (icon or words) opens the pop-up; it lists every date
+      const nd = `${rev.length} date${rev.length === 1 ? '' : 's'}`, w = revWaiting();
+      return `<button class="rv-row" data-act="revPop" title="Sign-ups, questions and every date" aria-label="Review sessions: sign-ups and questions">${CAL_ICON}<span class="rv-row-t">${upcoming.length ? ph(`${nd} · next ${shortDate(upcoming[0])}`, `next ${shortDate(upcoming[0])}`) : nd + ' · all past'}${w ? ` · <span class="rv-qn">${w} question${w === 1 ? '' : 's'}</span>` : ''}</span></button>`;
+    })() : tbd)}
     ${row(ph('VAOEMS Course No.', 'VAOEMS No.'), i.courseNos ? esc(courseNoText(i.courseNos)) : tbd)}
     ${row('Students', `<button class="cell-link info-go" data-act="view" data-v="students" title="Open the Students page">${list.length} enrolled${paused ? ` · ${paused} paused` : ''}${dropped ? ` · ${dropped} dropped` : ''}</button>`)}
   </div>

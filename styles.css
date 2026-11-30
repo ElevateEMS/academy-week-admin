@@ -1748,6 +1748,9 @@ html:has(.ql-wrap), html:has(.calls-wrap) { touch-action: pan-x pan-y; }
   .course-board.fit .box:not(.box-info):not(.box-ctodo) { min-height: 0; }
 }
 .info-row b.one-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* Phones: a Setup Checklist item's buttons and due date go on the line under its words (like the To-Do rows), so the words
+   get the full width (the × is already pinned to the corner on phones) */
+@media (max-width: 600px) { .checks.setup-list > li:not(.sec-head) { flex-wrap: wrap; row-gap: 6px; } .setup-list > li:not(.sec-head) > label { flex: 0 0 calc(100% - 34px); min-width: 0; } .setup-list > li:not(.sec-head) > label ~ :not(.x) { margin-left: 0; } .setup-list > li:not(.sec-head) > label + :not(.x) { margin-left: 36px; } }
 /* Phones: narrower labels so each Course Details value fits on one line (the values are shorter there too) */
 @media (max-width: 600px) { .box-info .info-row { grid-template-columns: 112px 1fr; gap: 8px; } .box-info .info-row > span { font-size: 11px; letter-spacing: .04em; } .box-info .info-row > b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .box-info .info-row details { white-space: normal; } }
 /* Review Sessions box: each date with its head count (tap for names), Past folded, then the questions */
@@ -1768,11 +1771,11 @@ html:has(.ql-wrap), html:has(.calls-wrap) { touch-action: pan-x pan-y; }
 .rv-q { display: block; font-size: 14px; color: var(--ink); white-space: pre-wrap; margin-top: 1px; }
 .rv-shot { font-size: 13px; }
 .rv-empty { margin: 4px 0; }
-/* Review sessions: calendar button on the Course Details row → the pop-up */
-.info-row .rv-cal { margin-left: 6px; vertical-align: -3px; display: inline-flex; }
-.info-row .rv-cal svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.info-row details { display: inline-block; vertical-align: top; }
-.info-row > b:has(.rv-cal) { display: flex; align-items: center; gap: 6px; } .info-row > b:has(.rv-cal) details { min-width: 0; } .info-row > b:has(.rv-cal) summary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .info-row > b:has(.rv-cal) .rv-cal { flex: none; order: -1; margin: 0; padding: 0; width: 22px; height: 22px; min-width: 0; min-height: 0; opacity: .7; align-items: center; justify-content: center; } /* (icon first, so the words get the room) */
+/* Review sessions: the Course Details row is one button (calendar icon + "next 12/5 · 1 question") → the pop-up */
+.info-row .rv-row { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 7px; max-width: 100%; cursor: pointer; }
+.info-row .rv-row svg { flex: none; width: 17px; height: 17px; fill: none; stroke: var(--taupe-dark); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
+.info-row .rv-row-t { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.info-row .rv-row:hover .rv-row-t { text-decoration: underline; text-underline-offset: 2px; }
 .rv-modal { max-width: 460px; }
 .rv-head-acts { display: inline-flex; align-items: center; gap: 4px; }
 .rv-warn { margin: 2px 0 6px; padding: 6px 10px; border-radius: 8px; background: var(--honey-soft); color: #6e5326; font-size: 13.5px; }
