@@ -2449,7 +2449,7 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 .watch-btn.on:hover { background: #c95f1f; border-color: #c95f1f; color: #fff; }
 .watch-btn svg, .sub-folder svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
 /* Their Submissions folder: folder + ↗ next to Monitor (dimmed while it's being found / when there's none) */
-.sub-folder { all: unset; cursor: pointer; display: inline-flex; align-items: flex-start; margin-left: 10px; padding: 4px; border-radius: 8px; color: var(--taupe-dark); vertical-align: 2px; }
+.sub-folder { all: unset; cursor: pointer; display: inline-flex; align-items: flex-start; margin-left: 10px; padding: 4px; border-radius: 8px; color: var(--taupe-dark); vertical-align: middle; position: relative; top: -2px; }
 .sub-folder:hover { background: var(--blush-soft); }
 .sub-folder svg { width: 20px; height: 20px; stroke-width: 1.6; }
 .sub-folder svg.arrow-out { width: 11px; height: 11px; margin-left: -2px; stroke-width: 2; }
