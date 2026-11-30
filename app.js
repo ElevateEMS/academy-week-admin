@@ -123,7 +123,7 @@ function currentWeekDay() {
 
 /* ---------- Settings (saved ones win over defaults.js) ---------- */
 const BOXES = { priorities: 'Priorities', todo: 'To Do', shopping: 'Shopping List', notes: 'Notes', packing: 'Packing List', docs: 'Documentation Checklist', scenarios: 'Academy Week Scenarios',
-  info: 'Course Details', setup: 'Setup Checklist', emails: 'Emails', ctodo: 'Course To-Do', finalsteps: 'Final Steps', review: 'Review Sessions' };
+  info: 'Course Details', setup: 'Setup Checklist', emails: 'Emails', ctodo: 'Course To-Do', finalsteps: 'Final Steps' };
 // Prep and Finalize have their own boxes and saved layouts; Day 1-5 share one.
 // Finalize: the Documentation Checklist across the left two-thirds, Final Steps over Notes on the right (no To Do).
 const BOARDS = {
@@ -132,20 +132,13 @@ const BOARDS = {
   // right; Shopping is as tall as Scenarios so the two line up (prepEven).
   prep: { key: 'prepLayout', v: 6, boxes: ['shopping', 'notes', 'todo', 'packing', 'scenarios'], def: [['scenarios', 'notes'], ['todo'], ['shopping', 'packing']] },
   final: { key: 'finalLayout', v: 3, boxes: ['docs', 'finalsteps', 'notes'], def: [['docs'], ['finalsteps', 'notes']], wideLeft: true },
-  // Course page: Course Details over Review Sessions on the left, Emails over Notes down the middle, the Setup Checklist
-  // down the right. (Changes for Future Classes lives on the Admin page.)
-  course: { key: 'courseLayout', v: 7, boxes: ['info', 'review', 'setup', 'emails', 'notes', 'ctodo'], def: [['info', 'review'], ['emails', 'notes'], ['setup']] },
+  // Course page: Course Details + Notes on the left, Emails down the middle, the Setup Checklist down the right.
+  // (Changes for Future Classes lives on the Admin page. Review sessions: the calendar pop-up in Course Details.)
+  course: { key: 'courseLayout', v: 8, boxes: ['info', 'setup', 'emails', 'notes', 'ctodo'], def: [['info', 'notes'], ['emails'], ['setup']] },
   // Once every Setup Checklist item is checked: Course To-Do fills the right, the checklist shrinks to a bar under it.
-  courseDone: { key: 'courseDoneLayout', v: 4, boxes: ['info', 'review', 'setup', 'emails', 'notes', 'ctodo'], def: [['info', 'review'], ['emails', 'notes'], ['ctodo', 'setup']] },
+  courseDone: { key: 'courseDoneLayout', v: 5, boxes: ['info', 'setup', 'emails', 'notes', 'ctodo'], def: [['info', 'notes'], ['emails'], ['ctodo', 'setup']] },
 };
 // Prep: the Shopping List gets the Academy Week Scenarios box's height, so the two line up across the page.
-// Course page (three columns): Emails gets Course Details' height, so Notes and Review Sessions start on the same line.
-function courseEven() {
-  const b = document.querySelector('.course-board'); if (!b) return;
-  const info = b.querySelector('.box-info');
-  if (!info || innerWidth < 1101) { b.style.removeProperty('--course-top'); return; }
-  b.style.setProperty('--course-top', Math.round(info.getBoundingClientRect().height) + 'px');
-}
 function prepEven() {
   const b = document.querySelector('.prep-board'); if (!b) return;
   const sc = b.querySelector('.box-scenarios'); if (!sc) return;
@@ -876,6 +869,7 @@ function shell() {
   ${S.place ? placeModal() : ''}
   ${S.binderList ? binderListModal() : ''}
   ${S.infoEdit ? infoEditModal() : ''}
+  ${S.revPop ? revModal() : ''}
   ${S.newCohort ? newCohortModal() : ''}
   ${emailModals()}
   ${S.ship ? shipModal() : ''}
@@ -1391,7 +1385,8 @@ function infoBox() {
     <div class="info-row"><span>Location</span><b class="one-line" title="${esc(x.awLocation)}">${x.awLocation ? esc(x.awLocation) : tbd}</b></div>
     ${row('JBL course code', i.jbl ? esc(i.jbl) : tbd)}
     ${row('Google Meet', meet)}
-    ${row('Review sessions', rev.length ? `<details><summary>${rev.length} date${rev.length === 1 ? '' : 's'}${upcoming.length ? ' · next ' + shortDate(upcoming[0]) : ''}</summary><span class="muted small">${esc(rev.join(', '))}</span></details>` : tbd)}
+    ${row('Review sessions', rev.length ? `<details><summary>${upcoming.length ? ph(`${rev.length} date${rev.length === 1 ? '' : 's'} · next ${shortDate(upcoming[0])}`, `next ${shortDate(upcoming[0])}`) : `${rev.length} date${rev.length === 1 ? '' : 's'}`}${revWaiting() ? ` · <span class="rv-qn">${revWaiting()} question${revWaiting() === 1 ? '' : 's'}</span>` : ''}</summary><span class="muted small">${esc(rev.join(', '))}</span></details>`
+      + `<button class="eye rv-cal" data-act="revPop" title="Sign-ups and questions" aria-label="Review session sign-ups and questions">${CAL_ICON}</button>` : tbd)}
     ${row(ph('VAOEMS Course No.', 'VAOEMS No.'), i.courseNos ? esc(courseNoText(i.courseNos)) : tbd)}
     ${row('Students', `<button class="cell-link info-go" data-act="view" data-v="students" title="Open the Students page">${list.length} enrolled${paused ? ` · ${paused} paused` : ''}${dropped ? ` · ${dropped} dropped` : ''}</button>`)}
   </div>
@@ -1417,6 +1412,17 @@ function revLoad(force) {
   r.loading = true;
   Sheets.reviewSignups(key).then(o => { r.rows = o.rows || []; r.loading = false; r.err = ''; revKeep(key, r.rows); if (S.rev === r) render(); })
     .catch(err => { r.loading = false; if (!r.rows) r.err = err.message || String(err); if (S.rev === r) render(); });
+}
+// Questions not ticked Reviewed yet (for the Course Details row), from the kept sign-ups; reads them in the background.
+function revWaiting() {
+  if (!(cohortInfo().reviews || []).length) return 0;
+  revLoad(false);
+  return ((S.rev && S.rev.rows) || []).filter(x => (x.question || x.shot) && !x.reviewed).length;
+}
+function revModal() {
+  return `<div class="overlay" data-act="revPopClose"><div class="modal small-modal rv-modal" data-stop>
+    <div class="modal-head"><h2>Review Sessions</h2><span class="rv-head-acts"><button class="eye" data-act="revReload" title="Check for new sign-ups" aria-label="Check for new sign-ups">↻</button><button class="x big" data-act="revPopClose" aria-label="Close">×</button></span></div>
+    <div class="modal-body pad-top" data-keep-scroll="revPop">${reviewBox()}</div></div></div>`;
 }
 const revDay = iso => parseIso(iso).toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + shortDate(iso);
 function reviewBox() {
@@ -1608,8 +1614,6 @@ function box(b, n) {
   } else if (b === 'info') {
     body = head('Course Details', `<button class="eye" data-act="infoEditOpen" title="Edit course details" aria-label="Edit course details">${ICONS.pencil}</button>`)
       .replace('<h2>', statusMenu() + '<h2>') + infoBox();
-  } else if (b === 'review') {
-    body = head('Review Sessions', `<button class="eye" data-act="revReload" title="Check for new sign-ups" aria-label="Check for new sign-ups">↻</button>`) + reviewBox();
   } else if (b === 'emails') {
     body = head('Emails', `<button class="eye" data-act="emStuOpen" title="Late enrollees, extensions and who’s paid" aria-label="Student emails">${ICONS.students}</button>
       <button class="add-plus small-plus" data-act="emPickOpen" title="Draft an email" aria-label="Draft an email">+</button>`) + emailsBox();
@@ -3886,7 +3890,7 @@ function grow(t) { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2
 
 function fitBoard() {
   if (typeof layoutStickies === 'function') layoutStickies(); // (Bulletin: Pinterest-style)
-  prepEven(); courseEven();
+  prepEven();
   const board = document.querySelector('.board');
   if (!board) return;
   const fill = innerWidth >= 1100 ? Math.max(520, innerHeight - board.getBoundingClientRect().top - window.scrollY - 24) + 'px' : '';
@@ -4034,7 +4038,7 @@ document.addEventListener('keydown', e => {
     else if (S.packet) { if (S.packet.busy) return; packetClose(); }
     else if (S.roster) { if (S.roster.busy) return; if (S.roster.redo || S.roster.redoInst || S.roster.saveAsk) { S.roster.redo = null; S.roster.redoInst = null; S.roster.saveAsk = false; } else { if (S.roster.url) URL.revokeObjectURL(S.roster.url); S.roster = null; } }
     else if (S.ship) S.ship = null;
-    else if (S.newCohort) { if (S.newCohort.busy) return; S.newCohort = null; } else if (S.infoEdit) { if (S.infoEdit.busy) return; S.infoEdit = null; clearCourseDrafts('ie-'); } else if (S.binderList) S.binderList = false; else if (S.bp) { if (S.bp.busy) return; bpClose(); return; }
+    else if (S.newCohort) { if (S.newCohort.busy) return; S.newCohort = null; } else if (S.infoEdit) { if (S.infoEdit.busy) return; S.infoEdit = null; clearCourseDrafts('ie-'); } else if (S.revPop) S.revPop = false; else if (S.binderList) S.binderList = false; else if (S.bp) { if (S.bp.busy) return; bpClose(); return; }
     else if (S.skillsSheet) S.skillsSheet = false; else if (S.planClearAsk) S.planClearAsk = false; else if (S.planDelAsk != null) S.planDelAsk = null; else if (S.place) S.place = null; else if (S.match) S.match = null; else if (S.planOpen) S.planOpen = false;
     else if (S.libOpen) { act('libClose'); return; } else if (S.schTplOpen) { act('schTplClose'); return; } else if (S.bagEd) S.bagEd = false; else if (S.bagOpen !== false) S.bagOpen = false; else if (S.binderOpen) S.binderOpen = null; else if (S.tplOpen) S.tplOpen = false; else if (S.shareOpen) S.shareOpen = false; else if (S.evalQr) S.evalQr = null; else if (S.fbOpen) S.fbOpen = null; else if (S.fbAdmin) S.fbAdmin = null; else if (S.open) S.open = null; else if (S.menuOpen) S.menuOpen = false; else if (S.cohortMenu) S.cohortMenu = false; else if (S.schMenu) S.schMenu = false; else return;
     render(); return;
@@ -4424,6 +4428,8 @@ async function act(a, el = {}, e) {
       case 'goStudents': S.view = 'students'; S.filter = d.f; S.stuMode = 'aw'; pref('view', 'students'); render(); break;
       case 'filter': S.filter = d.f; render(); break;
       case 'hideDone': pref('hide-' + d.k, hidden(d.k) ? '0' : '1'); render(); break;
+      case 'revPop': S.revPop = true; revLoad(true); render(); break; // (opens with the kept list; a fresh read follows)
+      case 'revPopClose': S.revPop = false; render(); break;
       case 'revReload': revLoad(true); render(); break;
       case 'revOpen': if (S.rev) { S.rev.open[d.d] = !S.rev.open[d.d]; render(); } break;
       case 'revFold': if (S.rev) { S.rev.open[d.k] = !S.rev.open[d.k]; render(); } break; // Past / Reviewed

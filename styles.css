@@ -1166,8 +1166,6 @@ mark.em-fill { background: #f1dca6; border-radius: 3px; padding: 0 2px; color: i
 .box.setup-bar .box-head { margin-bottom: 0; }
 .box-setup .head-actions .link { white-space: nowrap; }
 @media (min-width: 1101px) { .course-board .box.box-emails { flex: 1 1 0; min-height: 0; } } /* fills the column to the window's bottom, scrolls inside */
-/* ...as tall as Course Details beside it (--course-top, set by courseEven), so Notes and Review Sessions line up; Notes fills the rest */
-@media (min-width: 1101px) { .course-board .box.box-emails { flex: 0 0 var(--course-top, auto); height: var(--course-top, auto); overflow-y: auto; } .course-board .box.box-notes { flex: 1 1 0; min-height: 200px; } }
 .course-board .box-notes { flex: 1 1 0; }
 .course-board .box.box-ctodo { flex: 1 1 0; min-height: 150px; }
 .course-board.roster-waiting .box.box-ctodo { flex: 0 0 auto; min-height: 0; max-height: 45vh; }
@@ -1415,7 +1413,7 @@ li.done .x.due-add { display: none; }
    columns are on a wide screen. The columns step aside (display: contents) so the boxes can be ordered. */
 @media (max-width: 720px) {
   .course-board > .board-col, .prep-board > .board-col { display: contents; }
-  .course-board .box-info, .course-board .box-review { order: 1; } /* (Review Sessions right under Course Details) */
+  .course-board .box-info { order: 1; }
   .course-board .box-setup, .course-board .box-ctodo { order: 2; }
   .course-board .box-emails { order: 3; }
   .course-board .box-notes { order: 4; }
@@ -1770,6 +1768,13 @@ html:has(.ql-wrap), html:has(.calls-wrap) { touch-action: pan-x pan-y; }
 .rv-q { display: block; font-size: 14px; color: var(--ink); white-space: pre-wrap; margin-top: 1px; }
 .rv-shot { font-size: 13px; }
 .rv-empty { margin: 4px 0; }
+/* Review sessions: calendar button on the Course Details row → the pop-up */
+.info-row .rv-cal { margin-left: 6px; vertical-align: -3px; display: inline-flex; }
+.info-row .rv-cal svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.info-row details { display: inline-block; vertical-align: top; }
+.info-row > b:has(.rv-cal) { display: flex; align-items: center; gap: 6px; } .info-row > b:has(.rv-cal) details { min-width: 0; } .info-row > b:has(.rv-cal) summary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .info-row > b:has(.rv-cal) .rv-cal { flex: none; order: -1; margin: 0; padding: 0; width: 22px; height: 22px; min-width: 0; min-height: 0; opacity: .7; align-items: center; justify-content: center; } /* (icon first, so the words get the room) */
+.rv-modal { max-width: 460px; }
+.rv-head-acts { display: inline-flex; align-items: center; gap: 4px; }
 .rv-warn { margin: 2px 0 6px; padding: 6px 10px; border-radius: 8px; background: var(--honey-soft); color: #6e5326; font-size: 13.5px; }
 .cf-time::placeholder { font-size: 12px; }
 /* v237: Academy Week instructions box starts 2 lines tall (drag the corner to make it taller) */
