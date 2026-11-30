@@ -1430,23 +1430,28 @@ function reviewBox() {
   // A date before orientation is almost always a year that's off (typed "1/16" without a year → Sheets uses this year).
   const first = cohortInfo().firstDay, early = isIsoDate(first) ? dates.filter(d => d < first).length : 0;
   const warn = early ? `<p class="rv-warn">${early} date${early === 1 ? ' is' : 's are'} before orientation. Check the year in the sheet.</p>` : '';
-  const dateLi = d => {
-    const list = who(d), open = r.open[d];
-    return `<li class="rv-date ${open ? 'open' : ''}"><button class="rv-line" data-act="revOpen" data-d="${d}" aria-expanded="${!!open}" ${list.length ? '' : 'disabled'}>
-      <span class="rv-day">${esc(revDay(d))}${d === today ? ' <em class="tag-soft">today</em>' : ''}</span><span class="rv-n"><b>${list.length}</b> signed up</span>${list.length ? '<span class="rv-caret">▸</span>' : ''}</button>
-      ${open ? `<ul class="rv-names">${list.map(x => `<li>${esc(x.name || x.email)}</li>`).join('')}</ul>` : ''}</li>`;
-  };
   const up = dates.filter(d => d >= today), past = dates.filter(d => d < today).reverse();
-  const qs = r.rows.filter(x => x.question || x.shot).sort((a, b) => String(b.questionAt).localeCompare(String(a.questionAt)));
-  const todo = qs.filter(x => !x.reviewed), done = qs.filter(x => x.reviewed);
-  const qLi = x => `<li class="${x.reviewed ? 'done' : ''}"><label>${circle(x.reviewed, `data-act="revRev" data-row="${x.row}"`)}<span>
-      <b>${esc(x.name || x.email)}</b>${x.questionAt ? ` <span class="muted small">${esc(shortDate(String(x.questionAt).slice(0, 10)))}</span>` : ''}
+  // Each question goes with the asker's next session; not signed up for one = the next session (tagged), so none get lost.
+  const home = up[0] || past[0];
+  const qs = r.rows.filter(x => x.question || x.shot).map(x => { const next = x.dates.filter(d => up.includes(d)).sort()[0]; /* (a date since taken off the list doesn't count) */ return { x, d: next || home, loose: !next }; });
+  const qFor = d => qs.filter(q => q.d === d).sort((a, b) => String(b.x.questionAt).localeCompare(String(a.x.questionAt)));
+  const qLi = ({ x, loose }) => `<li class="${x.reviewed ? 'done' : ''}"><label>${circle(x.reviewed, `data-act="revRev" data-row="${x.row}"`)}<span>
+      <b>${esc(x.name || x.email)}</b>${x.questionAt ? ` <span class="muted small">${esc(shortDate(String(x.questionAt).slice(0, 10)))}</span>` : ''}${loose ? ' <em class="tag-soft">not signed up</em>' : ''}
       ${x.question ? `<span class="rv-q">${esc(x.question)}</span>` : ''}${x.shot ? ` <a class="rv-shot" href="${esc(x.shot)}" target="_blank" rel="noopener">Screenshot ↗</a>` : ''}</span></label></li>`;
-  return `${warn}<ul class="rv-dates">${up.map(dateLi).join('') || '<li class="muted small rv-none">No more review sessions this course.</li>'}</ul>
-    ${past.length ? `<div class="rv-past"><button class="rv-fold" data-act="revFold" data-k="past" aria-expanded="${!!r.open.past}">${r.open.past ? '▾' : '▸'} Past (${past.length})</button>${r.open.past ? `<ul class="rv-dates">${past.map(dateLi).join('')}</ul>` : ''}</div>` : ''}
-    <div class="rv-qs"><div class="rv-line rv-qline"><span class="rv-day">Questions</span><span class="rv-n"><b>${qs.length ? todo.length : 0}</b> ${qs.length ? 'to review' : 'sent'}</span></div>
-      ${todo.length ? `<ul class="checks">${todo.map(qLi).join('')}</ul>` : ''}
-      ${done.length ? `<div class="rv-past"><button class="rv-fold" data-act="revFold" data-k="reviewed" aria-expanded="${!!r.open.reviewed}">${r.open.reviewed ? '▾' : '▸'} Reviewed (${done.length})</button>${r.open.reviewed ? `<ul class="checks">${done.map(qLi).join('')}</ul>` : ''}</div>` : ''}</div>`;
+  const dateLi = d => {
+    const list = who(d), q = qFor(d), todo = q.filter(y => !y.x.reviewed), done = q.filter(y => y.x.reviewed), open = r.open[d], any = list.length || q.length;
+    return `<li class="rv-date ${open ? 'open' : ''}"><button class="rv-line" data-act="revOpen" data-d="${d}" aria-expanded="${!!open}" ${any ? '' : 'disabled'}>
+      <span class="rv-day">${esc(revDay(d))}${d === today ? ' <em class="tag-soft">today</em>' : ''}</span>
+      <span class="rv-n"><b>${list.length}</b> signed up${todo.length ? ` · <span class="rv-qn">${todo.length} question${todo.length === 1 ? '' : 's'}</span>` : ''}</span>${any ? '<span class="rv-caret">▸</span>' : ''}</button>
+      ${open ? `${list.length ? `<ul class="rv-names">${list.map(x => `<li>${esc(x.name || x.email)}</li>`).join('')}</ul>` : ''}
+        ${todo.length ? `<ul class="checks rv-qlist">${todo.map(qLi).join('')}</ul>` : ''}
+        ${done.length ? `<div class="rv-past"><button class="rv-fold" data-act="revFold" data-k="rev-${d}" aria-expanded="${!!r.open['rev-' + d]}">${r.open['rev-' + d] ? '▾' : '▸'} Reviewed (${done.length})</button>${r.open['rev-' + d] ? `<ul class="checks rv-qlist">${done.map(qLi).join('')}</ul>` : ''}</div>` : ''}` : ''}</li>`;
+  };
+  const fold = (k, label, list) => list.length ? `<div class="rv-past"><button class="rv-fold" data-act="revFold" data-k="${k}" aria-expanded="${!!r.open[k]}">${r.open[k] ? '▾' : '▸'} ${label} (${list.length})</button>${r.open[k] ? `<ul class="rv-dates">${list.map(dateLi).join('')}</ul>` : ''}</div>` : '';
+  const lastOnTop = !up.length && past[0] && qFor(past[0]).length; // (none left: the last one stays on top with its questions)
+  const later = up.slice(3), folds = fold('later', 'Later', later) + fold('past', 'Past', lastOnTop ? past.slice(1) : past);
+  return `${warn}<ul class="rv-dates">${up.slice(0, 3).map(dateLi).join('') || (lastOnTop ? dateLi(past[0]) : '<li class="muted small rv-none">No more review sessions this course.</li>')}</ul>
+    ${folds ? `<hr class="rv-sep">${folds}` : ''}`;
 }
 
 // Setup items the app can check from the sheets: in the config sheet, settings box filled in,
