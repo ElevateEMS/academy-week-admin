@@ -2677,7 +2677,7 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 .tb-ask { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 10px 0 2px; padding: 8px 12px; background: var(--honey-soft); border-radius: 9px; font-size: 14px; }
 .tb-change { margin-top: 8px; }
 .tb-either { margin: 6px 0 0; color: #4f6a4a; }
-.tb-new > .link { justify-self: start; margin-left: 42px; }
+.tb-new > .link { justify-self: start; }
 .tb-card-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
 .tb-hist { list-style: none; margin: 6px 0 0; padding: 8px 0 0; border-top: 1px dotted var(--line); display: grid; gap: 6px; font-size: 13.5px; }
 .tb-hist details { display: inline; }
@@ -2707,6 +2707,17 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 .tb-right.sq { border-radius: 5px; }
 .tb-right.on { background: var(--sage); border-color: var(--sage); }
 .tb-new-flags { display: flex; gap: 22px; flex-wrap: wrap; }
+.tb-new .seg { flex-wrap: wrap; }
+.tb-new > .link { margin-left: 0; }
+.tb-new > .link.step { margin-left: 42px; }
+.tb-new > .link.step.list { margin-left: 30px; }
+.tb-new .tb-step { min-width: 22px; text-align: center; }
+.tb-new-cats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.tb-new-cat { display: grid; gap: 6px; align-content: start; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--cream, #fbf8f3); }
+.tb-new-cat > .link, .tb-new-opts > .link { justify-self: start; }
+.tb-new-cat .tb-cat-name { font-weight: 600; }
+.tb-new-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 6px 12px; align-items: center; }
+.tb-new select { border: 1px solid var(--line); border-radius: 9px; padding: 7px 10px; background: #fff; font: inherit; max-width: 45%; }
 .tb-new-flags label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 .tb-head-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .tb-ch-exam { font-weight: 500; color: var(--taupe-dark); }

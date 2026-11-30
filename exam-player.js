@@ -38,7 +38,7 @@ const ExamPlayer = (() => {
     const units = [], byGroup = {};
     cfg.questions.forEach(q => { if (!q.group) units.push([q]); else if (byGroup[q.group]) byGroup[q.group].push(q); else units.push(byGroup[q.group] = [q]); });
     Object.values(byGroup).forEach(u => u.sort((a, b) => (a.part || 0) - (b.part || 0)));
-    const qs = [].concat(...(cfg.keepOrder ? units : shuffle(units))).map(q => ({ ...q, order: (q.type === 'mc' || q.type === 'multi') && !keepOrder(q) ? shuffle(q.choices.map((c, i) => i)) : q.choices.map((c, i) => i) }));
+    const qs = [].concat(...(cfg.keepOrder ? units : shuffle(units))).map(q => ({ ...q, order: (q.type === 'mc' || q.type === 'multi' || q.type === 'drag') && !keepOrder(q) ? shuffle(q.choices.map((c, i) => i)) : q.choices.map((c, i) => i) }));
     st = { cfg, qs, i: 0, ans: {}, flags: new Set(), notes: '', hide: false, phase: 'intro', agree: false, pop: null, tools: { calc: false, notes: false }, at: { calc: null, notes: null }, calc: { show: '0', acc: null, op: null, fresh: true }, pickChip: null, checked: {} };
     mount();
     if (cfg.autoStart) start(); else draw();
@@ -168,7 +168,7 @@ const ExamPlayer = (() => {
     });
     return `${caseBox(q)}<div class="xp-stem">${stem}</div>
       ${q.type === 'drag' ? `<p class="xp-hint">Drag each option into the answer area (or tap an option, then tap a blank). Tap a filled blank to empty it.</p>
-        <div class="xp-pool">${q.choices.map((c, j) => `<span class="xp-chip ${st.pickChip === j ? 'on' : ''}" draggable="true" data-chip="${j}" data-x="chip">${esc(plain(c))}</span>`).join('')}</div>` : ''}`;
+        <div class="xp-pool">${(q.order || q.choices.map((c, j) => j)).map(j => `<span class="xp-chip ${st.pickChip === j ? 'on' : ''} ${v.includes(j) ? 'used' : ''}" draggable="true" data-chip="${j}" data-x="chip">${esc(plain(q.choices[j]))}</span>`).join('')}</div>` : ''}`;
   }
   // A question with its answer shown: the right choices green, a wrong pick red, then the page to read. Study Mode
   // (after CHECK ANSWER) and every review list use it.

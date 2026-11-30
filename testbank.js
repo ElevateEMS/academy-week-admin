@@ -6,7 +6,8 @@
      tbChapters/{01…39|ride|pharm}   { title, module, q: { qid: question } }
         question = { kind: quiz|bank|specialty, type: mc|multi|tf|drag|dropdown, name, stem (html), choices: [html],
                      correct: [choice index…] (mc / multi / tf; mc / tf with 2+ = any one of them counts), gaps: [choice index per blank] + groups (drag / dropdown;
-                     the stem has {{0}}, {{1}}… where the blanks go), ref ("Chapter 2, Page 53"), part (specialty 1–5), order }
+                     the stem has {{0}}, {{1}}… where the blanks go; layout list = Build list, sort = Drag & drop into categories
+                     + zones [category per blank: any of its options fits any of its boxes], table = Dropdowns table), ref ("Chapter 2, Page 53"), part (specialty 1–5), order }
      tbChapters/{id}/history/{auto}  { qid, at, by, what: answer|wording, before, after }
      tbSets/{quiz-01…|exam-m1…|ride|pharm}  { kind: quiz|exam, title, qids: [qid…], counts (a graded chapter quiz), pass, perPage, intro }
      tbImages/{id}                   { data: data URL }  (a picture in a question: <img data-img="id">)
@@ -165,7 +166,7 @@ function tbCard(cid, qid, q, o) {
   const t = tb(), key = cid + '/' + qid, edit = t.edit === key, ask = t.ask && t.ask.key === key ? t.ask : null, pick = t.pick && t.pick.key === key ? t.pick : null;
   const hist = (t.hist || []).filter(h => h.qid === qid), histOpen = t.histOpen === key;
   const tags = [q.kind === 'specialty' ? `<span class="tb-tag spec">Specialty${q.part ? ' · Part ' + q.part : ''}</span>` : '', q.type === 'multi' ? '<span class="tb-tag">Select all</span>' : '',
-    q.type === 'drag' ? '<span class="tb-tag">Drag &amp; drop</span>' : '', q.type === 'dropdown' ? '<span class="tb-tag">Dropdowns</span>' : '', q.type === 'tf' ? '<span class="tb-tag">True / False</span>' : '',
+    q.type === 'drag' ? `<span class="tb-tag">${q.layout === 'list' ? 'Build list' : 'Drag &amp; drop'}</span>` : '', q.type === 'dropdown' ? '<span class="tb-tag">Dropdowns</span>' : '', q.type === 'tf' ? '<span class="tb-tag">True / False</span>' : '',
     q.mine ? '<span class="tb-tag mine">Yours</span>' : '', o.exam && o.inQuiz ? `<span class="tb-tag ok">Also on the Chapter ${Number(cid)} quiz</span>` : ''].join('');
   const onExamTag = !o.exam && /^\d+$/.test(cid) && ((tbExamSet(cid) || {}).qids || []).includes(qid) ? `<span class="tb-tag exam">✓ On Module ${tbModuleOf(cid)} exam</span>` : '';
   const numeric = /^\d+$/.test(cid), exSet = tbExamSet(cid), onExam = !!(exSet && exSet.qids.includes(qid)), m = numeric ? tbModuleOf(cid) : 0;
@@ -329,25 +330,92 @@ function tbExamMain() {
     <div class="tb-cards">${groups || `<p class="muted">${find ? 'Nothing matches.' : 'No questions yet.'}</p>`}</div>`;
 }
 
-/* ---------- + New question (multiple choice, select all, or true / false) ---------- */
+/* ---------- + New question (multiple choice, select all, true / false, build list, drag & drop, dropdowns) ---------- */
+const TB_NEW_TYPES = [['mc', 'Multiple choice'], ['multi', 'Select all'], ['tf', 'True / False'], ['list', 'Build list'], ['sort', 'Drag & drop'], ['table', 'Dropdowns']];
+const TB_NEW_GAPS = ['list', 'sort', 'table'];
+// Drag & drop: [{ name, opts: [text] }] from / to the form's boxes (so removing one shifts the rest up).
+function tbNewSortRead() {
+  return (tb().newQ.per || []).map((cnt, k) => ({ name: S.drafts['tbn-cat' + k] || '', opts: Array.from({ length: cnt }, (_, j) => S.drafts[`tbn-o${k}-${j}`] || '') }));
+}
+function tbNewSortWrite(cats) {
+  Object.keys(S.drafts).filter(k => /^tbn-(cat|o)\d/.test(k)).forEach(k => delete S.drafts[k]);
+  cats.forEach((c, k) => { S.drafts['tbn-cat' + k] = c.name; c.opts.forEach((o, j) => { S.drafts[`tbn-o${k}-${j}`] = o; }); });
+  tb().newQ.per = cats.map(c => c.opts.length);
+}
+// Move drafts tbn-<pre>{i+1…} up one after removing i.
+function tbNewShift(pre, i, n) {
+  for (let j = i; j < n - 1; j++) S.drafts['tbn-' + pre + j] = S.drafts['tbn-' + pre + (j + 1)] || '';
+  delete S.drafts['tbn-' + pre + (n - 1)];
+}
 function tbNewForm(cid) {
   const t = tb(), nq = t.newQ, numeric = /^\d+$/.test(cid), m = numeric ? tbModuleOf(cid) : 0;
   const dv = k => esc(S.drafts[k] || '');
-  const types = [['mc', 'Multiple choice'], ['multi', 'Select all'], ['tf', 'True / False']];
+  const inp = (k, ph, extra = '') => `<input id="${k}" data-draft="${k}" value="${dv(k)}" placeholder="${ph}" autocomplete="off" ${extra}>`;
+  const x = (act, attrs, label) => `<button class="x" data-act="${act}" ${attrs} aria-label="${label}">×</button>`;
   const choice = i => {
     const on = nq.correct.includes(i), mark = `<button class="tb-right ${nq.type === 'multi' ? 'sq' : ''} ${on ? 'on' : ''}" data-act="tbNewRight" data-i="${i}" title="${on ? 'Right answer' : 'Make this a right answer'}" aria-label="Right answer">${on ? '✓' : ''}</button>`;
     if (nq.type === 'tf') return `<div class="tb-new-choice">${mark}<span class="tb-letter">${tbLetter(i)}</span><span>${i ? 'False' : 'True'}</span></div>`;
-    return `<div class="tb-new-choice">${mark}<span class="tb-letter">${tbLetter(i)}</span><input id="tbn-c${i}" data-draft="tbn-c${i}" value="${dv('tbn-c' + i)}" placeholder="Choice ${tbLetter(i)}" autocomplete="off">${nq.n > 2 ? `<button class="x" data-act="tbNewLess" data-i="${i}" aria-label="Remove this choice">×</button>` : ''}</div>`;
+    return `<div class="tb-new-choice">${mark}<span class="tb-letter">${tbLetter(i)}</span>${inp('tbn-c' + i, 'Choice ' + tbLetter(i))}${nq.n > 2 ? x('tbNewLess', `data-i="${i}"`, 'Remove this choice') : ''}</div>`;
   };
-  return `<article class="tb-card tb-new"><div class="tb-new-head"><b>New question</b><div class="seg">${types.map(([k, l]) => `<button class="${nq.type === k ? 'on' : ''}" data-act="tbNewType" data-v="${k}">${l}</button>`).join('')}</div></div>
-    <textarea id="tbn-stem" data-draft="tbn-stem" rows="3" placeholder="Type the question">${dv('tbn-stem')}</textarea>
-    <p class="muted small">${nq.type === 'multi' ? 'Tick every right answer (students must get all of them).' : 'Tick the right answer.'}</p>
+  let mid;
+  if (nq.type === 'list') mid = `<p class="muted small">Type the steps in the right order. Students see them mixed up and drag each one into its place.</p>
+    ${Array.from({ length: nq.n }, (_, i) => `<div class="tb-new-choice"><span class="tb-letter tb-step">${i + 1}</span>${inp('tbn-c' + i, 'Step ' + (i + 1))}${nq.n > 2 ? x('tbNewLess', `data-i="${i}"`, 'Remove this step') : ''}</div>`).join('')}
+    ${nq.n < 8 ? '<button class="link small tb-new-add step list" data-act="tbNewMore">+ Add a step</button>' : ''}`;
+  else if (nq.type === 'sort') mid = `<p class="muted small">Name each category, then type the options that belong in it. Students see every option mixed up and drag each one into the right category.</p>
+    <div class="tb-new-cats">${nq.per.map((cnt, k) => `<div class="tb-new-cat">
+      <div class="tb-new-choice">${inp('tbn-cat' + k, 'Category ' + (k + 1) + ' name', 'class="tb-cat-name"')}${nq.per.length > 2 ? x('tbNewCatLess', `data-k="${k}"`, 'Remove this category') : ''}</div>
+      ${Array.from({ length: cnt }, (_, j) => `<div class="tb-new-choice">${inp(`tbn-o${k}-${j}`, 'Option')}${cnt > 1 ? x('tbNewOptLess', `data-k="${k}" data-j="${j}"`, 'Remove this option') : ''}</div>`).join('')}
+      ${cnt < 6 ? `<button class="link small tb-new-add" data-act="tbNewOptMore" data-k="${k}">+ Add an option</button>` : ''}</div>`).join('')}</div>
+    ${nq.per.length < 4 ? '<button class="link small tb-new-add" data-act="tbNewCatMore">+ Add a category</button>' : ''}`;
+  else if (nq.type === 'table') {
+    const opts = Array.from({ length: nq.opts }, (_, j) => S.drafts['tbn-opt' + j] || '');
+    mid = `<p class="muted small">Answer choices (the menu on every row):</p>
+    <div class="tb-new-opts">${opts.map((o, j) => `<div class="tb-new-choice">${inp('tbn-opt' + j, 'Choice ' + (j + 1), 'data-change="tbNewOptTxt"')}${nq.opts > 2 ? x('tbNewOpt2Less', `data-j="${j}"`, 'Remove this choice') : ''}</div>`).join('')}
+      ${nq.opts < 4 ? '<button class="link small tb-new-add" data-act="tbNewOpt2More">+ Add a choice</button>' : ''}</div>
+    <p class="muted small">Rows: type each one and pick its right answer.</p>
+    ${Array.from({ length: nq.rows }, (_, r) => `<div class="tb-new-choice">${inp('tbn-row' + r, 'Row ' + (r + 1))}<select data-change="tbNewRowRight" data-r="${r}" aria-label="Right answer for row ${r + 1}"><option value="">Right answer…</option>${opts.map((o, j) => `<option value="${j}" ${nq.rowRight[r] === j ? 'selected' : ''}>${esc(o || 'Choice ' + (j + 1))}</option>`).join('')}</select>${nq.rows > 1 ? x('tbNewRowLess', `data-r="${r}"`, 'Remove this row') : ''}</div>`).join('')}
+    ${nq.rows < 12 ? '<button class="link small tb-new-add" data-act="tbNewRowMore">+ Add a row</button>' : ''}`;
+  } else mid = `<p class="muted small">${nq.type === 'multi' ? 'Tick every right answer (students must get all of them).' : 'Tick the right answer.'}</p>
     ${Array.from({ length: nq.type === 'tf' ? 2 : nq.n }, (_, i) => choice(i)).join('')}
-    ${nq.type !== 'tf' && nq.n < 6 ? '<button class="link small" data-act="tbNewMore">+ Add a choice</button>' : ''}
+    ${nq.type !== 'tf' && nq.n < 6 ? '<button class="link small tb-new-add step" data-act="tbNewMore">+ Add a choice</button>' : ''}`;
+  return `<article class="tb-card tb-new"><div class="tb-new-head"><b>New question</b><div class="seg">${TB_NEW_TYPES.map(([k, l]) => `<button class="${nq.type === k ? 'on' : ''}" data-act="tbNewType" data-v="${k}">${esc(l)}</button>`).join('')}</div></div>
+    <textarea id="tbn-stem" data-draft="tbn-stem" rows="3" placeholder="Type the question">${dv('tbn-stem')}</textarea>
+    ${mid}
     <input id="tbn-ref" data-draft="tbn-ref" value="${dv('tbn-ref')}" placeholder="Page reference (e.g. Chapter ${numeric ? Number(cid) : 2}, Page 53)" autocomplete="off">
     <div class="tb-new-flags">${numeric ? `<label>${circle(nq.quiz, 'data-act="tbNewFlag" data-k="quiz"')} Put it on the Chapter ${Number(cid)} quiz</label>
       <label>${circle(nq.exam, 'data-act="tbNewFlag" data-k="exam"')} Put it on the Module ${m} exam</label>` : `<span class="muted small">It goes on the ${esc(tbTitle(cid))} quiz.</span>`}</div>
     <div class="tb-ask"><button class="btn tiny primary" data-act="tbNewSave">Save question</button><button class="link" data-act="tbNewNo">Cancel</button></div></article>`;
+}
+// The new build list / drag & drop / dropdowns question as saved: { type, layout, stem, choices, gaps, groups, zones? }, or a message.
+function tbNewGapDoc(nq, stem) {
+  const words = s => tbFromText(s || ''), blank = s => !tbPlain(words(s));
+  if (!/^\s*<(p|table|ul|ol)\b/i.test(stem)) stem = '<p>' + stem + '</p>';
+  if (nq.type === 'list') {
+    const steps = Array.from({ length: nq.n }, (_, i) => S.drafts['tbn-c' + i] || '');
+    if (steps.some(blank)) return 'Every step needs words (or remove it with ×).';
+    return { type: 'drag', layout: 'list', choices: steps.map(words), gaps: steps.map((_, i) => i), groups: steps.map(() => 1),
+      stem: stem + '<p><b>Answer Area</b></p>' + steps.map((_, i) => `<p>${i + 1}. {{${i}}}</p>`).join('') };
+  }
+  if (nq.type === 'sort') {
+    const cats = tbNewSortRead();
+    if (cats.some(c => blank(c.name))) return 'Give every category a name.';
+    if (cats.some(c => c.opts.some(blank))) return 'Every option needs words (or remove it with ×).';
+    const choices = [], first = [];
+    cats.forEach(c => { first.push(choices.length); c.opts.forEach(o => choices.push(words(o))); });
+    const gaps = [], zones = [], rows = Math.max(...cats.map(c => c.opts.length));
+    let html = '<table><tbody><tr>' + cats.map(c => `<td><p><b>${words(c.name)}</b></p></td>`).join('') + '</tr>';
+    for (let r = 0; r < rows; r++) html += '<tr>' + cats.map((c, k) => {
+      if (r >= c.opts.length) return '<td></td>';
+      gaps.push(first[k] + r); zones.push(k); return `<td><p>{{${gaps.length - 1}}}</p></td>`;
+    }).join('') + '</tr>';
+    return { type: 'drag', layout: 'sort', choices, gaps, zones, groups: choices.map(() => 1), stem: stem + html + '</tbody></table>' };
+  }
+  const opts = Array.from({ length: nq.opts }, (_, j) => S.drafts['tbn-opt' + j] || ''), rows = Array.from({ length: nq.rows }, (_, r) => S.drafts['tbn-row' + r] || '');
+  if (opts.some(blank)) return 'Every answer choice needs words (or remove it with ×).';
+  if (rows.some(blank)) return 'Every row needs words (or remove it with ×).';
+  if (rows.some((_, r) => nq.rowRight[r] == null)) return 'Pick the right answer for every row.';
+  return { type: 'dropdown', layout: 'table', choices: opts.map(words), gaps: rows.map((_, r) => nq.rowRight[r]), groups: opts.map(() => 1),
+    stem: stem + '<table><tbody>' + rows.map((w, r) => `<tr><td><p>${words(w)}</p></td><td><p>{{${r}}}</p></td></tr>`).join('') + '</tbody></table>' };
 }
 async function tbNewSave() {
   const t = tb(), nq = t.newQ;
@@ -355,13 +423,20 @@ async function tbNewSave() {
   const cid = nq.ch, numeric = /^\d+$/.test(cid), q = (t.chapters[cid] || {}).q || {};
   const stem = tbFromText(S.drafts['tbn-stem'] || '');
   if (!tbPlain(stem)) { toast('Type the question first.'); return; }
-  const choices = nq.type === 'tf' ? ['True', 'False'] : Array.from({ length: nq.n }, (_, i) => tbFromText(S.drafts['tbn-c' + i] || ''));
-  if (choices.some(c => !tbPlain(c))) { toast('Every choice needs words (or remove it with ×).'); return; }
-  if (!nq.correct.length) { toast('Tick the right answer.'); return; }
-  if (nq.type === 'multi' && nq.correct.length < 2) { toast('A select-all question needs at least 2 right answers (or make it multiple choice).'); return; }
+  let body;
+  if (TB_NEW_GAPS.includes(nq.type)) {
+    body = tbNewGapDoc(nq, stem);
+    if (typeof body === 'string') { toast(body); return; }
+  } else {
+    const choices = nq.type === 'tf' ? ['True', 'False'] : Array.from({ length: nq.n }, (_, i) => tbFromText(S.drafts['tbn-c' + i] || ''));
+    if (choices.some(c => !tbPlain(c))) { toast('Every choice needs words (or remove it with ×).'); return; }
+    if (!nq.correct.length) { toast('Tick the right answer.'); return; }
+    if (nq.type === 'multi' && nq.correct.length < 2) { toast('A select-all question needs at least 2 right answers (or make it multiple choice).'); return; }
+    body = { type: nq.type, stem, choices, correct: nq.correct };
+  }
   let n = 1; while (q[cid + '-m' + String(n).padStart(2, '0')]) n++;
   const qid = cid + '-m' + String(n).padStart(2, '0'), now = Date.now(), by = S.user && S.user.email || '';
-  const doc = { kind: numeric ? 'bank' : 'quiz', mine: true, type: nq.type, name: tbPlain(stem).slice(0, 80), stem, choices, correct: nq.correct,
+  const doc = { kind: numeric ? 'bank' : 'quiz', mine: true, name: tbPlain(stem).slice(0, 80), ...body,
     ref: String(S.drafts['tbn-ref'] || '').trim(), order: 100000 + n, created: now, updated: now, by };
   t.newQ = null; Object.keys(S.drafts).filter(k => k.startsWith('tbn-')).forEach(k => delete S.drafts[k]);
   await Store.set('tbChapters/' + cid, { q: { [qid]: doc } });
@@ -437,6 +512,7 @@ async function tbPictures(html) {
 }
 // Right or wrong, all or nothing: every box of a select-all, every blank of a drag & drop / dropdown.
 function tbGrade(q, v) {
+  if (q.type === 'drag' && q.zones) { const r = tbRight(q, v); return Array.isArray(v) && v.length === r.length && r.every((g, b) => v[b] === g); }
   if (q.type === 'drag' || q.type === 'dropdown') return Array.isArray(v) && (q.gaps || []).every((g, i) => v[i] === g);
   if (q.type === 'multi') return Array.isArray(v) && JSON.stringify([...v].sort()) === JSON.stringify([...(q.correct || [])].sort());
   return (q.correct || []).includes(v); // multiple choice / true-false: any accepted letter counts
@@ -447,7 +523,15 @@ function tbShown(q, v) {
   return (Array.isArray(v) ? v : [v]).map(i => esc(tbPlain(q.choices[i]))).join(' + ');
 }
 // The right answer in the same shape as a student's answer (what exam-player.js shows after checking / in a review).
-const tbRight = q => q.type === 'drag' || q.type === 'dropdown' ? (q.gaps || []) : q.type === 'multi' || (q.correct || []).length > 1 ? (q.correct || []) : (q.correct || [])[0];
+// Drag & drop into categories: any of a category's options fits any of its boxes, so the right ones line up with where the student put theirs.
+function tbRight(q, v) {
+  if (q.type === 'drag' && q.zones && Array.isArray(v)) {
+    const left = {}; (q.gaps || []).forEach((g, b) => (left[q.zones[b]] = left[q.zones[b]] || []).push(g));
+    const kept = q.gaps.map((g, b) => { const l = left[q.zones[b]], i = l.indexOf(v[b]); if (v[b] == null || i < 0) return null; l.splice(i, 1); return v[b]; });
+    return kept.map((x, b) => x != null ? x : left[q.zones[b]].shift());
+  }
+  return q.type === 'drag' || q.type === 'dropdown' ? (q.gaps || []) : q.type === 'multi' || (q.correct || []).length > 1 ? (q.correct || []) : (q.correct || [])[0];
+}
 // One question as the student screen gets it: no answer key, pictures filled in, a case's parts tied together.
 async function tbPlayerQ(id, q) {
   const gaps = q.type === 'drag' || q.type === 'dropdown', caseCid = q.kind === 'specialty' ? id.split('-')[0] : null;
@@ -470,7 +554,7 @@ async function tbPreview(setId) {
     intro: exam ? '' : set.intro || (set.counts === false ? '' : TB_QUIZ_INTRO), questions,
     onSubmit: async answers => {
       // Quizzes: students get this review after submitting. Module exams: score only (the review shows in this preview).
-      const review = items.map(({ id, q }) => ({ id, ok: tbGrade(q, answers[id]), right: tbRight(q), ref: q.ref || '' }));
+      const review = items.map(({ id, q }) => ({ id, ok: tbGrade(q, answers[id]), right: tbRight(q, answers[id]), ref: q.ref || '' }));
       const score = review.filter(r => r.ok).length, pct = Math.round(score / items.length * 100);
       return { score, total: items.length, pct, passed: set.pass ? pct >= set.pass : null, review };
     },
@@ -569,10 +653,10 @@ async function tbStudyStart(o) {
         return got.length === ids.length ? 'Module ' + m : got.length ? 'Ch ' + got.map(Number).join(', ') : ''; }).filter(Boolean).join(' · ');
   ExamPlayer.open({
     title: 'Study Mode', kind: 'quiz', mode: 'study', preview: true, autoStart: true, limitMin: 0, noClock: !o.timer, questions,
-    check: async (id, v) => { const x = byId[id], ok = tbGrade(x.q, v); res[id] = ok; P.seen[id] = ok; return { ok, right: tbRight(x.q), ref: x.q.ref || '' }; },
+    check: async (id, v) => { const x = byId[id], ok = tbGrade(x.q, v); res[id] = ok; P.seen[id] = ok; return { ok, right: tbRight(x.q, v), ref: x.q.ref || '' }; },
     onSubmit: async (answers, meta) => {
       const done = meta.checked.filter(id => id in res);
-      const review = done.map(id => ({ id, ok: res[id], right: tbRight(byId[id].q), ref: byId[id].q.ref || '', cat: tbCatLabel(byId[id].cat) }));
+      const review = done.map(id => ({ id, ok: res[id], right: tbRight(byId[id].q, answers[id]), ref: byId[id].q.ref || '', cat: tbCatLabel(byId[id].cat) }));
       const score = review.filter(r => r.ok).length, total = review.length;
       const result = { score, total, pct: total ? Math.round(score / total * 100) : 0, passed: null, review, seconds: meta.seconds,
         breakdown: tbBreakdown(done.map(id => ({ cat: byId[id].cat, ok: res[id] }))), skipped: Math.max(0, meta.reached - total),
@@ -623,7 +707,7 @@ async function tbSimStart() {
         : meta.ended && n < TB_SIM_MIN ? `You ended it before question ${TB_SIM_MIN}, so it counts as not passed.`
         : meta.timeUp ? `Time ran out after ${n} questions: ${TB_SIM_PASS}% or higher passes.`
         : meta.ended ? `You ended it after ${n} questions: ${TB_SIM_PASS}% or higher passes.` : `All ${n} questions: ${TB_SIM_PASS}% or higher passes.`;
-      const review = res.map(r => ({ id: r.id, ok: r.ok, right: tbRight(byId[r.id].q), ref: byId[r.id].q.ref || '', cat: tbCatLabel(r.cat) }));
+      const review = res.map(r => ({ id: r.id, ok: r.ok, right: tbRight(byId[r.id].q, answers[r.id]), ref: byId[r.id].q.ref || '', cat: tbCatLabel(r.cat) }));
       const result = { score, total: n, pct, passed, note, review, breakdown: tbBreakdown(res), seconds: meta.seconds };
       if (n) tbPracSave('sim', 'All categories', result, answers);
       return result;
@@ -749,8 +833,21 @@ async function tbAct(a, el) {
       toast('Deleted.'); return true;
     }
     case 'tbNew': t.newQ = { ch: d.ch, type: 'mc', n: 4, correct: [], quiz: !/^\d+$/.test(d.ch), exam: false }; render(); { const f = document.getElementById('tbn-stem'); if (f) f.focus(); } return true;
-    case 'tbNewType': { const nq = t.newQ; if (!nq) return true; nq.type = d.v; nq.correct = []; if (d.v === 'tf') nq.n = 2; else if (nq.n < 3) nq.n = 4; render(); return true; }
-    case 'tbNewMore': if (t.newQ && t.newQ.n < 6) { t.newQ.n++; render(); } return true;
+    case 'tbNewType': { const nq = t.newQ; if (!nq) return true; nq.type = d.v; nq.correct = []; if (d.v === 'tf') nq.n = 2; else if (nq.n < 3) nq.n = 4;
+      if (d.v !== 'list' && nq.n > 6) nq.n = 6;
+      if (d.v === 'sort' && !nq.per) nq.per = [2, 2];
+      if (d.v === 'table' && !nq.opts) { nq.opts = 2; nq.rows = 3; nq.rowRight = []; if (!S.drafts['tbn-opt0'] && !S.drafts['tbn-opt1']) { S.drafts['tbn-opt0'] = 'Yes'; S.drafts['tbn-opt1'] = 'No'; } }
+      render(); return true; }
+    case 'tbNewMore': if (t.newQ && t.newQ.n < (t.newQ.type === 'list' ? 8 : 6)) { t.newQ.n++; render(); } return true;
+    case 'tbNewCatMore': { const nq = t.newQ; if (nq && nq.per.length < 4) { nq.per.push(2); render(); } return true; }
+    case 'tbNewCatLess': { const cats = tbNewSortRead(); cats.splice(Number(d.k), 1); tbNewSortWrite(cats); render(); return true; }
+    case 'tbNewOptMore': { const nq = t.newQ, k = Number(d.k); if (nq && nq.per[k] < 6) { nq.per[k]++; render(); } return true; }
+    case 'tbNewOptLess': { const cats = tbNewSortRead(); cats[Number(d.k)].opts.splice(Number(d.j), 1); tbNewSortWrite(cats); render(); return true; }
+    case 'tbNewOpt2More': if (t.newQ && t.newQ.opts < 4) { t.newQ.opts++; render(); } return true;
+    case 'tbNewOpt2Less': { const nq = t.newQ, j = Number(d.j); if (!nq || nq.opts <= 2) return true; tbNewShift('opt', j, nq.opts); nq.opts--;
+      nq.rowRight = nq.rowRight.map(x => x == null || x === j ? null : x > j ? x - 1 : x); render(); return true; }
+    case 'tbNewRowMore': if (t.newQ && t.newQ.rows < 12) { t.newQ.rows++; render(); } return true;
+    case 'tbNewRowLess': { const nq = t.newQ, r = Number(d.r); if (!nq || nq.rows <= 1) return true; tbNewShift('row', r, nq.rows); nq.rows--; nq.rowRight.splice(r, 1); render(); return true; }
     case 'tbNewLess': { const nq = t.newQ, i = Number(d.i); if (!nq || nq.n <= 2) return true;
       for (let j = i; j < nq.n - 1; j++) S.drafts['tbn-c' + j] = S.drafts['tbn-c' + (j + 1)] || ''; delete S.drafts['tbn-c' + (nq.n - 1)];
       nq.correct = nq.correct.filter(x => x !== i).map(x => x > i ? x - 1 : x); nq.n--; render(); return true; }
@@ -779,6 +876,8 @@ document.addEventListener('change', async e => {
     t.ch = el.value; pref('tbCh', el.value); t.q = ''; t.edit = t.ask = t.pick = null; render(); window.scrollTo(0, 0); return;
   }
   if (el.dataset.change === 'tbExamCase') { tbExamCase(Number(el.dataset.m), el.value); return; }
+  if (el.dataset.change === 'tbNewOptTxt') { render(); return; }
+  if (el.dataset.change === 'tbNewRowRight' && t.newQ) { t.newQ.rowRight[Number(el.dataset.r)] = el.value === '' ? null : Number(el.value); return; }
   if (el.dataset.change === 'tbGap' && t.pick) { t.pick.sel[Number(el.dataset.i)] = Number(el.value); return; }
   if (el.dataset.change === 'tbImport' && el.files && el.files[0]) {
     t.importBusy = 'Reading the file…'; render();
