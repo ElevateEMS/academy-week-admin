@@ -180,7 +180,7 @@ const Practice = (() => {
   // Redraw without losing the scroll spot.
   function keep() { const m = root.querySelector('.pr-main'), y = m ? m.scrollTop : 0; draw(); const n = root.querySelector('.pr-main'); if (n) n.scrollTop = y; }
   const ICON = {
-    book: '<svg viewBox="0 0 24 24"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H11v15H5.5c-.8 0-1.5.6-1.5 1.3z"/><path d="M20 5.5c0-.8-.7-1.5-1.5-1.5H13v15h5.5c.8 0 1.5.6 1.5 1.3z"/></svg>',
+    book: '<svg viewBox="0 0 24 24"><path d="M3 7.5V19h18V7.5"/><path d="M5.5 6c2.4-1.1 4.7-.9 6.5.6v12c-1.8-1.3-4.1-1.6-6.5-.7z"/><path d="M18.5 6c-2.4-1.1-4.7-.9-6.5.6v12c1.8-1.3 4.1-1.6 6.5-.7z"/></svg>', // (open book: two curved pages on a spine, the back cover behind)
     clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 3h5"/></svg>',
   };
   return { open, close, refresh, isOpen: () => !!st };
