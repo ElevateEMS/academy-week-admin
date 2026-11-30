@@ -93,6 +93,7 @@
   --switch-on-ink: #0c2a43;
 }
 * { box-sizing: border-box; }
+html { touch-action: manipulation; } /* (no double-tap zoom on phones) */
 html, body { margin: 0; }
 body { font-family: Jost, system-ui, sans-serif; font-size: 15px; font-weight: 400; color: var(--ink); background: var(--bg); line-height: 1.45; }
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -1000,6 +1001,7 @@ body select.pi-add:hover, body select.pi-add:focus { color: var(--ink); outline:
 /* Templates pop-up: room for the Course Setup tab on one line */
 .modal.tpl { width: min(880px, 100%); }
 .modal.tpl .bag-tabs { overflow-x: auto; }
+.modal > .bag-tabs { flex-shrink: 0; } /* (a tall pop-up never squashes its tab row) */
 .modal.tpl .bag-tab { white-space: nowrap; padding: 8px 12px; }
 
 /* Course details (Cohort Info pencil + New Cohort) */
@@ -2932,6 +2934,15 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
   .overlay > .modal.ph-links { height: auto; max-height: 80dvh; border-radius: 18px 18px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
   .ph-links .modal-head { padding: 12px 12px 6px 18px; }
   .ph-links .modal-body { padding: 0 10px 14px; }
+  /* Pop-up tab rows: one line that swipes sideways */
+  .bag-tabs { overflow-x: auto; flex-wrap: nowrap; padding: 0 10px; scrollbar-width: none; }
+  .bag-tabs::-webkit-scrollbar { display: none; }
+  .bag-tab { white-space: nowrap; flex-shrink: 0; }
+  /* Bag Contents: pockets fold (▸ opens one); folded = name + item count */
+  .pocket-fold { all: unset; cursor: pointer; width: 30px; min-height: 32px; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; flex-shrink: 0; }
+  .pocket-count { align-self: center; white-space: nowrap; font-size: 12.5px; color: var(--muted); margin-right: 4px; }
+  .pocket.ph-folded > :not(.pocket-head) { display: none; }
+  .pocket.ph-folded > .pocket-head { margin-bottom: 0; border-bottom: 0; padding-bottom: 0; }
   /* Roster | In-Person and Staff & Pay | Scheduling: one row, centered: [Enrollment icon] tabs [Skills Tracking icon];
      In-Person's filter chips (when there are any) on a row under it */
   .stu-top { display: grid; grid-template-columns: 40px auto 40px; grid-template-areas: "left tabs right" "chips chips chips"; justify-content: center; align-items: center; gap: 0 8px; }

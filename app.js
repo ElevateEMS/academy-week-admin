@@ -19,6 +19,18 @@ const phoneName = n => { const m = String(n ?? '').match(/^([^,()]+),\s*([^()]*?
   return m ? m[1].trim() + ', ' + (m[3] || m[2]).trim() : String(n ?? ''); };
 const nmH = n => { const sh = phoneName(n); return sh === String(n ?? '') ? esc(n) : `<span class="off-phone">${esc(n)}</span><span class="on-phone">${esc(sh)}</span>`; };
 const isPhone = () => matchMedia('(max-width: 600px)').matches;
+// Pop-up tab rows (Templates, Schedule Template, bag check, Scenario Library) swipe sideways on phones: the picked tab
+// slides into view when it changes or the pop-up opens (not on every redraw, so a swipe stays put).
+let tabsShown = '';
+function tabsIntoView() {
+  const on = [...document.querySelectorAll('.bag-tabs .bag-tab.on')], key = on.map(b => b.closest('.modal')?.className + ':' + b.textContent).join('|');
+  if (key === tabsShown) return;
+  tabsShown = key;
+  on.forEach(b => { const row = b.parentElement; if (row.scrollWidth > row.clientWidth) row.scrollLeft = b.offsetLeft - (row.clientWidth - b.offsetWidth) / 2; });
+}
+// No zooming on a phone (pinch or double-tap): the page is made to fit. (iPhones ignore the viewport's no-zoom, so the pinch itself is stopped.)
+['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 const slug = s => String(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'x';
 const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem('aw-' + k); localStorage.setItem('aw-' + k, v); } catch { return null; } };
 
@@ -712,6 +724,7 @@ function render() {
     // which a redraw would cancel.
     document.querySelectorAll('header.top [title]').forEach(el => { el.dataset.tip = el.title; el.removeAttribute('title'); });
     scrolls.forEach(([k, top, left]) => { const el = document.querySelector(`[data-keep-scroll="${k}"]`); if (el) { el.scrollTop = top; el.scrollLeft = left; } });
+    tabsIntoView();
     if (id && !liveNote) { // (a sticky note goes straight back below: focusing its fresh copy first would save that older copy)
       const el = document.getElementById(id);
       if (el) { el.focus({ preventScroll: true }); if (sel && el.setSelectionRange) try { el.setSelectionRange(...sel); } catch {} }
@@ -3496,9 +3509,12 @@ function skillsSheetModal() {
 }
 function bagEdModal() {
   const bag = cfg().bag, all = bagAll();
-  const card = (sec, p) => `<section class="pocket" data-p="${p}" draggable="true">
+  const open = S.bagOpenP || {}; // (phones: pockets start folded each time; ▸ opens one)
+  const card = (sec, p) => `<section class="pocket ${open[sec.name] ? '' : 'ph-folded'}" data-p="${p}" draggable="true">
       <div class="pocket-head"><span class="pgrip" title="Drag to move this pocket">${ICONS.grip}</span>
+        <button class="pocket-fold on-phone-flex" data-act="bagPocketFold" data-n="${esc(sec.name)}" aria-expanded="${!!open[sec.name]}" aria-label="Show or hide this pocket’s items">${open[sec.name] ? '▾' : '▸'}</button>
         <textarea class="pocket-name" id="bagN-${p}" data-draft="bagN-${p}" data-bagname="${p}" data-grow rows="1" aria-label="Pocket name">${esc(S.drafts['bagN-' + p] ?? sec.name)}</textarea>
+        <span class="pocket-count on-phone">${sec.items.length} item${sec.items.length === 1 ? '' : 's'}</span>
         <button class="x" data-act="bagPocketDel" data-p="${p}" title="Delete this pocket" aria-label="Delete pocket">×</button></div>
       <ul class="pocket-items" data-drop="bagitems">${sec.items.map((raw, j) => {
         const it = bagRaw(raw), id = bagId(sec.name, raw);
@@ -4585,7 +4601,8 @@ async function act(a, el = {}, e) {
       }
       case 'skillsSheet': S.skillsSheet = true; render(); break;
       case 'skillsSheetClose': S.skillsSheet = false; render(); break;
-      case 'bagEdOpen': S.bagEd = true; render(); break;
+      case 'bagEdOpen': S.bagEd = true; S.bagOpenP = {}; render(); break;
+      case 'bagPocketFold': S.bagOpenP = { ...(S.bagOpenP || {}), [d.n]: !(S.bagOpenP || {})[d.n] }; render(); break;
       case 'bagEdClose': S.bagEd = false; render(); break;
       case 'bagSome': {
         const bag = bagCopy(), [p, j] = d.bi.split('-').map(Number), it = bagRaw(bag[p].items[j]);
