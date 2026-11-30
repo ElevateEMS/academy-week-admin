@@ -2845,7 +2845,7 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 .tb-flt button { border: 0; background: none; border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; }
 .tb-flt button span { font-size: 12px; opacity: .8; margin-left: 2px; }
 .tb-flt button.on { background: var(--paper); color: var(--ink); font-weight: 500; box-shadow: var(--shadow); }
-@media (max-width: 600px) { .tb-flt { border-radius: 14px; } .tb-flt button { min-height: 34px; } }
+@media (max-width: 600px) { .tb-flt { border-radius: 999px; display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; } .tb-flt::-webkit-scrollbar { display: none; } .tb-flt button { min-height: 34px; padding: 5px 10px; white-space: nowrap; flex: 1 0 auto; } }
 
 /* ---------- Phones: Academy Week (Week = the days stacked; Schedule = time over the activity) ---------- */
 @media (max-width: 600px) {

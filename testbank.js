@@ -135,6 +135,7 @@ function tbMain() {
   const exQ = new Set((tbExamSet(cid) || {}).qids || []), unused = id => !inQuiz.has(id) && !exQ.has(id);
   // All questions filter: all · on the quiz · on the module exam · not used (a question on both counts under both).
   const exM = /^\d+$/.test(cid) ? tbModuleOf(cid) : 0;
+  const TB_FLT_SHORT = { all: 'All', quiz: 'Quiz', exam: 'Exam', unused: 'Unused' }; // (phones: short, so all four fit on one row)
   const FILTERS = [['all', 'All', () => true], ['quiz', 'On quiz', id => inQuiz.has(id)], ...(exQ.size || exM ? [['exam', `On Module ${exM} exam`, id => exQ.has(id)]] : []), ['unused', 'Not used', unused]];
   const flt = tab === 'all' ? (FILTERS.find(f => f[0] === t.flt) || FILTERS[0]) : FILTERS[0], onlyUnused = flt[0] === 'unused';
   let list = tab === 'quiz' ? (set ? set.qids.filter(id => q[id]) : [])
@@ -153,7 +154,7 @@ function tbMain() {
     ${set && set.intro ? `<p class="tb-intro">${esc(set.intro).replace(/\n/g, '<br>')}</p>` : ''}
     <div class="tb-bar"><nav class="tb-tabs">${tabs.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-act="tbTab" data-tab="${k}">${l} <span>(${counts[k]})</span></button>`).join('')}</nav>
       <span class="tb-bar-right">${t.newQ ? '' : `<button class="btn tiny" data-act="tbNew" data-ch="${cid}">+ New question</button>`}<input class="tb-find" id="tb-find" placeholder="Search this chapter" value="${esc(t.q)}" autocomplete="off"></span></div>
-    ${tab === 'all' ? `<div class="tb-flt" role="group" aria-label="Show">${FILTERS.map(([k, l, f]) => `<button class="${flt[0] === k ? 'on' : ''}" data-act="tbFlt" data-f="${k}" aria-pressed="${flt[0] === k}">${l} <span>(${ids.filter(f).length})</span></button>`).join('')}</div>` : ''}
+    ${tab === 'all' ? `<div class="tb-flt" role="group" aria-label="Show">${FILTERS.map(([k, l, f]) => `<button class="${flt[0] === k ? 'on' : ''}" data-act="tbFlt" data-f="${k}" aria-pressed="${flt[0] === k}"><span class="off-phone">${l} <span>(${ids.filter(f).length})</span></span><span class="on-phone">${TB_FLT_SHORT[k]} <span>${ids.filter(f).length}</span></span></button>`).join('')}</div>` : ''}
     ${t.newQ && t.newQ.ch === cid ? tbNewForm(cid) : ''}
     ${tab === 'spec' ? tbCaseHead(cid) : ''}
     <div class="tb-cards">${list.map((id, i) => tbCard(cid, id, q[id], { n: tab === 'quiz' ? i + 1 : null, inQuiz: inQuiz.has(id), tab, spec })).join('') || `<p class="muted">${find ? 'Nothing matches.' : onlyUnused ? 'Every question here is on the quiz or the module exam.' : flt[0] === 'exam' ? 'None of this chapter’s questions are on the exam yet.' : 'None.'}</p>`}</div>`;
