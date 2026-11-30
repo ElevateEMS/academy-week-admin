@@ -2653,6 +2653,8 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 .tb-card-right { float: right; display: inline-flex; align-items: center; gap: 8px; margin: 0 0 4px 12px; }
 .tb-card-right .tb-tags { flex: none; }
 .tb-card.flow .tb-num { float: left; margin-right: 8px; }
+/* Phones: too narrow to wrap words beside the pills + icons, so they get their own row (top right) and the question starts below */
+@media (max-width: 600px) { .tb-card-right { float: none; display: flex; justify-content: flex-end; flex-wrap: wrap; margin: 0 0 6px; } .tb-card-right .tb-tags { flex: 0 1 auto; justify-content: flex-end; } }
 .tb-stem p { margin: 0 0 8px; }
 .tb-stem table { border-collapse: collapse; margin: 6px 0; }
 .tb-stem td, .tb-stem th { border: 1px solid var(--line); padding: 4px 10px; vertical-align: middle; }
