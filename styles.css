@@ -3024,9 +3024,11 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
   .roster-main { min-width: 0; }
   .box.table-box, .box.table-box[style] { overflow-x: auto !important; overflow-y: visible !important; -webkit-overflow-scrolling: touch; } /* (Roster / In-Person: swipe sideways inside the box) */
   .roster-main th:nth-child(1), .roster-main td:nth-child(1), .aw-table thead tr:first-child th:nth-child(1), .aw-table tbody td:nth-child(1) { position: sticky; left: 0; z-index: 2; background: var(--paper); box-sizing: border-box; width: 30px; min-width: 30px; max-width: 30px; padding-left: 6px; padding-right: 2px; }
-  .roster-main th:nth-child(2), .roster-main td:nth-child(2), .aw-table thead tr:first-child th:nth-child(2), .aw-table tbody td:nth-child(2) { position: sticky; left: 24px; z-index: 2; background: var(--paper); box-shadow: 1px 0 0 var(--line); width: 150px; min-width: 150px; max-width: 150px; white-space: normal; }
+  .roster-main th:nth-child(2), .roster-main td:nth-child(2), .aw-table thead tr:first-child th:nth-child(2), .aw-table tbody td:nth-child(2) { position: sticky; left: 30px; z-index: 2; background: var(--paper); box-shadow: 1px 0 0 var(--line); width: 150px; min-width: 150px; max-width: 150px; white-space: normal; }
   .roster-main thead th:nth-child(-n+2), .aw-table thead tr:first-child th:nth-child(-n+2) { background: var(--blush); z-index: 3; }
-  .roster-main.enroll-open th:nth-child(2), .roster-main.enroll-open td:nth-child(2) { left: 24px; }
+  .roster-main.enroll-open th:nth-child(2), .roster-main.enroll-open td:nth-child(2) { left: 30px; } /* (= the # column, so a swiped Student column never covers "10") */
+  .roster.roster-main thead th, .roster.aw-table thead th, .roster.aw-table thead th[rowspan] { vertical-align: middle; }
+  .roster.aw-table tr:first-child > th:first-child { width: 30px; } .roster.aw-table tr:first-child > th:nth-child(2) { width: 150px; } /* (not the Mac's 3% / 17%: # and Student the same as Roster) */ /* header words centered top to bottom */
   .roster-main tbody td:nth-child(2), .aw-table tbody td:nth-child(2) { box-shadow: 1px 0 0 var(--line); }
   /* One row line, the same in every column (the pinned cells' backgrounds would hide the table's own dotted line) */
   .roster-main tbody td, .aw-table tbody td { border-bottom: 0; background-image: linear-gradient(to top, var(--line) 1px, transparent 1px) !important; }
