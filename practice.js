@@ -61,7 +61,7 @@ const Practice = (() => {
         <section class="pr-mode"><div class="pr-mode-ic">${ICON.book}</div><h2>Study Mode</h2>
           <p>Pick the topics and how many questions. Check each answer as you go: you’ll see the right answer and the page to read.</p>
           <button class="xp-btn primary" data-p="study">Set up a study session</button></section>
-        <section class="pr-mode sim"><div class="pr-mode-ic">${ICON.clock}</div><h2>NREMT Simulation</h2>
+        <section class="pr-mode sim"><div class="pr-mode-ic">${ICON.test}</div><h2>NREMT Simulation</h2>
           <p>70 to 120 questions in 2 hours, like the real exam. No going back. It ends as soon as it’s clear you’re above or below 80%.</p>
           <button class="xp-btn primary" data-p="sim">Start a simulation</button></section>
       </div>
@@ -181,6 +181,7 @@ const Practice = (() => {
   function keep() { const m = root.querySelector('.pr-main'), y = m ? m.scrollTop : 0; draw(); const n = root.querySelector('.pr-main'); if (n) n.scrollTop = y; }
   const ICON = {
     book: '<svg viewBox="0 0 24 24"><path d="M3 7.5V19h18V7.5"/><path d="M5.5 6c2.4-1.1 4.7-.9 6.5.6v12c-1.8-1.3-4.1-1.6-6.5-.7z"/><path d="M18.5 6c-2.4-1.1-4.7-.9-6.5.6v12c1.8-1.3 4.1-1.6 6.5-.7z"/></svg>', // (open book: two curved pages on a spine, the back cover behind)
+    test: '<svg viewBox="0 0 24 24"><rect x="4.5" y="3" width="15" height="18" rx="2"/><path d="M8 8l1.2 1.2L11.4 7"/><path d="M13.5 8.2h3"/><path d="M8 12.6l1.2 1.2 2.2-2.4"/><path d="M13.5 12.8h3"/><rect x="8" y="15.8" width="3" height="3" rx=".5"/><path d="M13.5 17.3h3"/></svg>', // (NREMT Simulation: a test sheet, ticked boxes)
     clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 3h5"/></svg>',
   };
   return { open, close, refresh, isOpen: () => !!st };
