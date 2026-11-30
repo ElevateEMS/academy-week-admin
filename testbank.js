@@ -5,7 +5,7 @@
    Firestore (Bella and Nick only, like everything else):
      tbChapters/{01…39|ride|pharm}   { title, module, q: { qid: question } }
         question = { kind: quiz|bank|specialty, type: mc|multi|tf|drag|dropdown, name, stem (html), choices: [html],
-                     correct: [choice index…] (mc / multi / tf), gaps: [choice index per blank] + groups (drag / dropdown;
+                     correct: [choice index…] (mc / multi / tf; mc / tf with 2+ = any one of them counts), gaps: [choice index per blank] + groups (drag / dropdown;
                      the stem has {{0}}, {{1}}… where the blanks go), ref ("Chapter 2, Page 53"), part (specialty 1–5), order }
      tbChapters/{id}/history/{auto}  { qid, at, by, what: answer|wording, before, after }
      tbSets/{quiz-01…|exam-m1…|ride|pharm}  { kind: quiz|exam, title, qids: [qid…], counts (a graded chapter quiz), pass, perPage, intro }
@@ -202,7 +202,7 @@ function tbCard(cid, qid, q, o) {
 }
 function tbAnswerText(q, v) {
   if (q.type === 'drag' || q.type === 'dropdown') return (v || []).map((c, i) => (i + 1) + ': ' + tbPlain(q.choices[c])).join(', ');
-  return (v || []).map(i => tbLetter(i) + ' (' + tbPlain(q.choices[i]).slice(0, 40) + ')').join(' + ');
+  return (v || []).map(i => tbLetter(i) + ' (' + tbPlain(q.choices[i]).slice(0, 40) + ')').join(q.type === 'multi' ? ' + ' : ' or ');
 }
 function tbHistText(h, q) {
   if (h.what === 'answer') return `Right answer: ${esc(tbAnswerText(q, h.before))} → <b>${esc(tbAnswerText(q, h.after))}</b>`;
@@ -221,7 +221,9 @@ function tbShowBody(cid, qid, q, ask, pick, lead = '', afterStem = '') {
     return `<li><button class="tb-choice ${on ? 'right' : ''} ${act ? '' : 'still'}" ${act} ${act ? '' : 'tabindex="-1"'}><span class="tb-letter">${tbLetter(i)}</span><span class="tb-ctext">${tbImgs(c)}</span>${on && !sel ? '<span class="tb-check">✓</span>' : ''}${sel ? `<span class="tb-tick ${on ? 'on' : ''}"></span>` : ''}</button></li>`;
   };
   return `<div class="tb-stem">${lead}${tbImgs(q.stem)}</div>${afterStem}<ol class="tb-choices">${q.choices.map(choice).join('')}</ol>
-    ${ask ? `<div class="tb-ask">Make <b>${tbLetter(ask.i)}</b> the right answer?${tbTakenNote()} <button class="btn tiny primary" data-act="tbAskYes">Yes, change it</button><button class="link" data-act="tbAskNo">Cancel</button></div>` : ''}
+    ${q.type !== 'multi' && right.size > 1 && !sel ? `<p class="muted small tb-either">${[...right].sort((a, b) => a - b).map(tbLetter).join(' or ')} counts</p>` : ''}
+    ${ask ? (ask.drop ? `<div class="tb-ask"><span>Stop accepting <b>${tbLetter(ask.i)}</b>?${tbTakenNote()}</span> <button class="btn tiny primary" data-act="tbAskYes" data-how="drop">Stop accepting</button><button class="link" data-act="tbAskNo">Cancel</button></div>`
+      : `<div class="tb-ask"><span>Give credit for <b>${tbLetter(ask.i)}</b>?${tbTakenNote()}</span> <button class="btn tiny primary" data-act="tbAskYes" data-how="only">Make ${tbLetter(ask.i)} the only right answer</button><button class="btn tiny" data-act="tbAskYes" data-how="also" title="Keep ${[...right].map(tbLetter).join(' / ')} right and give credit for ${tbLetter(ask.i)} too">Also accept ${tbLetter(ask.i)}</button><button class="link" data-act="tbAskNo">Cancel</button></div>`) : ''}
     ${q.type === 'multi' ? (pick ? `<div class="tb-ask">Tick every right answer (students must get all of them).${tbTakenNote()} <button class="btn tiny primary" data-act="tbPickSave" ${pick.sel.length ? '' : 'disabled'}>Save</button><button class="link" data-act="tbPickNo">Cancel</button></div>`
       : `<button class="link small tb-change" data-act="tbPick" data-ch="${cid}" data-q="${qid}">Change the right answers</button>`) : ''}`;
 }
@@ -437,7 +439,7 @@ async function tbPictures(html) {
 function tbGrade(q, v) {
   if (q.type === 'drag' || q.type === 'dropdown') return Array.isArray(v) && (q.gaps || []).every((g, i) => v[i] === g);
   if (q.type === 'multi') return Array.isArray(v) && JSON.stringify([...v].sort()) === JSON.stringify([...(q.correct || [])].sort());
-  return v === (q.correct || [])[0];
+  return (q.correct || []).includes(v); // multiple choice / true-false: any accepted letter counts
 }
 function tbShown(q, v) {
   if (v == null || (Array.isArray(v) && !v.length)) return '<i>No answer</i>';
@@ -445,7 +447,7 @@ function tbShown(q, v) {
   return (Array.isArray(v) ? v : [v]).map(i => esc(tbPlain(q.choices[i]))).join(' + ');
 }
 // The right answer in the same shape as a student's answer (what exam-player.js shows after checking / in a review).
-const tbRight = q => q.type === 'drag' || q.type === 'dropdown' ? (q.gaps || []) : q.type === 'multi' ? (q.correct || []) : (q.correct || [])[0];
+const tbRight = q => q.type === 'drag' || q.type === 'dropdown' ? (q.gaps || []) : q.type === 'multi' || (q.correct || []).length > 1 ? (q.correct || []) : (q.correct || [])[0];
 // One question as the student screen gets it: no answer key, pictures filled in, a case's parts tied together.
 async function tbPlayerQ(id, q) {
   const gaps = q.type === 'drag' || q.type === 'dropdown', caseCid = q.kind === 'specialty' ? id.split('-')[0] : null;
@@ -676,13 +678,16 @@ async function tbAct(a, el) {
     case 'tbFold': { const f = tbFolded(), m = Number(d.m); f.has(m) ? f.delete(m) : f.add(m); pref('tbFold', [...f].join(',')); render(); return true; }
     case 'tbFlt': t.flt = d.f; render(); return true;
     case 'tbTab': t.tab = d.tab; pref('tbTab', d.tab); t.ask = t.pick = null; render(); return true;
-    case 'tbAsk': { const q = chq(); if (!q || (q.correct || []).length === 1 && q.correct[0] === Number(d.i)) return true; t.ask = { key: d.ch + '/' + d.q, ch: d.ch, q: d.q, i: Number(d.i) }; t.pick = null; render(); return true; }
+    case 'tbAsk': { const q = chq(), i = Number(d.i), cur = q && q.correct || []; if (!q || cur.length === 1 && cur[0] === i) return true; t.ask = { key: d.ch + '/' + d.q, ch: d.ch, q: d.q, i, drop: cur.includes(i) }; t.pick = null; render(); return true; }
     case 'tbAskNo': t.ask = null; render(); return true;
     case 'tbAskYes': {
       const k = t.ask; t.ask = null; if (!k) return true;
       const q = ((t.chapters[k.ch] || {}).q || {})[k.q]; if (!q) return true;
-      await tbSaveQ(k.ch, k.q, { correct: [k.i] }, 'answer', q.correct || [], [k.i]);
-      toast(`Right answer is now ${tbLetter(k.i)}.`); return true;
+      // Only = this letter alone · also = keep the others and accept this one too · drop = stop accepting this one.
+      const cur = q.correct || [], how = d.how || 'only';
+      const after = how === 'also' ? [...cur, k.i].sort((a, b) => a - b) : how === 'drop' ? cur.filter(x => x !== k.i) : [k.i];
+      await tbSaveQ(k.ch, k.q, { correct: after }, 'answer', cur, after);
+      toast(how === 'only' ? `Right answer is now ${tbLetter(k.i)}.` : `${after.map(tbLetter).join(' or ')} ${after.length > 1 ? 'count' : 'is the right answer'}.`); return true;
     }
     case 'tbPick': { const q = chq(); if (!q) return true; t.ask = null; t.pick = { key: d.ch + '/' + d.q, ch: d.ch, q: d.q, sel: [...(q.type === 'drag' || q.type === 'dropdown' ? q.gaps : q.correct || [])] }; render(); return true; }
     case 'tbPickTick': { const p = t.pick, i = Number(d.i); if (!p) return true; p.sel = p.sel.includes(i) ? p.sel.filter(x => x !== i) : [...p.sel, i].sort((x, y) => x - y); render(); return true; }
