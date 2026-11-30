@@ -3105,11 +3105,11 @@ function studentPageTop(s) {
 }
 // Academy Week tab: psychomotor and final sigs, the dispositions, and the NREMT attempts, one row each.
 function spAwRows(s) {
-  const row = (title, cells) => `<div class="sp-row"><span class="sp-row-title">${title}</span>${cells.map(r => ceLine(s, r)).join('')}</div>`;
+  const row = (title, cells, cls = '') => `<div class="sp-row ${cls}"><span class="sp-row-title">${title}</span>${cells.map(r => ceLine(s, r)).join('')}</div>`;
   return `<section><h3>Exams &amp; disposition</h3>
     <div class="sp-row"><span class="sp-row-title">Psychomotor</span>${rosterCell(s, 'awV')}${ceLine(s, ['V', 'Result', 'select'])}</div>
-    ${row('Disposition', [['W', 'Last Class Paperwork'], ['X', 'VAOEMS', 'select'], ['Y', 'NREMT', 'select']])}
-    ${row('NREMT exam', [['Z', '1st', 'select'], ['AA', '2nd', 'select'], ['AB', '3rd', 'select']])}
+    ${row('Disposition', [['W', 'Last Class Paperwork'], ['X', 'VAOEMS', 'select'], ['Y', 'NREMT', 'select']], 'sp-dispo')}
+    ${row('NREMT exam', [['Z', '1st', 'select'], ['AA', '2nd', 'select'], ['AB', '3rd', 'select']], 'sp-nremt')}
   </section>`;
 }
 function cellEdModal() {
@@ -3166,6 +3166,25 @@ const SP_ICONS = {
   play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></svg>',
   leave: '<svg viewBox="0 0 24 24"><path d="M13 4H6.5A1.5 1.5 0 0 0 5 5.5v13A1.5 1.5 0 0 0 6.5 20H13"/><path d="M10 12h10M16.5 8.5 20 12l-3.5 3.5"/></svg>',
 };
+// Monitor student on phones: a flag (filled while monitoring).
+const FLAG_ICON = '<svg viewBox="0 0 24 24"><path d="M5.5 21V4"/><path d="M5.5 4.5h11l-2.5 4 2.5 4h-11"/></svg>';
+// Their "Name Submissions (email)" folder: the Admin script finds it the first time their pop-up opens (in the
+// background), then students/{sid}.subUrl remembers it. Folder icon + ↗ next to Monitor; dimmed while looking / when none.
+const subLook = {}, subErr = {}; // sid → 'busy' | 'none'; why a lookup failed
+function subFolderBtn(s) {
+  const url = (S.studentsDoc[s.sid] || {}).subUrl;
+  if (url) return `<a class="sub-folder" href="${esc(url)}" target="_blank" rel="noopener" data-name="${esc(s.name)} Submissions" title="Submissions" aria-label="Submissions folder">${LINK_ICONS.folder}${ARROW_OUT}</a>`;
+  if (!subLook[s.sid] && S.studentsLoaded) { subLook[s.sid] = 'busy'; setTimeout(() => findSubFolder(s), 0); }
+  return `<button class="sub-folder off" ${subLook[s.sid] === 'none' ? `data-act="subFolderNone" data-sid="${s.sid}"` : 'disabled'} title="${subLook[s.sid] === 'none' ? 'No submissions folder yet' : 'Finding their submissions folder…'}" aria-label="Submissions folder">${LINK_ICONS.folder}${ARROW_OUT}</button>`;
+}
+async function findSubFolder(s) {
+  try {
+    const out = await Sheets.submissionFolder(S.cohortKey, s, emPerson(s).email);
+    if (out && out.url) { await Store.set(P('students/' + s.sid), { subUrl: out.url }); S.studentsDoc[s.sid] = { ...(S.studentsDoc[s.sid] || {}), subUrl: out.url }; delete subLook[s.sid]; }
+    else subLook[s.sid] = 'none';
+  } catch (e) { subLook[s.sid] = 'none'; subErr[s.sid] = e.message; }
+  render();
+}
 function drawer() {
   const s = studentBySid(S.open);
   if (!s) return '';
@@ -3180,7 +3199,7 @@ function drawer() {
   const note = S.drafts[dk('note')] ?? s.note;
   const allC = !!S.drafts[dk('call')]; // "All contacts" picked: a note for every contact, no number
   return `<div class="overlay side" data-act="closeStudent"><aside class="drawer ${part ? '' : 'wide'}" data-stop>
-    <div class="drawer-head"><h2><button class="name-edit" data-act="renameAsk" data-sid="${s.sid}" title="Change name, email or cohort">${esc(s.name)}<span class="name-pencil" aria-hidden="true">${ICONS.pencil}</span></button>${minorTag(s)}<button class="watch-btn ${watchOf(s) ? 'on' : ''}" data-act="watchAsk" data-sid="${s.sid}" title="${esc(watchOf(s) ? 'Monitoring: ' + (watchOf(s).why || 'no note') : 'Monitor this student')}">${watchOf(s) ? 'Monitoring' : 'Monitor student'}</button></h2><button class="x big" data-act="closeStudent" aria-label="Close">×</button></div>
+    <div class="drawer-head"><h2><button class="name-edit" data-act="renameAsk" data-sid="${s.sid}" title="Change name, email or cohort">${esc(s.name)}<span class="name-pencil" aria-hidden="true">${ICONS.pencil}</span></button>${minorTag(s)}<button class="watch-btn ${watchOf(s) ? 'on' : ''}" data-act="watchAsk" data-sid="${s.sid}" title="${esc(watchOf(s) ? 'Monitoring: ' + (watchOf(s).why || 'no note') : 'Monitor this student')}" aria-label="${watchOf(s) ? 'Monitoring' : 'Monitor student'}"><span class="off-phone">${watchOf(s) ? 'Monitoring' : 'Monitor student'}</span><span class="on-phone">${FLAG_ICON}</span></button>${subFolderBtn(s)}</h2><button class="x big" data-act="closeStudent" aria-label="Close">×</button></div>
     <div class="drawer-body" data-keep-scroll="drawer">
       ${part ? '' : studentPageTop(s)}
 
@@ -3243,9 +3262,9 @@ function drawer() {
           <button class="x" data-act="delWarning" data-id="${w.id}" aria-label="Delete">×</button></li>`).join('') || '<li class="empty">Nothing recorded.</li>'}</ul>
       </section>` : ''}
       ${part ? '<button class="link show-all" data-act="openAll">Show everything</button>' : `<section class="drop-sec">
-        <button class="btn small" data-act="recordSave" data-sid="${s.sid}" ${S.recordBusy ? 'disabled' : ''} title="Save a PDF of everything about ${esc(firstName(s.name))} (incl. monitoring notes) in the Admin folder">${SP_ICONS.record}${S.recordBusy === s.sid ? 'Saving…' : 'Save record'}</button>
-        <button class="btn small" data-act="portalStatus" data-sid="${s.sid}" ${S.portalBusy === s.sid ? 'disabled' : ''}>${/^paused$/i.test(s.status) ? SP_ICONS.play + 'Unpause portal' : SP_ICONS.pause + 'Pause portal'}</button>
-        <button class="btn small drop-btn" data-act="dropAsk" data-sid="${s.sid}">${SP_ICONS.leave}Drop / Withdraw</button>
+        <button class="btn small" data-act="recordSave" data-sid="${s.sid}" ${S.recordBusy ? 'disabled' : ''} title="Save a PDF of everything about ${esc(firstName(s.name))} (incl. monitoring notes) in the Admin folder">${SP_ICONS.record}${S.recordBusy === s.sid ? 'Saving…' : 'Save<span class="off-phone"> record</span>'}</button>
+        <button class="btn small" data-act="portalStatus" data-sid="${s.sid}" ${S.portalBusy === s.sid ? 'disabled' : ''}>${/^paused$/i.test(s.status) ? SP_ICONS.play + 'Unpause<span class="off-phone"> portal</span>' : SP_ICONS.pause + 'Pause<span class="off-phone"> portal</span>'}</button>
+        <button class="btn small drop-btn" data-act="dropAsk" data-sid="${s.sid}">${SP_ICONS.leave}Drop<span class="off-phone"> / Withdraw</span></button>
       </section>`}
     </div>
   </aside></div>`;
@@ -4444,6 +4463,7 @@ async function act(a, el = {}, e) {
         render(); break;
       }
 
+      case 'subFolderNone': toast(subErr[d.sid] ? 'Couldn’t look up their submissions folder: ' + subErr[d.sid] + (/unknown request/i.test(subErr[d.sid]) ? ' (the Admin Apps Script needs its new version deployed)' : '') : 'No submissions folder for them yet.'); break;
       case 'openStudent': {
         // Clicking Skills / the contact number / To fix / Attendance opens just that part.
         const cell = e && e.target.closest && e.target.closest('[data-part]');

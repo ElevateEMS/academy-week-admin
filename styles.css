@@ -2447,6 +2447,13 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 .watch-btn:hover { border-color: #e0702a; color: #e0702a; }
 .watch-btn.on { background: #e0702a; border-color: #e0702a; color: #fff; }
 .watch-btn.on:hover { background: #c95f1f; border-color: #c95f1f; color: #fff; }
+.watch-btn svg, .sub-folder svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+/* Their Submissions folder: folder + ↗ next to Monitor (dimmed while it's being found / when there's none) */
+.sub-folder { all: unset; cursor: pointer; display: inline-flex; align-items: flex-start; margin-left: 10px; padding: 4px; border-radius: 8px; color: var(--taupe-dark); vertical-align: 2px; }
+.sub-folder:hover { background: var(--blush-soft); }
+.sub-folder svg { width: 20px; height: 20px; stroke-width: 1.6; }
+.sub-folder svg.arrow-out { width: 11px; height: 11px; margin-left: -2px; stroke-width: 2; }
+.sub-folder.off { opacity: .35; cursor: default; } .sub-folder.off[data-act] { cursor: pointer; }
 .watch-modal { width: min(480px, 94vw); }
 .nowrap { white-space: nowrap; }
 .roster-main td.col-ride .r-cell { padding-left: 4px; padding-right: 4px; }
@@ -2751,7 +2758,7 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
   .modal { width: 100%; max-width: none; height: 100dvh; max-height: 100dvh; border-radius: 0; min-height: 0; }
   .modal-body { flex: 1 1 auto; min-height: 0; }
   .drawer, .drawer.wide { width: 100%; height: 100dvh; }
-  .modal-head, .drawer-head { padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px 16px; gap: 10px; flex-wrap: wrap; }
+  .modal-head, .drawer-head { padding: calc(30px + env(safe-area-inset-top, 0px)) 12px 10px 16px; gap: 10px; flex-wrap: wrap; } /* (title bars clear of the iPhone's blur behind the clock) */
   .modal-head h2, .drawer-head h2 { font-size: 21px; min-width: 0; }
   .modal-body, .drawer-body { padding: 0 16px calc(24px + env(safe-area-inset-bottom, 0px)); }
   .x.big { min-width: 44px; min-height: 44px; }
@@ -2934,6 +2941,21 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
   .overlay > .modal.ph-links { height: auto; max-height: 80dvh; border-radius: 18px 18px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
   .ph-links .modal-head { padding: 12px 12px 6px 18px; }
   .ph-links .modal-body { padding: 0 10px 14px; }
+  /* Student pop-up: Monitor = a flag (filled while monitoring); no sideways sliding; Save · Pause · Drop on one row;
+     Academy Week: VAOEMS · NREMT and 1st · 2nd · 3rd side by side */
+  .watch-btn { width: 36px; height: 36px; padding: 0; display: inline-grid; place-items: center; border-radius: 50%; margin-left: 8px; vertical-align: middle; }
+  .watch-btn svg { width: 18px; height: 18px; stroke-width: 1.8; }
+  .watch-btn.on svg { fill: currentColor; }
+  .sub-folder { vertical-align: middle; margin-left: 6px; padding: 7px; }
+  .drawer-body { overflow-x: hidden; }
+  .sp-tabs { margin: 0 -16px 6px; padding: 0 16px; flex-wrap: nowrap; }
+  .drop-sec { flex-wrap: nowrap; gap: 8px; }
+  .drop-sec .btn { flex: 1 1 0; justify-content: center; padding-left: 8px; padding-right: 8px; }
+  .sp-row.sp-dispo, .sp-row.sp-nremt { display: grid; gap: 4px 10px; align-items: end; }
+  .sp-row.sp-dispo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sp-row.sp-nremt { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sp-row.sp-dispo > .sp-row-title, .sp-row.sp-nremt > .sp-row-title, .sp-row.sp-dispo > :nth-child(2) { grid-column: 1 / -1; }
+  .sp-row.sp-dispo .ce-row select, .sp-row.sp-nremt .ce-row select { min-width: 0; width: 100%; }
   /* Pop-up tab rows: one line that swipes sideways */
   .bag-tabs { overflow-x: auto; flex-wrap: nowrap; padding: 0 10px; scrollbar-width: none; }
   .bag-tabs::-webkit-scrollbar { display: none; }
