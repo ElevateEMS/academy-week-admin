@@ -3119,3 +3119,11 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
   .sched-top > .sched-more:not(.in-row) { display: none; }
   .sched-top { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Phones: the Review Sessions pop-up is a card as tall as what's in it (centered, page dimmed), not the full screen */
+@media (max-width: 600px) {
+  .overlay:has(> .rv-modal) { padding: 16px; place-items: center; }
+  .overlay > .modal.rv-modal { width: 100% !important; height: auto; max-height: 80dvh; border-radius: 16px; }
+  .rv-modal .modal-head { padding: 14px 10px 8px 16px; }
+  .rv-modal .modal-body { padding: 0 16px 14px; overflow-y: auto; }
+}
