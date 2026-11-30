@@ -2649,6 +2649,10 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 .tb-tag.ok { background: var(--sage-soft); color: #4f6a4a; }
 .tb-card-btns { display: inline-flex; align-items: center; gap: 6px; }
 .tb-stem { margin: 8px 0 10px; line-height: 1.5; }
+.tb-card.flow .tb-stem { margin-top: 2px; display: flow-root; }
+.tb-card-right { float: right; display: inline-flex; align-items: center; gap: 8px; margin: 0 0 4px 12px; }
+.tb-card-right .tb-tags { flex: none; }
+.tb-card.flow .tb-num { float: left; margin-right: 8px; }
 .tb-stem p { margin: 0 0 8px; }
 .tb-stem table { border-collapse: collapse; margin: 6px 0; }
 .tb-stem td, .tb-stem th { border: 1px solid var(--line); padding: 4px 10px; vertical-align: middle; }

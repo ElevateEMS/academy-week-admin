@@ -178,14 +178,22 @@ function tbCard(cid, qid, q, o) {
     : ib('exam', 1, `Add to the Module ${m} exam`, TB_EXAM_ICON);
   const cfm = t.cfm && t.cfm.key === key ? t.cfm : null;
   const qx = t.qx && t.qx.key === key ? t.qx : null, del = t.del === key;
-  const body = edit ? tbEditBody(cid, qid, q) : tbShowBody(cid, qid, q, ask, pick);
-  return `<article class="tb-card ${o.inQuiz && o.tab !== 'quiz' && !o.exam ? 'in-quiz' : ''}">
-    <div class="tb-card-top">${o.n ? `<span class="tb-num">${o.n}</span>` : ''}<span class="tb-tags">${o.inQuiz && o.tab !== 'quiz' && !o.exam ? '<span class="tb-tag ok">✓ On quiz</span>' : ''}${onExamTag}${tags}</span>
-      <span class="tb-card-btns">${edit ? '' : `${quizBtn}${examBtn}<button class="copy-btn" data-act="tbEdit" data-ch="${cid}" data-q="${qid}" title="Fix the wording" aria-label="Fix the wording">${ICONS.pencil}</button>${q.mine ? `<button class="copy-btn" data-act="tbDel" data-key="${key}" title="Delete this question" aria-label="Delete this question">${ICONS.trash}</button>` : ''}`}</span></div>
-    ${qx ? `<div class="tb-ask">This one is also on the <b>Module ${qx.m} exam</b>. Take it off the exam too? <button class="btn tiny primary" data-act="tbQx" data-both="1">Take off both</button><button class="btn tiny" data-act="tbQx" data-both="0">Just the quiz</button><button class="link" data-act="tbQxNo">Cancel</button></div>` : ''}
+  const pills = `${o.inQuiz && o.tab !== 'quiz' && !o.exam ? '<span class="tb-tag ok">✓ On quiz</span>' : ''}${onExamTag}${tags}`;
+  const btns = `<span class="tb-card-btns">${edit ? '' : `${quizBtn}${examBtn}<button class="copy-btn" data-act="tbEdit" data-ch="${cid}" data-q="${qid}" title="Fix the wording" aria-label="Fix the wording">${ICONS.pencil}</button>${q.mine ? `<button class="copy-btn" data-act="tbDel" data-key="${key}" title="Delete this question" aria-label="Delete this question">${ICONS.trash}</button>` : ''}`}</span>`;
+  const asks = `${qx ? `<div class="tb-ask">This one is also on the <b>Module ${qx.m} exam</b>. Take it off the exam too? <button class="btn tiny primary" data-act="tbQx" data-both="1">Take off both</button><button class="btn tiny" data-act="tbQx" data-both="0">Just the quiz</button><button class="link" data-act="tbQxNo">Cancel</button></div>` : ''}
     ${cfm ? `<div class="tb-ask">${cfm.what === 'quiz' ? (cfm.on ? `Add this to the <b>Chapter ${Number(cid)} quiz</b>?` : `Take this off the <b>Chapter ${Number(cid)} quiz</b>?`)
       : (cfm.on ? `Add this to the <b>Module ${m} exam</b>?` : `Take this off the <b>Module ${m} exam</b>?`)} <button class="btn tiny primary" data-act="tbCfmYes">${cfm.on ? 'Add' : 'Take off'}</button><button class="link" data-act="tbCfmNo">Cancel</button></div>` : ''}
-    ${del ? `<div class="tb-ask">Delete this question? It comes off any quiz or exam it’s on. <button class="btn tiny primary danger" data-act="tbDelYes" data-ch="${cid}" data-q="${qid}">Delete</button><button class="link" data-act="tbDelNo">Cancel</button></div>` : ''}
+    ${del ? `<div class="tb-ask">Delete this question? It comes off any quiz or exam it’s on. <button class="btn tiny primary danger" data-act="tbDelYes" data-ch="${cid}" data-q="${qid}">Delete</button><button class="link" data-act="tbDelNo">Cancel</button></div>` : ''}`;
+  // Plain questions: pills + icons float top-right and the question starts on the first line.
+  // Specialty / Select all / Drag & drop / Dropdowns / True-False keep the tag row on top.
+  const flow = !edit && !tags.replace(/<span class="tb-tag (mine|ok)">[^<]*<\/span>/g, '');
+  const num = o.n ? `<span class="tb-num">${o.n}</span>` : '';
+  const body = edit ? tbEditBody(cid, qid, q)
+    : tbShowBody(cid, qid, q, ask, pick, flow ? `<span class="tb-card-right">${pills ? `<span class="tb-tags">${pills}</span>` : ''}${btns}</span>${num}` : '', flow ? asks : '');
+  return `<article class="tb-card ${o.inQuiz && o.tab !== 'quiz' && !o.exam ? 'in-quiz' : ''} ${flow ? 'flow' : ''}">
+    ${flow ? '' : `<div class="tb-card-top">${num}<span class="tb-tags">${pills}</span>
+      ${btns}</div>
+    ${asks}`}
     ${body}
     <div class="tb-card-foot">${q.ref ? `<span class="muted small">${esc(q.ref)}</span>` : '<span></span>'}
       ${hist.length ? `<button class="link small" data-act="tbHist" data-key="${key}">History (${hist.length})</button>` : ''}</div>
@@ -204,7 +212,7 @@ function tbHistText(h, q) {
   return esc(h.what || '');
 }
 // The question as students would see it, with the right answer(s) marked. Click a choice to make it the right one.
-function tbShowBody(cid, qid, q, ask, pick) {
+function tbShowBody(cid, qid, q, ask, pick, lead = '', afterStem = '') {
   if (q.type === 'drag' || q.type === 'dropdown') return tbGapBody(cid, qid, q, pick);
   const right = new Set(q.correct || []), sel = pick ? new Set(pick.sel) : null;
   const choice = (c, i) => {
@@ -212,7 +220,7 @@ function tbShowBody(cid, qid, q, ask, pick) {
     const act = q.type === 'multi' ? (pick ? `data-act="tbPickTick" data-i="${i}"` : '') : `data-act="tbAsk" data-ch="${cid}" data-q="${qid}" data-i="${i}"`;
     return `<li><button class="tb-choice ${on ? 'right' : ''} ${act ? '' : 'still'}" ${act} ${act ? '' : 'tabindex="-1"'}><span class="tb-letter">${tbLetter(i)}</span><span class="tb-ctext">${tbImgs(c)}</span>${on && !sel ? '<span class="tb-check">✓</span>' : ''}${sel ? `<span class="tb-tick ${on ? 'on' : ''}"></span>` : ''}</button></li>`;
   };
-  return `<div class="tb-stem">${tbImgs(q.stem)}</div><ol class="tb-choices">${q.choices.map(choice).join('')}</ol>
+  return `<div class="tb-stem">${lead}${tbImgs(q.stem)}</div>${afterStem}<ol class="tb-choices">${q.choices.map(choice).join('')}</ol>
     ${ask ? `<div class="tb-ask">Make <b>${tbLetter(ask.i)}</b> the right answer?${tbTakenNote()} <button class="btn tiny primary" data-act="tbAskYes">Yes, change it</button><button class="link" data-act="tbAskNo">Cancel</button></div>` : ''}
     ${q.type === 'multi' ? (pick ? `<div class="tb-ask">Tick every right answer (students must get all of them).${tbTakenNote()} <button class="btn tiny primary" data-act="tbPickSave" ${pick.sel.length ? '' : 'disabled'}>Save</button><button class="link" data-act="tbPickNo">Cancel</button></div>`
       : `<button class="link small tb-change" data-act="tbPick" data-ch="${cid}" data-q="${qid}">Change the right answers</button>`) : ''}`;
