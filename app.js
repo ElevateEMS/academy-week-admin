@@ -2959,11 +2959,11 @@ function nameCell(s) {
 function nameMarks(s) {
   if (!S.studentsLoaded) return ''; // (not until their saved details are in: otherwise everyone flashes "needs an orientation date")
   const p = emPerson(s), i = cohortInfo(), out = [];
-  // A small dot: yellow = late enrollee, gray = make-up orientation, rose = needs their own orientation date.
+  // A small dot: yellow = late enrollee, gray = make-up orientation (gone 2 days after its date), rose = needs their own orientation date.
   const mark = (tip, act, cls = '') => out.push(`<span class="name-dot ${cls}" role="button" data-act="${act}" data-sid="${s.sid}" title="${esc(tip)}" aria-label="${esc(tip)}"></span>`);
   if (needsOrientDate(p)) mark('Needs their own orientation date', 'emLateOpen', 'warn');
   else if (p.late && !p.makeup) mark(`Late enrollee · orientation ${monthDay(p.orient)}${i.lateCourseNo ? ' · VAOEMS course #' + i.lateCourseNo : ''}`, 'emLateOpen');
-  else if (p.late && p.makeup) mark(`Make-up orientation ${monthDay(p.orient)}`, 'emLateOpen', 'soft');
+  else if (p.late && p.makeup && !(isIsoDate(p.orient) && todayIso() >= addDays(p.orient, 2))) mark(`Make-up orientation ${monthDay(p.orient)}`, 'emLateOpen', 'soft');
   return out.join('');
 }
 function rosterStudentsView() {

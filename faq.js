@@ -75,6 +75,8 @@ const FAQ = [
       'Open their student page (click their name on the Students page), click their name at the top and pick the new class under <b>Cohort</b> (Active and Upcoming cohorts), then <b>Next</b>. The “Are you sure?” lists everything first. Their roster row (ticks and notes included) goes into the new cohort’s first empty row and comes off the old roster (it isn’t a drop), and their emails already sent, book code and notes go with them. Custom orientation and payment dates are cleared, since the new cohort has its own. Anything already in the Student Hub stays with the old cohort: mid-course, a student only moves with a start-over enrollment, as a new row.'],
     ['How does the Students page work?',
       'A cohort opens on it (<b>Students</b> in the middle of the header, between Course Details and Academy Week). <b>Roster</b> is the everyday view: a column for each stage of the course, from CPR to the NREMT exam. <b>Enrollment ▸</b> (top left) opens their email (with a copy button), textbook (a book once they buy it, with a check once their code is issued: point at it for the code and date), payments, orientation and first class paperwork right after their name; the rest slides to the right. A rose dot on it means something in it is overdue. The Emails box’s people icon opens the Roster with it open. The <b>Roster | In-Person</b> toggle switches views. <b>In-Person</b> has everything done at Academy Week: patient contacts, skills, psychomotor, last class paperwork, final disposition, conduct and peer evaluations. Click any name for their student page: <b>Overview</b> (contact, enrollment and payments, notes, conduct), <b>Coursework</b> (grades and assignments) and <b>Academy Week</b> (attending, patient contacts, skills, exams and dispositions).'],
+    ['What do the dots next to a student’s name mean?',
+      '<b>Gold</b>: a late enrollee (they joined after orientation and have their own orientation date). <b>Gray</b>: a make-up orientation (it goes away 2 days after their make-up date). <b>Rose</b>: they still need their own orientation date. Tap the dot to see or set their orientation; on a Mac, hovering shows the date.'],
     ['Can I change roster boxes from the app?',
       'Yes. On the Roster view, click a cell (Paperwork, CPR, Clinical Clearance…) and change it in the pop-up, or tick it on their student page. Notes and portal status are on their student page; a Paused student’s name is highlighted on the Roster. Dropped &amp; withdrawn students are listed under the roster. It saves straight to the cohort sheet, so the sheet stays your up-to-date backup. Changes made in the sheet show up after <b>Refresh from the Google Sheet</b> (Settings menu). With no internet, changes wait and send once you’re back online.'],
     ['How do I enter a final exam and course grade?',
@@ -127,7 +129,7 @@ const FAQ = [
 ];
 
 // Opens on the categories (tiles); tap one for its questions (← All categories goes back). Searching looks in every category.
-function faqModal() {
+function faqBody() {
   const q = String(S.faqQ || '').trim().toLowerCase();
   const plain = h => h.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
   const item = ([qq, a], open) => `<details class="faq-item" ${open ? 'open' : ''}><summary>${esc(qq)}</summary><p>${a}</p></details>`;
@@ -142,11 +144,20 @@ function faqModal() {
   } else {
     body = `<div class="faq-cats">${FAQ.map(([g, items], i) => `<button class="faq-cat" data-act="faqCat" data-c="${i}"><b>${esc(g)}</b><span>${items.length} question${items.length === 1 ? '' : 's'}</span></button>`).join('')}</div>`;
   }
+  return body;
+}
+function faqModal() {
   return `<div class="overlay" data-act="faqClose"><div class="modal faq-modal" data-stop>
     <div class="modal-head"><h2>FAQ - How it works</h2><button class="x big" data-act="faqClose" aria-label="Close">×</button></div>
     <div class="faq-search"><input id="faq-q" type="search" placeholder="Search" value="${esc(S.faqQ || '')}" autocomplete="off"></div>
-    <div class="modal-body">${body}</div>
+    <div class="modal-body faq-body">${faqBody()}</div>
   </div></div>`;
 }
-// The search box filters as you type (render keeps the cursor in it).
-document.addEventListener('input', e => { if (e.target && e.target.id === 'faq-q') { S.faqQ = e.target.value; render(); } });
+// The search box filters as you type: only the answers below it are redrawn, never the box itself (redrawing the box
+// on every letter made an iPhone keyboard drop or double letters).
+document.addEventListener('input', e => {
+  if (!e.target || e.target.id !== 'faq-q') return;
+  S.faqQ = e.target.value;
+  const b = document.querySelector('.faq-modal .faq-body');
+  if (b) { b.innerHTML = faqBody(); b.scrollTop = 0; } else render();
+});
