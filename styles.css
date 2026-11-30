@@ -2802,6 +2802,10 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .tb-phone-pick { margin: 0 0 14px; }
 .tb-phone-pick select { width: 100%; font: inherit; font-size: 16px; font-weight: 500; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink); }
+.tb-ph-row { align-items: center; gap: 8px; } /* (phones: picker · ▷ · 20/20 on one row; the title is in the picker) */
+.tb-ph-row .tb-phone-pick { flex: 1 1 auto; min-width: 0; margin: 0; }
+.tb-ph-row .tb-phone-pick select { text-overflow: ellipsis; padding-right: 30px; }
+.tb-ph-row .tb-count { white-space: nowrap; flex-shrink: 0; }
 @media (max-width: 600px) {
   .tb { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .tb .tb-side { display: none; }
