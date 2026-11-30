@@ -195,6 +195,8 @@ const Sheets = (() => {
     evalLinks: key => call('evalLinks', { cohort: key }).then(o => o.links), // { peer, feedback }: the eval.html link codes
     setPortalStatus: (key, student, status, todo) => call('setPortalStatus', { cohort: key, name: student.name, email: student.email, status, todo }), // { status }
     dropStudent: (key, student, drop) => call('dropStudent', { cohort: key, name: student.name, email: student.email, ...drop }), // { line, docUrl, warnings }
+    reviewSignups: key => call('reviewSignups', { cohort: key }), // { rows: [{ row, name, email, dates: [iso], question, questionAt, shot, reviewed }] }
+    setReviewReviewed: (key, row, email, on) => call('setReviewReviewed', { cohort: key, row, email, on }), // { reviewed }
     submissionFolder: (key, student, email) => call('submissionFolder', { cohort: key, name: student.name, email }), // { url } ('' = none yet)
     changeStudent: (key, student, ch) => call('changeStudent', { cohort: key, name: student.name, newName: ch.name, newEmail: ch.email }), // { name, email, warnings }
     moveStudent: (key, name, to) => call('moveStudent', { cohort: key, name, to }), // { name, cohort, row, warnings }
@@ -378,6 +380,14 @@ function sampleSheets() {
     async evalLinks() { return wait({ peer: 'sample', feedback: 'sample' }); },
     async setPortalStatus(key, student, status) { return wait({ status }); },
     async dropStudent(key, student, drop) { console.log('Sample mode:', student.name, 'would be', drop); return wait({ line: 37, docUrl: 'https://drive.google.com/', warnings: [] }); },
+    async reviewSignups() { // sample: a few of the pretend students on the next review dates, two with questions
+      const dates = ((S.sheet && S.sheet.info && S.sheet.info.reviews) || []).filter(v => /^\d{4}-\d{2}-\d{2}$/.test(v)).sort();
+      const names = ((S.sheet && S.sheet.students) || []).map(x => x.name).slice(0, 9);
+      return wait({ rows: names.map((name, i) => ({ row: i + 2, name, email: 'student' + i + '@example.com', dates: dates.filter((d, j) => (i + j) % 3 !== 0).slice(0, 3),
+        question: i === 1 ? 'Can we go over the difference between the primary and secondary assessment?' : i === 4 ? 'Pediatric vitals ranges' : '', questionAt: i === 1 || i === 4 ? '2026-11-28T09:15' : '',
+        shot: i === 4 ? 'https://drive.google.com/' : '', reviewed: false })) });
+    },
+    async setReviewReviewed(key, row, email, on) { console.log('Sample mode: Reviewed', on, 'for row', row); return wait({ reviewed: on }); },
     async submissionFolder(key, student) { console.log('Sample mode: submissions folder for', student.name); return wait({ url: 'https://drive.google.com/drive/folders/sample' }); },
     async changeStudent(key, student, ch) { console.log('Sample mode:', student.name, 'would become', ch); return wait({ name: ch.name, email: ch.email, warnings: [] }); },
     async moveStudent(key, name, to) { console.log('Sample mode:', name, 'would move from', key, 'to', to); return wait({ name, cohort: to, row: 5, warnings: [] }); },

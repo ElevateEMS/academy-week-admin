@@ -123,7 +123,7 @@ function currentWeekDay() {
 
 /* ---------- Settings (saved ones win over defaults.js) ---------- */
 const BOXES = { priorities: 'Priorities', todo: 'To Do', shopping: 'Shopping List', notes: 'Notes', packing: 'Packing List', docs: 'Documentation Checklist', scenarios: 'Academy Week Scenarios',
-  info: 'Course Details', setup: 'Setup Checklist', emails: 'Emails', ctodo: 'Course To-Do', finalsteps: 'Final Steps' };
+  info: 'Course Details', setup: 'Setup Checklist', emails: 'Emails', ctodo: 'Course To-Do', finalsteps: 'Final Steps', review: 'Review Sessions' };
 // Prep and Finalize have their own boxes and saved layouts; Day 1-5 share one.
 // Finalize: the Documentation Checklist across the left two-thirds, Final Steps over Notes on the right (no To Do).
 const BOARDS = {
@@ -132,11 +132,11 @@ const BOARDS = {
   // right; Shopping is as tall as Scenarios so the two line up (prepEven).
   prep: { key: 'prepLayout', v: 6, boxes: ['shopping', 'notes', 'todo', 'packing', 'scenarios'], def: [['scenarios', 'notes'], ['todo'], ['shopping', 'packing']] },
   final: { key: 'finalLayout', v: 3, boxes: ['docs', 'finalsteps', 'notes'], def: [['docs'], ['finalsteps', 'notes']], wideLeft: true },
-  // Course page: Course Details + Notes on the left, Emails down the middle, the Setup Checklist down the right.
-  // (Changes for Future Classes lives on the Admin page.)
-  course: { key: 'courseLayout', v: 6, boxes: ['info', 'setup', 'emails', 'notes', 'ctodo'], def: [['info', 'notes'], ['emails'], ['setup']] },
+  // Course page: Course Details over Review Sessions on the left, Emails over Notes down the middle, the Setup Checklist
+  // down the right. (Changes for Future Classes lives on the Admin page.)
+  course: { key: 'courseLayout', v: 7, boxes: ['info', 'review', 'setup', 'emails', 'notes', 'ctodo'], def: [['info', 'review'], ['emails', 'notes'], ['setup']] },
   // Once every Setup Checklist item is checked: Course To-Do fills the right, the checklist shrinks to a bar under it.
-  courseDone: { key: 'courseDoneLayout', v: 3, boxes: ['info', 'setup', 'emails', 'notes', 'ctodo'], def: [['info', 'notes'], ['emails'], ['ctodo', 'setup']] },
+  courseDone: { key: 'courseDoneLayout', v: 4, boxes: ['info', 'review', 'setup', 'emails', 'notes', 'ctodo'], def: [['info', 'review'], ['emails', 'notes'], ['ctodo', 'setup']] },
 };
 // Prep: the Shopping List gets the Academy Week Scenarios box's height, so the two line up across the page.
 function prepEven() {
@@ -1362,7 +1362,12 @@ function infoBox() {
   const date = v => isIsoDate(v) ? esc(longDate(v)) : v ? esc(v) : tbd;
   const days = weekDays().filter(d => d.iso);
   const aw = days.length ? esc(longDate(days[0].iso)) + ' – ' + esc(parseIso(days[days.length - 1].iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })) : date(i.academyStart);
-  const meet = i.meet ? `<a href="${esc(/^https?:/i.test(i.meet) ? i.meet : 'https://' + i.meet)}" target="_blank" rel="noopener">${esc(i.meet.replace(/^https?:\/\//i, ''))}</a>` : tbd;
+  const awShort = days.length ? esc(revDay(days[0].iso)) + ' – ' + esc(revDay(days[days.length - 1].iso)) : isIsoDate(i.academyStart) ? esc(revDay(i.academyStart)) : aw;
+  // Phones: shorter wording so each row fits on one line ("Sat 8/15 · 11 AM", "Sat 12/12 – Wed 12/16", just the Meet code).
+  const ph = (full, short) => `<span class="off-phone">${full}</span><span class="on-phone">${short}</span>`;
+  const shortT = t => String(t || '').replace(/:00(?=\s*[AP]M)/i, '');
+  const meetCode = String(i.meet || '').replace(/^https?:\/\//i, '').replace(/\/+$/, '').split('/').pop();
+  const meet = i.meet ? `<a href="${esc(/^https?:/i.test(i.meet) ? i.meet : 'https://' + i.meet)}" target="_blank" rel="noopener">${ph(esc(i.meet.replace(/^https?:\/\//i, '')), esc(meetCode))}</a>` : tbd;
   const rev = (i.reviews || []).map(v => isIsoDate(v) ? shortDate(v) : v);
   const upcoming = (i.reviews || []).filter(v => isIsoDate(v) && v >= todayIso());
   // Enrolled includes paused students. Dropped = the dropped list under the roster (B37 down) + Blocked still on it
@@ -1371,15 +1376,16 @@ function infoBox() {
   const dropped = students().filter(x => x.out).length + S.sheet.students.filter(x => /^blocked$/i.test(x.status)).length + (S.sheet.dropped || []).length;
   const row = (label, val) => `<div class="info-row"><span>${label}</span><b>${val}</b></div>`;
   return `<div class="info-rows">
-    ${row('Orientation', date(i.firstDay) + (isIsoDate(i.firstDay) ? ' · ' + esc(x.orientTime) : ''))}
-    ${row('Full CPR course', (isIsoDate(i.cpr) && isIsoDate(i.firstDay) && i.cpr.slice(0, 4) === i.firstDay.slice(0, 4) // (same year as orientation: no year, so it fits on one line)
-      ? esc(parseIso(i.cpr).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })) : date(i.cpr)) + (isIsoDate(i.cpr) && x.cprTime ? ' · ' + esc(x.cprTime) : ''))}
-    ${row('Academy Week', aw)}
+    ${row('Orientation', isIsoDate(i.firstDay) ? ph(date(i.firstDay) + ' · ' + esc(x.orientTime), esc(revDay(i.firstDay)) + (x.orientTime ? ' · ' + esc(shortT(x.orientTime)) : '')) : date(i.firstDay))}
+    ${row('Full CPR course', ph((isIsoDate(i.cpr) && isIsoDate(i.firstDay) && i.cpr.slice(0, 4) === i.firstDay.slice(0, 4) // (same year as orientation: no year, so it fits on one line)
+      ? esc(parseIso(i.cpr).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })) : date(i.cpr)) + (isIsoDate(i.cpr) && x.cprTime ? ' · ' + esc(x.cprTime) : ''),
+      isIsoDate(i.cpr) ? esc(revDay(i.cpr)) + (x.cprTime ? ' · ' + esc(shortT(x.cprTime)) : '') : date(i.cpr)))}
+    ${row('Academy Week', ph(aw, awShort))}
     <div class="info-row"><span>Location</span><b class="one-line" title="${esc(x.awLocation)}">${x.awLocation ? esc(x.awLocation) : tbd}</b></div>
     ${row('JBL course code', i.jbl ? esc(i.jbl) : tbd)}
     ${row('Google Meet', meet)}
     ${row('Review sessions', rev.length ? `<details><summary>${rev.length} date${rev.length === 1 ? '' : 's'}${upcoming.length ? ' · next ' + shortDate(upcoming[0]) : ''}</summary><span class="muted small">${esc(rev.join(', '))}</span></details>` : tbd)}
-    ${row('VAOEMS Course No.', i.courseNos ? esc(courseNoText(i.courseNos)) : tbd)}
+    ${row(ph('VAOEMS Course No.', 'VAOEMS No.'), i.courseNos ? esc(courseNoText(i.courseNos)) : tbd)}
     ${row('Students', `<button class="cell-link info-go" data-act="view" data-v="students" title="Open the Students page">${list.length} enrolled${paused ? ` · ${paused} paused` : ''}${dropped ? ` · ${dropped} dropped` : ''}</button>`)}
   </div>
   <div class="info-links">
@@ -1387,6 +1393,43 @@ function infoBox() {
     ${S.sheet.sheetUrl ? `<a class="btn small" href="${esc(S.sheet.sheetUrl)}" target="_blank" rel="noopener" data-name="${esc(S.cohortKey)} Sheet"><span class="off-phone">Cohort sheet</span><span class="on-phone">Sheet</span> ↗</a>` : ''}
     ${exportBtn('small')}
   </div>`;
+}
+
+// Review Sessions box: who signed up for each review session date (the Student Hub's "Review Session Sign-Ups" tab,
+// one row per student) and the questions they sent, with her Reviewed tick (column J). S.rev = { key, rows, loading, err }.
+function revLoad(force) {
+  const key = S.cohortKey;
+  if (!key || (!force && S.rev && S.rev.key === key)) return;
+  S.rev = { key, rows: force && S.rev && S.rev.key === key ? S.rev.rows : null, loading: true, open: (S.rev && S.rev.key === key && S.rev.open) || {} };
+  Sheets.reviewSignups(key).then(o => { if (S.rev.key !== key) return; S.rev.rows = o.rows || []; S.rev.loading = false; S.rev.err = ''; render(); })
+    .catch(err => { if (S.rev.key !== key) return; S.rev.loading = false; S.rev.err = err.message || String(err); render(); });
+}
+const revDay = iso => parseIso(iso).toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + shortDate(iso);
+function reviewBox() {
+  const dates = [...new Set((cohortInfo().reviews || []).filter(isIsoDate))].sort();
+  if (!dates.length) return '<p class="muted small rv-empty">No review session dates yet. Add them with the pencil in Course Details.</p>';
+  revLoad(false);
+  const r = S.rev;
+  if (!r.rows) return r.err ? `<p class="muted small rv-empty">Couldn’t read the sign-ups: ${esc(r.err)} <button class="link" data-act="revReload">Try again</button></p>`
+    : '<p class="muted small rv-empty">Reading the sign-ups…</p>';
+  const today = todayIso(), who = d => r.rows.filter(x => x.dates.includes(d));
+  const dateLi = d => {
+    const list = who(d), open = r.open[d];
+    return `<li class="rv-date ${open ? 'open' : ''}"><button class="rv-line" data-act="revOpen" data-d="${d}" aria-expanded="${!!open}" ${list.length ? '' : 'disabled'}>
+      <span class="rv-day">${esc(revDay(d))}${d === today ? ' <em class="tag-soft">today</em>' : ''}</span><span class="rv-n"><b>${list.length}</b> signed up</span>${list.length ? '<span class="rv-caret">▸</span>' : ''}</button>
+      ${open ? `<ul class="rv-names">${list.map(x => `<li>${esc(x.name || x.email)}</li>`).join('')}</ul>` : ''}</li>`;
+  };
+  const up = dates.filter(d => d >= today), past = dates.filter(d => d < today).reverse();
+  const qs = r.rows.filter(x => x.question || x.shot).sort((a, b) => String(b.questionAt).localeCompare(String(a.questionAt)));
+  const todo = qs.filter(x => !x.reviewed), done = qs.filter(x => x.reviewed);
+  const qLi = x => `<li class="${x.reviewed ? 'done' : ''}"><label>${circle(x.reviewed, `data-act="revRev" data-row="${x.row}"`)}<span>
+      <b>${esc(x.name || x.email)}</b>${x.questionAt ? ` <span class="muted small">${esc(shortDate(String(x.questionAt).slice(0, 10)))}</span>` : ''}
+      ${x.question ? `<span class="rv-q">${esc(x.question)}</span>` : ''}${x.shot ? ` <a class="rv-shot" href="${esc(x.shot)}" target="_blank" rel="noopener">Screenshot ↗</a>` : ''}</span></label></li>`;
+  return `<ul class="rv-dates">${up.map(dateLi).join('') || '<li class="muted small rv-none">No more review sessions this course.</li>'}</ul>
+    ${past.length ? `<div class="rv-past"><button class="rv-fold" data-act="revFold" data-k="past" aria-expanded="${!!r.open.past}">${r.open.past ? '▾' : '▸'} Past (${past.length})</button>${r.open.past ? `<ul class="rv-dates">${past.map(dateLi).join('')}</ul>` : ''}</div>` : ''}
+    <div class="rv-qs"><p class="mini-head">Questions${todo.length ? ` <span class="count">${todo.length} to review</span>` : ''}</p>
+      ${todo.length ? `<ul class="checks">${todo.map(qLi).join('')}</ul>` : `<p class="muted small">${qs.length ? 'All reviewed.' : 'No questions sent yet.'}</p>`}
+      ${done.length ? `<div class="rv-past"><button class="rv-fold" data-act="revFold" data-k="reviewed" aria-expanded="${!!r.open.reviewed}">${r.open.reviewed ? '▾' : '▸'} Reviewed (${done.length})</button>${r.open.reviewed ? `<ul class="checks">${done.map(qLi).join('')}</ul>` : ''}</div>` : ''}</div>`;
 }
 
 // Setup items the app can check from the sheets: in the config sheet, settings box filled in,
@@ -1543,6 +1586,8 @@ function box(b, n) {
   } else if (b === 'info') {
     body = head('Course Details', `<button class="eye" data-act="infoEditOpen" title="Edit course details" aria-label="Edit course details">${ICONS.pencil}</button>`)
       .replace('<h2>', statusMenu() + '<h2>') + infoBox();
+  } else if (b === 'review') {
+    body = head('Review Sessions', `<button class="eye" data-act="revReload" title="Check for new sign-ups" aria-label="Check for new sign-ups">↻</button>`) + reviewBox();
   } else if (b === 'emails') {
     body = head('Emails', `<button class="eye" data-act="emStuOpen" title="Late enrollees, extensions and who’s paid" aria-label="Student emails">${ICONS.students}</button>
       <button class="add-plus small-plus" data-act="emPickOpen" title="Draft an email" aria-label="Draft an email">+</button>`) + emailsBox();
@@ -4357,6 +4402,16 @@ async function act(a, el = {}, e) {
       case 'goStudents': S.view = 'students'; S.filter = d.f; S.stuMode = 'aw'; pref('view', 'students'); render(); break;
       case 'filter': S.filter = d.f; render(); break;
       case 'hideDone': pref('hide-' + d.k, hidden(d.k) ? '0' : '1'); render(); break;
+      case 'revReload': revLoad(true); render(); break;
+      case 'revOpen': if (S.rev) { S.rev.open[d.d] = !S.rev.open[d.d]; render(); } break;
+      case 'revFold': if (S.rev) { S.rev.open[d.k] = !S.rev.open[d.k]; render(); } break; // Past / Reviewed
+      case 'revRev': {
+        const x = S.rev && (S.rev.rows || []).find(y => String(y.row) === String(d.row)); if (!x) break;
+        const on = !x.reviewed; x.reviewed = on; render();
+        try { await Sheets.setReviewReviewed(S.cohortKey, x.row, x.email, on); }
+        catch (err) { x.reviewed = !on; render(); toast('Couldn’t save the tick: ' + (err.message || err)); }
+        break;
+      }
       case 'setupShow': S.setupShow = S.setupShow === S.cohortKey ? null : S.cohortKey; render(); break; // a finished checklist, opened for a look
       case 'theme':
         S.settings = { ...(S.settings || {}), themes: { ...((S.settings && S.settings.themes) || {}), [S.user.email]: d.v } };
