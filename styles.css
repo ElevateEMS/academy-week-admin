@@ -1166,6 +1166,8 @@ mark.em-fill { background: #f1dca6; border-radius: 3px; padding: 0 2px; color: i
 .box.setup-bar .box-head { margin-bottom: 0; }
 .box-setup .head-actions .link { white-space: nowrap; }
 @media (min-width: 1101px) { .course-board .box.box-emails { flex: 1 1 0; min-height: 0; } } /* fills the column to the window's bottom, scrolls inside */
+/* ...as tall as Course Details beside it (--course-top, set by courseEven), so Notes and Review Sessions line up; Notes fills the rest */
+@media (min-width: 1101px) { .course-board .box.box-emails { flex: 0 0 var(--course-top, auto); height: var(--course-top, auto); overflow-y: auto; } .course-board .box.box-notes { flex: 1 1 0; min-height: 200px; } }
 .course-board .box-notes { flex: 1 1 0; }
 .course-board .box.box-ctodo { flex: 1 1 0; min-height: 150px; }
 .course-board.roster-waiting .box.box-ctodo { flex: 0 0 auto; min-height: 0; max-height: 45vh; }
@@ -1762,10 +1764,12 @@ html:has(.ql-wrap), html:has(.calls-wrap) { touch-action: pan-x pan-y; }
 .rv-date.open .rv-caret { transform: rotate(90deg); }
 .rv-names { margin: 0 0 8px; padding-left: 18px; columns: 2; column-gap: 18px; font-size: 14px; }
 .rv-past { margin-top: 6px; } .rv-fold { all: unset; cursor: pointer; color: var(--muted); font-size: 13.5px; padding: 2px 0; }
-.rv-qs .mini-head { margin-top: 14px; }
+.rv-qs { margin-top: 6px; border-top: 1px dotted rgba(var(--accent-rgb), .25); }
+.rv-qline { cursor: default; }
 .rv-q { display: block; font-size: 14px; color: var(--ink); white-space: pre-wrap; margin-top: 1px; }
 .rv-shot { font-size: 13px; }
 .rv-empty { margin: 4px 0; }
+.rv-warn { margin: 2px 0 6px; padding: 6px 10px; border-radius: 8px; background: var(--honey-soft); color: #6e5326; font-size: 13.5px; }
 .cf-time::placeholder { font-size: 12px; }
 /* v237: Academy Week instructions box starts 2 lines tall (drag the corner to make it taller) */
 .cf-row textarea.cf-info { min-height: 0; height: calc(2 * 1.4em + 18px); }

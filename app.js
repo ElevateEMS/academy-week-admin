@@ -139,6 +139,13 @@ const BOARDS = {
   courseDone: { key: 'courseDoneLayout', v: 4, boxes: ['info', 'review', 'setup', 'emails', 'notes', 'ctodo'], def: [['info', 'review'], ['emails', 'notes'], ['ctodo', 'setup']] },
 };
 // Prep: the Shopping List gets the Academy Week Scenarios box's height, so the two line up across the page.
+// Course page (three columns): Emails gets Course Details' height, so Notes and Review Sessions start on the same line.
+function courseEven() {
+  const b = document.querySelector('.course-board'); if (!b) return;
+  const info = b.querySelector('.box-info');
+  if (!info || innerWidth < 1101) { b.style.removeProperty('--course-top'); return; }
+  b.style.setProperty('--course-top', Math.round(info.getBoundingClientRect().height) + 'px');
+}
 function prepEven() {
   const b = document.querySelector('.prep-board'); if (!b) return;
   const sc = b.querySelector('.box-scenarios'); if (!sc) return;
@@ -1413,6 +1420,9 @@ function reviewBox() {
   if (!r.rows) return r.err ? `<p class="muted small rv-empty">Couldn’t read the sign-ups: ${esc(r.err)} <button class="link" data-act="revReload">Try again</button></p>`
     : '<p class="muted small rv-empty">Reading the sign-ups…</p>';
   const today = todayIso(), who = d => r.rows.filter(x => x.dates.includes(d));
+  // A date before orientation is almost always a year that's off (typed "1/16" without a year → Sheets uses this year).
+  const first = cohortInfo().firstDay, early = isIsoDate(first) ? dates.filter(d => d < first).length : 0;
+  const warn = early ? `<p class="rv-warn">${early} date${early === 1 ? ' is' : 's are'} before orientation. Check the year in the sheet.</p>` : '';
   const dateLi = d => {
     const list = who(d), open = r.open[d];
     return `<li class="rv-date ${open ? 'open' : ''}"><button class="rv-line" data-act="revOpen" data-d="${d}" aria-expanded="${!!open}" ${list.length ? '' : 'disabled'}>
@@ -1425,10 +1435,10 @@ function reviewBox() {
   const qLi = x => `<li class="${x.reviewed ? 'done' : ''}"><label>${circle(x.reviewed, `data-act="revRev" data-row="${x.row}"`)}<span>
       <b>${esc(x.name || x.email)}</b>${x.questionAt ? ` <span class="muted small">${esc(shortDate(String(x.questionAt).slice(0, 10)))}</span>` : ''}
       ${x.question ? `<span class="rv-q">${esc(x.question)}</span>` : ''}${x.shot ? ` <a class="rv-shot" href="${esc(x.shot)}" target="_blank" rel="noopener">Screenshot ↗</a>` : ''}</span></label></li>`;
-  return `<ul class="rv-dates">${up.map(dateLi).join('') || '<li class="muted small rv-none">No more review sessions this course.</li>'}</ul>
+  return `${warn}<ul class="rv-dates">${up.map(dateLi).join('') || '<li class="muted small rv-none">No more review sessions this course.</li>'}</ul>
     ${past.length ? `<div class="rv-past"><button class="rv-fold" data-act="revFold" data-k="past" aria-expanded="${!!r.open.past}">${r.open.past ? '▾' : '▸'} Past (${past.length})</button>${r.open.past ? `<ul class="rv-dates">${past.map(dateLi).join('')}</ul>` : ''}</div>` : ''}
-    <div class="rv-qs"><p class="mini-head">Questions${todo.length ? ` <span class="count">${todo.length} to review</span>` : ''}</p>
-      ${todo.length ? `<ul class="checks">${todo.map(qLi).join('')}</ul>` : `<p class="muted small">${qs.length ? 'All reviewed.' : 'No questions sent yet.'}</p>`}
+    <div class="rv-qs"><div class="rv-line rv-qline"><span class="rv-day">Questions</span><span class="rv-n"><b>${qs.length ? todo.length : 0}</b> ${qs.length ? 'to review' : 'sent'}</span></div>
+      ${todo.length ? `<ul class="checks">${todo.map(qLi).join('')}</ul>` : ''}
       ${done.length ? `<div class="rv-past"><button class="rv-fold" data-act="revFold" data-k="reviewed" aria-expanded="${!!r.open.reviewed}">${r.open.reviewed ? '▾' : '▸'} Reviewed (${done.length})</button>${r.open.reviewed ? `<ul class="checks">${done.map(qLi).join('')}</ul>` : ''}</div>` : ''}</div>`;
 }
 
@@ -3864,7 +3874,7 @@ function grow(t) { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2
 
 function fitBoard() {
   if (typeof layoutStickies === 'function') layoutStickies(); // (Bulletin: Pinterest-style)
-  prepEven();
+  prepEven(); courseEven();
   const board = document.querySelector('.board');
   if (!board) return;
   const fill = innerWidth >= 1100 ? Math.max(520, innerHeight - board.getBoundingClientRect().top - window.scrollY - 24) + 'px' : '';
