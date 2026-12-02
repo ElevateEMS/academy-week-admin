@@ -3259,3 +3259,10 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 .pw-sel.approved { background: var(--sage-soft); border-color: var(--sage); }
 .pw-sel.revisions { background: #fff4d6; border-color: #e0b84a; }
 .pw-sel.rejected { background: #fdecea; border-color: #d98b84; }
+/* Review Sessions pop-up: past session marks (review session assessment) */
+.rv-names li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rv-acts { display: inline-flex; gap: 6px; margin-left: auto; }
+.rv-mark { margin-left: auto; font-size: 12.5px; font-weight: 600; }
+.rv-mark.done { color: #2f5d36; }
+.rv-mark.absent { color: var(--muted); }
+.rv-undo { font-size: 12px; }

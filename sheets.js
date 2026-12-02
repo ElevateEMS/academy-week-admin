@@ -282,7 +282,7 @@ function sampleSheets() {
     L: i % 4 !== 2, M: i % 3 === 0, N: i % 2 === 0, O: i % 3 !== 2, P: String(counts[name] ?? [10, 7, 3, 10, 5, 0, 12, 9][i % 8]), Q: i % 4 === 0,
     R: i % 3 === 0, S: i % 5 === 0 ? '84' : '', T: ['91', '86', '76', '', '88', '94', '79', ''][i % 8], U: i % 4 === 0, V: i % 4 === 0 ? 'Pass' : '',
     W: false, X: i % 7 === 0 ? 'Submitted' : '', Y: '', Z: i % 9 === 0 ? 'Pass' : '', AA: '', AB: '',
-    AC: i === 3 ? 'Paid for alternative orientation' : i === 5 ? 'With a rescue squad, getting their own CPR' : '',
+    AC: i === 3 ? 'Paid for alternative orientation' : i === 5 ? 'With a rescue squad, getting their own CPR' : '', AE: i % 3 === 0,
     ...(sampleCellStore[name] || {}),
   });
   const start = new Date(); start.setDate(start.getDate() - 1); // "today" is Day 2 in sample mode
@@ -338,7 +338,7 @@ function sampleSheets() {
       status: (cohorts.find(c => c.key === key) || {}).status || '',
       sheetUrl: 'https://docs.google.com/spreadsheets/', folderUrl: 'https://drive.google.com/drive/',
       info,
-      academyStart: info.academyStart,
+      academyStart: info.academyStart, reviewAssess: true, // (sample: has the Review Session Assessment column)
       students: names.map((name, i) => ({ row: i + 5, name, status: 'Active', contacts: counts[name] ?? (i % 4 === 0 ? 3 : 5),
         email: i === 6 ? '' : slug(name).replace(/-/g, '.') + '@example.com', textbook: i % 3 === 0, paidNext: i % 4 !== 1, paidFinal: i % 5 === 0,
         fcp: i % 3 !== 1, orientRoster: !!sampleSigs[name], rideAgreement: i % 4 !== 2, cells: sampleCells(name, i), phone: i === 6 ? '' : '(804) 555-01' + String(10 + i) })),
