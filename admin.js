@@ -944,7 +944,7 @@ function pmModal() {
       ${p.sid ? `<p class="muted small pm-filter">Showing messages about ${esc(stName)} · <button class="link" data-act="pmAll">Show all</button></p>` : ''}
       <ul class="pm-msgs" id="pm-msgs">${list.map(m => pmMsg(m, { tag: !p.sid })).join('') || `<li class="muted small pm-empty">No messages ${p.sid ? 'about them ' : ''}yet.</li>`}</ul>
       <div class="pm-new-box">
-        <label class="pm-about">About <select id="pm-tag"><option value="">The whole cohort</option>${[...named].sort((a, b) => a[1].localeCompare(b[1])).map(([sid, n]) => `<option value="${esc(sid)}" ${sid === p.tag ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+        <label class="pm-about">About <select id="pm-tag"><option value="">The course itself</option>${[...named].sort((a, b) => a[1].localeCompare(b[1])).map(([sid, n]) => `<option value="${esc(sid)}" ${sid === p.tag ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
         <textarea id="pm-text" rows="3" placeholder="Write to ${esc(pmOrg(p.partnerId))}…">${esc(p.text || '')}</textarea>
         ${p.err ? `<p class="alert">${esc(p.err)}</p>` : ''}
         <p class="muted small pm-hint">They get an email that you replied (not the message itself).</p>
