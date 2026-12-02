@@ -38,6 +38,9 @@
                                     (for Key Dates on the Admin page)
      listInquiries / checkInquiries / saveInquiry / deleteInquiry / saveInquirySettings
                                  -> the Info Requests tracker on the Admin page (the config sheet's Info Requests tab)
+     listShares / saveShare(share) / stopShare(id)
+                                 -> the Partner Progress View: who sees which cohort or student, and how much (the config
+                                    sheet's Partner Shares tab); each answers with the whole list again
      signLinks(key, roster, names) -> each student's private orientation roster signing link code (Test cohorts until December)
      rosterSigs(key, date)       -> the signatures on one orientation roster so far (app database), with the images
      saveRosterList(key, date, list) -> who's on that roster (names, times), for the student signing page
@@ -66,7 +69,7 @@ const Sheets = (() => {
   const offlineErr = () => Object.assign(new Error('You’re offline.'), { offline: true });
   // Calls that only read (everything else changes something in Google, so ⌘Z can't undo that step: store.js Undo).
   const AUTO = /^(saveRosterList)$/; // (the app saves roster lists on its own)
-  const READS = /^(cohortDates|docPdf|evalLinks|financeInfo|listCohorts|listInquiries|listScenarios|loadCohort|moduleReviews|rosterPdfFile|rosterSigs|shirtSheet|signLinks)$/;
+  const READS = /^(cohortDates|docPdf|evalLinks|financeInfo|listCohorts|listInquiries|listScenarios|listShares|loadCohort|moduleReviews|rosterPdfFile|rosterSigs|shirtSheet|signLinks)$/;
   async function call(action, params = {}) {
     if (!READS.test(action) && !AUTO.test(action) && !flushing && typeof Undo !== 'undefined') Undo.sheet(action);
     if (navigator.onLine === false) throw offlineErr();
@@ -222,6 +225,9 @@ const Sheets = (() => {
     draftInquiryReply: id => call('draftInquiryReply', { id }), // "Make reply draft": { item, waiting } (the reply in gbrown@'s Drafts)
     savePartner: saveRow('savePartner', 'partners'), // Info Requests → Partners: a new one, or changes (outbox when offline)
     deletePartner: deleteRow('deletePartner', 'partners'),
+    listShares: () => call('listShares').then(o => o.shares), // [{ id, partnerId, partner, cohort, student, email, level, added, by }]
+    saveShare: share => call('saveShare', { share }).then(o => o.shares), // { id?, partnerId, cohort, student, email, level } ('' student = whole cohort)
+    stopShare: id => call('stopShare', { id }).then(o => o.shares),
     cohortDates: () => call('cohortDates').then(o => o.cohorts), // [{ key, status, firstDay, cpr, academyStart }]
     shirtSheet: key => call('shirtSheet', { cohort: key }), // { name, url, rows: [{ row, printed, full, email, size, street, unit, city, state, zip, shipped, note }] }
     signLinks: (key, roster, names) => call('signLinks', { cohort: key, roster, names }).then(o => o.links), // { name: code }
@@ -244,12 +250,18 @@ const Sheets = (() => {
   };
 })();
 
+// Sample mode's Partner Progress View shares (sheets.js listShares; changes last until the page reloads).
+let sampleShares = [{ id: 's-1', partnerId: 'p-1', partner: 'Henrico Hatzalah', cohort: 'Fall 2026', student: '', email: '', level: 'Full progress', added: '2026-11-30', by: 'Bella' }];
 const sampleInquiries = {
   items: [
     { id: 'a', received: '2026-10-24', source: 'Website', name: 'Daya Bugg', email: 'daya@example.com', phone: '(686) 202-1935', message: 'Looking for more info', cohort: 'Spring 2027', status: 'Needs follow-up', notes: '', reply: 'Drafted 2026-10-24' },
     { id: 'b', received: '2026-10-20', source: 'Voicemail', name: 'Katie Rich', email: '', phone: '(276) 439-9044', message: 'hi my name is Katie rich I was calling to speak to someone about the program if someone could call me back', cohort: 'Spring 2027', status: 'Needs follow-up', notes: '', reply: '' },
     { id: 'c', received: '2026-10-02', source: 'Website', name: 'Sam Rivera', email: 'sam@example.com', phone: '', message: 'Can you tell me more about the program?', cohort: 'Spring 2027', status: 'Responded', notes: 'Asked about payment plan', reply: 'Drafted 2026-10-02' },
     { id: 'd', received: '2026-09-12', source: 'Call', name: 'Jordan Lee', email: 'jordan@example.com', phone: '(804) 555-0182', message: '', cohort: 'Fall 2026', status: 'Enrolled', notes: '', reply: '' },
+  ],
+  partners: [
+    { id: 'p-1', added: '2026-09-02', org: 'Henrico Hatzalah', contact: 'Avi Klein', phone: '(804) 555-0140', email: 'avi@example.org', type: 'Agency', about: 'Sponsoring members', status: 'Active partner/advertiser', notes: '', contacts: [], followUp: '', logins: 'avi@example.org, training@example.org' },
+    { id: 'p-2', added: '2026-10-11', org: 'Orange County Fire & EMS', contact: 'Dana Pruitt', phone: '', email: 'dpruitt@example.gov', type: 'Department', about: 'Recruits', status: 'Active partner/advertiser', notes: '', contacts: [], followUp: '', logins: '' },
   ],
   cohorts: ['Fall 2026', 'Spring 2027'],
   settings: { tuition: '$1,500', textbook: '$250', lateFee: '$100', months: { spring: ['January', 'May'], summer: ['May', 'August'], fall: ['August', 'December'] } },
@@ -399,7 +411,16 @@ function sampleSheets() {
     async saveFeedbackPdfs(key) { console.log('Sample mode: the feedback PDFs would be saved for', key); return wait({ at: new Date().toISOString(), peer: { url: 'https://drive.google.com/', n: 1 }, feedback: { url: 'https://drive.google.com/', n: 1 } }); },
     async saveRosterPdf(key, name) { console.log('Sample mode: the roster PDF would be saved as', name); return wait({ url: 'https://drive.google.com/', name, replaced: false }); },
     async savePartner(item) { const p = { id: item.id || 'p-' + Date.now(), added: todayIso(), status: 'New', contacts: [], followUp: '', ...item }; delete p.contact; return wait(p); },
-    async deletePartner() { return wait({ deleted: true }); },
+    async deletePartner(id) { sampleShares = sampleShares.filter(x => x.partnerId !== id); return wait({ deleted: true }); },
+    async listShares() { return wait(sampleShares.map(x => ({ ...x }))); },
+    async saveShare(sh) {
+      if (!['Grade only', 'Grade + activity', 'Full progress'].includes(sh.level)) throw new Error('Pick how much they see.');
+      let o = sh.id ? sampleShares.find(x => x.id === sh.id) : sampleShares.find(x => x.partnerId === sh.partnerId && x.cohort === sh.cohort && x.student === (sh.student || ''));
+      if (!o) { const p = (sampleInquiries.partners || []).find(x => x.id === sh.partnerId) || {}; o = { id: 's-' + Date.now(), partnerId: sh.partnerId, partner: p.org || p.contact || '', cohort: sh.cohort, student: sh.student || '', email: sh.email || '' }; sampleShares.push(o); }
+      Object.assign(o, { level: sh.level, added: todayIso(), by: 'Bella' });
+      return this.listShares();
+    },
+    async stopShare(id) { sampleShares = sampleShares.filter(x => x.id !== id); return this.listShares(); },
     async deleteInquiry(id) { sampleInquiries.items = sampleInquiries.items.filter(x => x.id !== id); return wait({ deleted: true }); },
     async makeCohortDocs(key, fills) { console.log('Sample mode: syllabus fill-ins', fills); const u = 'https://drive.google.com/'; return wait({ made: [key + ' Hybrid EMT Syllabus', key + ' Suggested Schedule', key + ' Dropped Students Record'], found: [], docs: { syllabus: u, schedule: u, adminFolder: u, dropped: u } }); },
     listScenarios: () => wait(SCEN.SEED.map(x => ({ id: x.id, title: x.title, cat: x.cat, url: 'https://docs.google.com/document/d/' + x.id + '/edit' }))),

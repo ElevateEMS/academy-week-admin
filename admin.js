@@ -717,11 +717,102 @@ function ptEdModal() {
       ${e.isNew ? `<div class="field">Date of the ${(S.drafts['pt-source'] || 'Call').toLowerCase()}<span class="ai-date">${datePicker('pt-added', { title: 'Date of the ' + (S.drafts['pt-source'] || 'Call').toLowerCase() })}</span></div>` : ''}
       <label class="field">Notes<textarea id="pt-notes" data-draft="pt-notes" rows="4" placeholder="What they want, what you quoted…">${v('notes')}</textarea></label>
       ${followUpField('pt-follow')}
+      ${e.isNew ? '' : ptShareSection(it)}
       ${e.isNew ? '' : inqHistory(it, e, 'pt')}
     </div>
     <div class="modal-foot">${e.isNew ? '' : `<button class="trash-btn foot-trash" data-act="ptDelete" title="Delete" aria-label="Delete">${ICONS.trash}</button>`}
       <button class="btn primary" data-act="ptSave" ${e.busy ? 'disabled' : ''}>${e.busy ? 'Saving…' : e.isNew ? 'Add ' + (S.drafts['pt-source'] || 'Call').toLowerCase() : 'Save'}</button></div>
   </div></div>`;
+}
+/* ---------- Partner Progress View: sharing (partners.elevateemsacademy.com) ----------
+   A partner (from the Partners list) sees a whole cohort (Course Details → Partners) or one student (the share icon in
+   their pop-up), at one of three levels. Saved in the config sheet's Partner Shares tab (Admin Code.gs saveShare_); the
+   partner site's own script reads it. Who can sign in for a partner: their emails, in the Partner window. */
+const PARTNER_PORTAL_URL = 'https://partners.elevateemsacademy.com';
+const PV_LEVELS = [['Grade only', 'Their course grade'],
+  ['Grade + activity', 'The grade, plus Student Hub sign-ins: last sign-in, this week, time spent'],
+  ['Full progress', 'Grade and activity, plus assignments, patient contacts, clinical clearance, CPR, background check and the Academy Week attestation']];
+const PV_ICON = '<svg viewBox="0 0 24 24"><path d="M12 14.5v-11"/><path d="M8.5 7 12 3.5 15.5 7"/><path d="M8 10.5H6.5A1.5 1.5 0 0 0 5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7a1.5 1.5 0 0 0-1.5-1.5H16"/></svg>';
+// The shares (all cohorts): the last copy at once, a fresh one from the sheet in the background (every 5 minutes while in use).
+function pvShares() {
+  if (!S.pvList) S.pvList = keepCopy('pvShares');
+  if (!S.pvBusy && (!S.pvAt || Date.now() - S.pvAt > 5 * 60e3)) setTimeout(pvLoad, 0);
+  return S.pvList || [];
+}
+async function pvLoad() {
+  if (S.pvBusy) return;
+  S.pvBusy = true;
+  try { S.pvList = await Sheets.listShares(); keepCopy('pvShares', S.pvList); S.pvErr = ''; }
+  catch (e) { S.pvErr = e.offline ? '' : /unknown request/i.test(e.message) ? 'The Admin Apps Script needs its new version deployed.' : e.message; }
+  S.pvBusy = false; S.pvAt = Date.now(); render();
+}
+// The Partners list (Inquiries → Partners), loaded if it isn't yet.
+function pvPartners() {
+  if (!S.inq) S.inq = keepCopy('inq');
+  if (!S.inqAt && !S.inqBusy && !S.inqErr) setTimeout(() => loadInquiries(), 0);
+  return ((S.inq && S.inq.partners) || []).filter(x => !x.pending);
+}
+const pvPartner = x => pvPartners().find(p => p.id === x.partnerId);
+const pvOrg = x => { const p = pvPartner(x); return (p && (p.org || p.contact)) || x.partner || 'Partner'; };
+const ptLogins = p => String((p && p.logins) || '').split(/[\s,;]+/).filter(Boolean);
+const pvEmailOf = s => String((emPerson(s) || {}).email || s.email || '').trim().toLowerCase();
+const pvIsStudent = (x, s) => !!x.student && (x.student === s.name || (!!x.email && x.email === pvEmailOf(s)));
+const pvCohortShares = key => pvShares().filter(x => x.cohort === key);
+// Course Details → Partners: who sees the whole cohort (and how many single students are shared).
+function pvInfoValue() {
+  const all = pvCohortShares(S.cohortKey), whole = all.filter(x => !x.student), one = all.length - whole.length;
+  const words = whole.length === 1 ? `${esc(pvOrg(whole[0]))} · ${esc(whole[0].level)}` : whole.length ? `${whole.length} partners` : '';
+  const ones = one ? `${one} student${one === 1 ? '' : 's'}` : '';
+  return `<button class="cell-link pv-row" data-act="pvOpen" title="Share this cohort’s progress with a partner">${PV_ICON}<span>${[words, ones].filter(Boolean).join(' · ') || 'Not shared'}</span></button>`;
+}
+// The share icon in a student's pop-up (filled in once a partner sees them, by themselves or with the whole cohort).
+function pvBtn(s) {
+  const who = pvCohortShares(S.cohortKey).filter(x => !x.student || pvIsStudent(x, s)).map(pvOrg);
+  const tip = who.length ? 'Shared with ' + [...new Set(who)].join(', ') : 'Share progress with a partner';
+  return `<button class="sub-folder pv-ic ${who.length ? 'on' : ''}" data-act="pvOpen" data-sid="${s.sid}" title="${esc(tip)}" aria-label="${esc(tip)}">${PV_ICON}</button>`;
+}
+function pvLine(x, { showStudent = false } = {}) {
+  const p = pvPartner(x), noLogin = p && !ptLogins(p).length;
+  return `<li class="pv-line"><span class="pv-who"><b>${esc(pvOrg(x))}</b>${showStudent ? ` <span class="muted">· ${esc(x.student)}</span>` : ''}
+      ${noLogin ? '<span class="pv-warn">Nobody can sign in yet</span>' : ''}</span>
+    <select data-pv-lv="${esc(x.id)}" aria-label="How much ${esc(pvOrg(x))} sees" ${S.pvEd.busy ? 'disabled' : ''}>${PV_LEVELS.map(([l]) => `<option ${l === x.level ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    <button class="link pv-stop" data-act="pvStop" data-id="${esc(x.id)}" ${S.pvEd.busy ? 'disabled' : ''}>Stop sharing</button></li>`;
+}
+function pvModal() {
+  const e = S.pvEd, s = e.sid ? studentBySid(e.sid) : null, all = pvCohortShares(S.cohortKey);
+  const mine = s ? all.filter(x => pvIsStudent(x, s)) : all.filter(x => !x.student);
+  const whole = s ? all.filter(x => !x.student) : [], singles = s ? [] : all.filter(x => x.student);
+  const taken = new Set(mine.map(x => x.partnerId));
+  const parts = pvPartners().filter(p => !taken.has(p.id) && p.status !== 'Closed')
+    .sort((a, b) => (b.status === 'Active partner/advertiser') - (a.status === 'Active partner/advertiser') || (a.org || a.contact).localeCompare(b.org || b.contact));
+  const pid = S.drafts['pv-partner'] || '', pick = parts.find(p => p.id === pid), lv = S.drafts['pv-level'] || '';
+  return `<div class="overlay" data-act="pvClose"><div class="modal small-modal pv-modal" data-stop>
+    <div class="modal-head"><h2>Share progress<span class="pv-sub">${s ? esc(s.name) : esc(S.cohortKey) + ' · whole cohort'}</span></h2><button class="x big" data-act="pvClose" aria-label="Close">×</button></div>
+    <div class="modal-body pad-top">
+      ${S.pvErr ? `<p class="alert">${esc(S.pvErr)}</p>` : ''}
+      ${mine.length ? `<p class="mini-head">Shared with</p><ul class="pv-list">${mine.map(x => pvLine(x)).join('')}</ul>` : ''}
+      ${whole.length ? `<p class="muted small pv-note">${whole.map(x => `<b>${esc(pvOrg(x))}</b> sees the whole cohort (${esc(x.level)})`).join('<br>')}${mine.some(x => whole.some(w => w.partnerId === x.partnerId)) ? '<br>Shared both ways: they see the higher level.' : ''}</p>` : ''}
+      ${singles.length ? `<p class="mini-head">Single students</p><ul class="pv-list">${singles.map(x => pvLine(x, { showStudent: true })).join('')}</ul>` : ''}
+      <p class="mini-head cf-divider">${mine.length ? 'Share with another partner' : 'Share with'}</p>
+      ${parts.length ? `<label class="field">Partner<select id="pv-partner" data-draft="pv-partner"><option value="">Pick a partner…</option>${parts.map(p => `<option value="${esc(p.id)}" ${p.id === pid ? 'selected' : ''}>${esc(p.org || p.contact)}</option>`).join('')}</select></label>`
+        : `<p class="muted small">${pvPartners().length ? 'Every partner already sees this.' : S.inqBusy ? 'Loading partners…' : 'No partners yet. Add one in Inquiries → Partners.'}</p>`}
+      ${pick && !ptLogins(pick).length ? `<p class="alert pv-alert">Nobody can sign in for ${esc(pick.org || pick.contact)} yet. Add their emails under <b>Who can sign in</b> in their Partner window (Inquiries → Partners).</p>` : ''}
+      ${parts.length ? `<div class="pv-levels" role="radiogroup" aria-label="How much they see">${PV_LEVELS.map(([l, about]) => `<button class="pv-lv ${lv === l ? 'on' : ''}" role="radio" aria-checked="${lv === l}" data-act="pvLv" data-v="${esc(l)}"><span class="pv-dot"></span><span><b>${l}</b><span class="muted small">${about}</span></span></button>`).join('')}</div>
+        <p class="muted small pv-never">They never see payments, notes or anything you’ve flagged. Paused shows as Active.</p>` : ''}
+    </div>
+    <div class="modal-foot"><span class="pv-url">${copyLine(PARTNER_PORTAL_URL.replace(/^https:\/\//, ''), 'Link')}</span>
+      ${parts.length ? `<button class="btn primary" data-act="pvAdd" ${e.busy || !pick || !lv ? 'disabled' : ''}>${e.busy ? 'Saving…' : 'Share'}</button>` : ''}</div>
+  </div></div>`;
+}
+// The Partner window: who can sign in, and everything shared with them (any cohort) with Stop sharing.
+function ptShareSection(it) {
+  const mine = pvShares().filter(x => x.partnerId === it.id).sort((a, b) => a.cohort.localeCompare(b.cohort) || a.student.localeCompare(b.student));
+  return `<p class="mini-head cf-divider">Partner Progress View</p>
+    <label class="field">Who can sign in<textarea id="pt-logins" data-draft="pt-logins" rows="2" placeholder="Their emails, one per line" autocomplete="off">${esc(S.drafts['pt-logins'] || '')}</textarea></label>
+    <p class="muted small">They sign in at ${copyLine(PARTNER_PORTAL_URL.replace(/^https:\/\//, ''), 'Link')} with a code emailed to them.</p>
+    ${mine.length ? `<ul class="pv-list pt-shares">${mine.map(x => `<li class="pv-line"><span class="pv-who"><b>${esc(x.cohort)}</b> <span class="muted">· ${x.student ? esc(x.student) : 'whole cohort'} · ${esc(x.level)}</span></span>
+        <button class="link pv-stop" data-act="pvStop" data-id="${esc(x.id)}" ${S.ptEd.shareBusy ? 'disabled' : ''}>Stop sharing</button></li>`).join('')}</ul>`
+      : '<p class="muted small">Nothing shared with them yet. Share a cohort from its Course Details, or one student from their pop-up.</p>'}`;
 }
 const RELOAD = '<svg viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></svg>';
 // calls: the Inquiries page (calls.html, Nick's phone shortcut): a search box, a big "Add a call",
@@ -1270,7 +1361,7 @@ function layoutStickies() {
 /* ---------- Hooks called from app.js ---------- */
 function adminModals() {
   return (S.ql && !window.QUICKLOG_ONLY ? qlModal() : '') + (S.adminInfoEd ? adminInfoModal() : '') + (S.faqOpen && typeof faqModal === 'function' ? faqModal() : '') + (S.fbStarEd ? fbStarModal() : '') + (S.reviewShow ? reviewModal() : '') + (S.howto != null ? howtoModal() : '') + (S.inqSet ? inqSetModal() : '')
-    + (S.inqEd ? inqEdModal() : '') + (S.ptEd ? ptEdModal() : '') + (S.logEd ? logContactModal() : '') + (S.histEd ? histEdModal() : '') + (S.noteRemind ? noteRemindModal() : '') + (S.linksDraft ? linksEdModal() : '') + (S.tdEd ? tdModal() : '');
+    + (S.inqEd ? inqEdModal() : '') + (S.ptEd ? ptEdModal() : '') + (S.pvEd ? pvModal() : '') + (S.logEd ? logContactModal() : '') + (S.histEd ? histEdModal() : '') + (S.noteRemind ? noteRemindModal() : '') + (S.linksDraft ? linksEdModal() : '') + (S.tdEd ? tdModal() : '');
 }
 function adminInput(t) {
   // Dropdowns that change the window: Other / Type another… opens its box; the status changes the follow-up hint.
@@ -1288,6 +1379,13 @@ function adminInput(t) {
       .catch(() => toast('Couldn’t read that photo.'));
     return true;
   }
+  if (t.dataset.pvLv) { // Share progress: a different level for one that's already shared
+    if (t.dataset.busy) return true;
+    t.dataset.busy = '1';
+    pvSave({ id: t.dataset.pvLv, level: t.value }, 'Changed.');
+    return true;
+  }
+  if (t.id === 'pv-partner') { S.drafts['pv-partner'] = t.value; render(); return true; }
   if (t.id === 'inq-search') { S.drafts['inq-search'] = t.value; render(); return true; } // Inquiries page: filter as you type
   if (t.dataset.tdl && S.tdEd) { const [i, k] = t.dataset.tdl.split(':'); S.tdEd.links[Number(i)][k] = t.value; return true; }
   if (t.id === 'td-rep' || t.id === 'td-ru') {
@@ -1329,7 +1427,30 @@ function adminEnter(t) {
   adminAct(a, t);
   return true;
 }
+async function pvSave(share, done) {
+  const box = S.pvEd || S.ptEd;
+  if (box) box[S.pvEd ? 'busy' : 'shareBusy'] = true;
+  render();
+  try { S.pvList = await (share.stop ? Sheets.stopShare(share.stop) : Sheets.saveShare(share)); keepCopy('pvShares', S.pvList); S.pvAt = Date.now(); toast(done); }
+  catch (err) { alert('Couldn’t save: ' + (/unknown request/i.test(err.message) ? 'the Admin Apps Script needs its new version deployed.' : err.message)); }
+  if (box) box[S.pvEd ? 'busy' : 'shareBusy'] = false;
+  render();
+}
 async function adminAct(a, el = {}, e) {
+  if (a === 'pvOpen') { S.pvEd = { sid: (el.dataset || {}).sid || null, busy: false }; S.drafts['pv-partner'] = ''; S.drafts['pv-level'] = ''; pvShares(); pvPartners(); render(); return true; }
+  if (a === 'pvClose') { if (S.pvEd && !S.pvEd.busy) { S.pvEd = null; render(); } return true; }
+  if (a === 'pvLv') { S.drafts['pv-level'] = el.dataset.v; render(); return true; }
+  if (a === 'pvAdd') {
+    const sh = S.pvEd, s = sh && sh.sid ? studentBySid(sh.sid) : null;
+    if (!sh || sh.busy || !S.drafts['pv-partner'] || !S.drafts['pv-level']) return true;
+    await pvSave({ partnerId: S.drafts['pv-partner'], cohort: S.cohortKey, student: s ? s.name : '', email: s ? pvEmailOf(s) : '', level: S.drafts['pv-level'] }, 'Shared.');
+    S.drafts['pv-partner'] = ''; S.drafts['pv-level'] = ''; render(); return true;
+  }
+  if (a === 'pvStop') {
+    const x = pvShares().find(y => y.id === el.dataset.id);
+    if (!x || !confirm(`Stop sharing ${x.student || x.cohort} with ${pvOrg(x)}? They won’t see ${x.student ? 'them' : 'this cohort'} anymore.`)) return true;
+    await pvSave({ stop: x.id }, 'Stopped sharing.'); return true;
+  }
   if (a === 'qlOpen') { qlStart(); render(); return true; }
   if (a === 'qlClose') { if (S.ql && !S.ql.busy) { S.ql = null; render(); } return true; }
   if (a === 'qlPhotoClear') { S.ql.photo = null; render(); return true; }
@@ -1529,7 +1650,7 @@ async function adminAct(a, el = {}, e) {
       const it = a === 'ptNew' ? {} : (((S.inq && S.inq.partners) || []).find(x => x.id === d.id) || {});
       ['org', 'contact', 'phone', 'email', 'about', 'notes', 'type'].forEach(k => { S.drafts['pt-' + k] = it[k] || ''; });
       S.drafts['pt-status'] = it.status ? ptStatus(it) : 'New'; S.drafts['pt-follow'] = a === 'ptNew' ? monthAhead() : it.followUp || ''; // (a new one: a month out) S.drafts['pt-type-other'] = '';
-      S.drafts['pt-source'] = 'Call'; S.drafts['pt-added'] = todayIso();
+      S.drafts['pt-source'] = 'Call'; S.drafts['pt-added'] = todayIso(); S.drafts['pt-logins'] = ptLogins(it).join('\n');
       S.ptEd = { item: it, isNew: a === 'ptNew', busy: false }; render(); return true;
     }
     case 'ptSource': S.drafts['pt-source'] = d.s; render(); return true;
@@ -1539,7 +1660,7 @@ async function adminAct(a, el = {}, e) {
       const item = { org: g('org'), contact: g('contact'), phone: g('phone'), email: g('email'), about: g('about'), notes: g('notes'),
         type: g('type') === 'Other' ? (g('type-other') || 'Other') : g('type'), status: g('status'), followUp: g('follow') };
       if (!item.org && !item.contact) { toast('Add the organization or a contact name.'); return true; }
-      if (!e.isNew) item.id = e.item.id;
+      if (!e.isNew) { item.id = e.item.id; item.logins = g('logins'); }
       else { item.source = g('source') || 'Call'; item.added = g('added') || todayIso(); }
       e.busy = true; render();
       try {
