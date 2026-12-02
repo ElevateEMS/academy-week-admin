@@ -836,7 +836,7 @@ function pvModal() {
     <div class="modal-head"><h2>Share progress<span class="pv-sub">${s ? esc(s.name) : esc(S.cohortKey) + ' · whole cohort'}</span></h2><button class="x big" data-act="pvClose" aria-label="Close">×</button></div>
     <div class="modal-body pad-top">
       ${S.pvErr ? `<p class="alert">${esc(S.pvErr)}</p>` : ''}
-      ${mine.length ? `<p class="mini-head">Shared with</p><ul class="pv-list">${mine.map(x => pvLine(x)).join('')}</ul>` : ''}
+      ${mine.length ? `<ul class="pv-list">${mine.map(x => pvLine(x)).join('')}</ul>` : ''}
       ${whole.length ? `<p class="muted small pv-note">${whole.map(x => `<b>${esc(pvOrg(x))}</b> sees the whole cohort (${esc(x.level)})`).join('<br>')}${mine.some(x => whole.some(w => w.partnerId === x.partnerId)) ? '<br>Shared both ways: they see the higher level.' : ''}</p>` : ''}
       ${singles.length ? `<p class="mini-head">Single students</p><ul class="pv-list">${singles.map(x => pvLine(x, { showStudent: true })).join('')}</ul>` : ''}
       ${mine.length ? `<button class="pv-more cf-divider" data-act="pvMore" aria-expanded="${!!e.more}"><span class="inq-caret">${e.more ? '▾' : '▸'}</span> Share with another partner</button>` : '<p class="mini-head cf-divider">Share with</p>'}
