@@ -32,7 +32,7 @@ function adminView() {
   return `<div class="admin-ph-nav on-phone-flex">${b('view', 'Test Bank', ICONS.testbank, 'data-v="testbank"')}${b('view', 'Staff', ICONS.staff, 'data-v="staff"')}${b('phLinksOpen', 'Links', LINK_ICONS.link || PH_LINK_ICON)}</div>
   <div class="board admin-board">
     <div class="board-col">${adminInfoBox()}${adminChangesBox()}</div>
-    <div class="board-col">${adminInquiryBox()}</div>
+    <div class="board-col">${adminInquiryBox()}${adminPartnersBox()}</div>
     <div class="board-col">${adminNotesBox()}</div>
   </div>`;
 }
@@ -680,7 +680,7 @@ function partnerLists(term) {
         <span class="inq-sub">${[term || ptDue(x) ? ptStatus(x) : '', x.org ? x.contact : '', x.about, fuText(x.followUp), (lastNote(x) || {}).note || x.notes].filter(Boolean).map(esc).join(' · ')}</span></span></li>`;
   if (found) return `<p class="mini-head inq-sec"><span>Search</span><span class="count">${found.length}</span></p>
       <ul class="checks inq-list">${found.map(row).join('') || '<li class="empty">Nobody matches.</li>'}</ul>`;
-  const due = all.filter(ptDue), of = st => all.filter(x => ptStatus(x) === st && !ptDue(x));
+  const due = all.filter(x => ptDue(x) && ptStatus(x) !== PT_ACTIVE), of = st => all.filter(x => ptStatus(x) === st && !ptDue(x));
   // Only the statuses someone's in; Closed is its own line at the bottom, closed until you tap it.
   const section = (st, always) => {
     const list = of(st), k = 'p:' + st, isOpen = always || open[k];
@@ -691,20 +691,44 @@ function partnerLists(term) {
   };
   return (due.length ? `<p class="mini-head inq-sec"><span>Needs follow-up</span><span class="count">${due.length}</span></p>
       <ul class="checks inq-list">${due.map(row).join('')}</ul>` : '')
-    + section('Active partner/advertiser') + section('New', true) + section('Quote sent') + section('Waiting on them') + section('Closed')
-    || '<p class="empty">No partners yet. Tap + Inquiry to add one.</p>';
+    + section('New', true) + section('Quote sent') + section('Waiting on them') + section('Closed')
+    || '<p class="empty">No prospective partners. Active ones are in the Partners box.</p>';
+}
+// Admin page → Partners (under Inquiries): the active partners (Active partner/advertiser). An inquiry changed to that
+// status moves here; + adds one straight in. Each row: what they can see, a follow-up if one's due. Tap = their window.
+function adminPartnersBox() {
+  const all = ((S.inq && S.inq.partners) || []).filter(x => ptStatus(x) === PT_ACTIVE)
+    .sort((a, b) => (a.org || a.contact || '').localeCompare(b.org || b.contact || ''));
+  const shares = pvShares();
+  const row = x => {
+    const mine = shares.filter(y => y.partnerId === x.id), byCo = {};
+    mine.forEach(y => { (byCo[y.cohort] = byCo[y.cohort] || []).push(y); });
+    const seen = Object.keys(byCo).sort().map(c => { const w = byCo[c].find(y => !y.student), n = byCo[c].filter(y => y.student).length;
+      return c + ' (' + (w ? w.level.replace(' progress', '') : n + ' student' + (n === 1 ? '' : 's')) + ')'; });
+    const bits = [seen.join(' · ') || 'Nothing shared yet', !ptLogins(x).length ? 'nobody can sign in yet' : '', ptDue(x) ? fuText(x.followUp) : ''].filter(Boolean), nNew = pmNew(x.id);
+    return `<li class="inq-row" data-act="ptOpen" data-id="${esc(x.id)}">
+      <span class="inq-ic" title="${esc(x.type || 'Partner')}">${PT_ICON}</span>
+      <span class="inq-main"><span class="inq-name">${esc(x.org || x.contact || 'No name')}${x.pending ? PENDING_TAG : ''}${nNew ? ` <span class="pm-new">${nNew} new</span>` : ''}</span>
+        <span class="inq-sub">${bits.map(esc).join(' · ')}</span></span></li>`;
+  };
+  return `<section class="box admin-partners">
+    ${adminHead('Partners', '<button class="add-plus small-plus" data-act="ptNewDirect" title="Add an active partner" aria-label="Add an active partner">+</button>')}
+    ${!S.inq ? '<p class="empty">Loading…</p>' : all.length ? `<ul class="checks inq-list">${all.map(row).join('')}</ul>`
+      : '<p class="empty">No active partners yet. Tap + to add one, or change an inquiry’s status to Active partner/advertiser.</p>'}
+  </section>`;
 }
 function ptEdModal() {
   const e = S.ptEd, it = e.item || {}, v = k => esc(S.drafts['pt-' + k] ?? '');
   const typed = [...new Set(((S.inq && S.inq.partners) || []).map(x => x.type).filter(t => t && !PT_TYPES.includes(t) && t !== 'Other'))].sort();
   const types = [...PT_TYPES, ...typed, 'Other'];
   return `<div class="overlay" data-act="ptEdClose"><div class="modal small-modal" data-stop>
-    <div class="modal-head"><h2>${e.isNew ? `Add an Inquiry <span class="inq-src">${NEW_INQ_SOURCES.map(x => `<button class="eye ${S.drafts['pt-source'] === x ? 'on' : ''}" data-act="ptSource" data-s="${x}" title="${x}" aria-label="${x}" aria-pressed="${S.drafts['pt-source'] === x}">${SOURCE_ICONS[x]()}</button>`).join('')}</span>` : esc(it.org || it.contact || 'Partner')}${!e.isNew && gvUrl(it.phone)
-      ? ` <a class="eye inq-gv" href="${gvUrl(it.phone)}" target="_blank" rel="noopener" data-chrome title="Call ${esc(it.phone)} with Google Voice" aria-label="Call ${esc(it.phone)} with Google Voice">${LINK_ICONS.phone}</a>` : ''}</h2>
+    <div class="modal-head"><h2>${e.direct ? 'Add a partner' : e.isNew ? `Add an Inquiry <span class="inq-src">${NEW_INQ_SOURCES.map(x => `<button class="eye ${S.drafts['pt-source'] === x ? 'on' : ''}" data-act="ptSource" data-s="${x}" title="${x}" aria-label="${x}" aria-pressed="${S.drafts['pt-source'] === x}">${SOURCE_ICONS[x]()}</button>`).join('')}</span>` : esc(it.org || it.contact || 'Partner')}${!e.isNew && gvUrl(it.phone)
+      ? ` <a class="eye inq-gv" href="${gvUrl(it.phone)}" target="_blank" rel="noopener" data-chrome title="Call ${esc(it.phone)} with Google Voice" aria-label="Call ${esc(it.phone)} with Google Voice">${LINK_ICONS.phone}</a>` : ''}${!e.isNew && ptStatus(it) !== 'Closed'
+      ? ` <a class="pv-view-link" href="${PARTNER_PORTAL_URL}/?as=${encodeURIComponent(it.id)}" target="_blank" rel="noopener" data-chrome title="Open the partner site the way they see it (you sign in there with your own email)">See their view ↗</a>` : ''}</h2>
       <button class="x big" data-act="ptEdClose" aria-label="Close">×</button></div>
     <div class="modal-body pad-top">
       ${e.isNew ? '' : `<p class="muted small">Added ${esc(inqDate(it.added))}</p>`}
-      <label class="field inq-status-pick">Status<select id="pt-status" data-draft="pt-status">${PT_STATUSES.map(st => `<option ${S.drafts['pt-status'] === st ? 'selected' : ''}>${st}</option>`).join('')}</select></label>
+      ${e.direct ? '' : `<label class="field inq-status-pick">Status<select id="pt-status" data-draft="pt-status">${PT_STATUSES.map(st => `<option ${S.drafts['pt-status'] === st ? 'selected' : ''}>${st}</option>`).join('')}</select></label>`}
       <div class="inq-fields two">
         <label class="field">Organization<input id="pt-org" data-draft="pt-org" value="${v('org')}" autocomplete="off"></label>
         <label class="field">Contact person<input id="pt-contact" data-draft="pt-contact" value="${v('contact')}" autocomplete="off"></label>
@@ -714,14 +738,16 @@ function ptEdModal() {
         ${S.drafts['pt-type'] === 'Other' ? `<label class="field">What kind<input id="pt-type-other" data-draft="pt-type-other" value="${v('type-other')}" placeholder="e.g. Hospital, Training platform" autocomplete="off"></label>` : ''}
         <label class="field">For<input id="pt-about" data-draft="pt-about" value="${v('about')}" autocomplete="off"></label>
       </div>
-      ${e.isNew ? `<div class="field">Date of the ${(S.drafts['pt-source'] || 'Call').toLowerCase()}<span class="ai-date">${datePicker('pt-added', { title: 'Date of the ' + (S.drafts['pt-source'] || 'Call').toLowerCase() })}</span></div>` : ''}
+      ${e.direct ? `<label class="field">Who can sign in<textarea id="pt-logins" data-draft="pt-logins" rows="2" placeholder="Their emails, one per line" autocomplete="off">${esc(S.drafts['pt-logins'] || '')}</textarea></label>` : ''}
+      ${e.isNew && !e.direct ? `<div class="field">Date of the ${(S.drafts['pt-source'] || 'Call').toLowerCase()}<span class="ai-date">${datePicker('pt-added', { title: 'Date of the ' + (S.drafts['pt-source'] || 'Call').toLowerCase() })}</span></div>` : ''}
       <label class="field">Notes<textarea id="pt-notes" data-draft="pt-notes" rows="4" placeholder="What they want, what you quoted…">${v('notes')}</textarea></label>
       ${followUpField('pt-follow')}
       ${e.isNew ? '' : ptShareSection(it)}
+      ${e.isNew ? '' : pmPartnerSection(it)}
       ${e.isNew ? '' : inqHistory(it, e, 'pt')}
     </div>
     <div class="modal-foot">${e.isNew ? '' : `<button class="trash-btn foot-trash" data-act="ptDelete" title="Delete" aria-label="Delete">${ICONS.trash}</button>`}
-      <button class="btn primary" data-act="ptSave" ${e.busy ? 'disabled' : ''}>${e.busy ? 'Saving…' : e.isNew ? 'Add ' + (S.drafts['pt-source'] || 'Call').toLowerCase() : 'Save'}</button></div>
+      <button class="btn primary" data-act="ptSave" ${e.busy ? 'disabled' : ''}>${e.busy ? 'Saving…' : e.direct ? 'Add partner' : e.isNew ? 'Add ' + (S.drafts['pt-source'] || 'Call').toLowerCase() : 'Save'}</button></div>
   </div></div>`;
 }
 /* ---------- Partner Progress View: sharing (partners.elevateemsacademy.com) ----------
@@ -763,7 +789,9 @@ function pvInfoValue() {
   const all = pvCohortShares(S.cohortKey), whole = all.filter(x => !x.student), one = all.length - whole.length;
   const words = whole.length === 1 ? `${esc(pvOrg(whole[0]))} · ${esc(whole[0].level)}` : whole.length ? `${whole.length} partners` : '';
   const ones = one ? `${one} student${one === 1 ? '' : 's'}` : '';
-  return `<button class="cell-link pv-row" data-act="pvOpen" title="Share this cohort’s progress with a partner">${PV_ICON}<span>${[words, ones].filter(Boolean).join(' · ') || 'Not shared'}</span></button>`;
+  const pids = [...new Set(all.map(x => x.partnerId))], nNew = pids.reduce((t, pid) => t + pmNew(pid, S.cohortKey), 0);
+  const msgs = pids.length ? ` <button class="cell-link pm-row" data-act="pmOpen" ${pids.length === 1 ? `data-pid="${esc(pids[0])}"` : ''} data-cohort="${esc(S.cohortKey)}" title="Messages with ${pids.length === 1 ? esc(pvOrg(all[0])) : 'partners'}">· Messages${nNew ? ` · <b class="pm-new">${nNew} new</b>` : ''}</button>` : '';
+  return `<button class="cell-link pv-row" data-act="pvOpen" title="Share this cohort’s progress with a partner">${PV_ICON}<span>${[words, ones].filter(Boolean).join(' · ') || 'Not shared'}</span></button>${msgs}`;
 }
 // The share icon in a student's pop-up (filled in once a partner sees them, by themselves or with the whole cohort).
 function pvBtn(s) {
@@ -775,7 +803,8 @@ function pvLine(x, { showStudent = false } = {}) {
   const p = pvPartner(x), noLogin = p && !ptLogins(p).length;
   return `<li class="pv-line"><span class="pv-who"><b>${esc(pvOrg(x))}</b>${showStudent ? ` <span class="muted">· ${esc(x.student)}</span>` : ''}
       ${noLogin ? '<span class="pv-warn">Nobody can sign in yet</span>' : ''}</span>
-    <select data-pv-lv="${esc(x.id)}" aria-label="How much ${esc(pvOrg(x))} sees" ${S.pvEd.busy ? 'disabled' : ''}>${PV_LEVELS.map(([l]) => `<option ${l === x.level ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    ${S.pvEd.saving === x.id ? '<span class="muted small pv-saving">Saving…</span>' : ''}
+    <select data-pv-lv="${esc(x.id)}" aria-label="How much ${esc(pvOrg(x))} sees" ${S.pvEd.busy || S.pvEd.saving ? 'disabled' : ''}>${PV_LEVELS.map(([l]) => `<option ${l === x.level ? 'selected' : ''}>${l}</option>`).join('')}</select>
     <button class="link pv-stop" data-act="pvStop" data-id="${esc(x.id)}" ${S.pvEd.busy ? 'disabled' : ''}>Stop sharing</button></li>`;
 }
 function pvModal() {
@@ -794,16 +823,24 @@ function pvModal() {
       ${mine.length ? `<p class="mini-head">Shared with</p><ul class="pv-list">${mine.map(x => pvLine(x)).join('')}</ul>` : ''}
       ${whole.length ? `<p class="muted small pv-note">${whole.map(x => `<b>${esc(pvOrg(x))}</b> sees the whole cohort (${esc(x.level)})`).join('<br>')}${mine.some(x => whole.some(w => w.partnerId === x.partnerId)) ? '<br>Shared both ways: they see the higher level.' : ''}</p>` : ''}
       ${singles.length ? `<p class="mini-head">Single students</p><ul class="pv-list">${singles.map(x => pvLine(x, { showStudent: true })).join('')}</ul>` : ''}
-      <p class="mini-head cf-divider">${mine.length ? 'Share with another partner' : 'Share with'}</p>
-      ${parts.length ? `<label class="field">Partner<select id="pv-partner" data-draft="pv-partner"><option value="">Pick a partner…</option>${parts.map(p => `<option value="${esc(p.id)}" ${p.id === pid ? 'selected' : ''}>${esc(p.org || p.contact)}</option>`).join('')}</select></label>`
-        : `<p class="muted small">${pvPartners().some(p => ptStatus(p) === PT_ACTIVE) ? 'Every active partner already sees this.' : S.inqBusy ? 'Loading partners…' : 'No active partners yet. Set a partner to Active partner/advertiser in Inquiries → Partners.'}</p>`}
+      ${mine.length ? `<button class="pv-more cf-divider" data-act="pvMore" aria-expanded="${!!e.more}"><span class="inq-caret">${e.more ? '▾' : '▸'}</span> Share with another partner</button>` : '<p class="mini-head cf-divider">Share with</p>'}
+      ${mine.length && !e.more ? '' : `${e.newP ? pvNewForm() : `<label class="field">Partner<select id="pv-partner" data-draft="pv-partner"><option value="">${parts.length ? 'Pick a partner…' : 'No other active partners'}</option>${parts.map(p => `<option value="${esc(p.id)}" ${p.id === pid ? 'selected' : ''}>${esc(p.org || p.contact)}</option>`).join('')}<option value="__new">+ New partner…</option></select></label>`}
       ${pick && !ptLogins(pick).length ? `<p class="alert pv-alert">Nobody can sign in for ${esc(pick.org || pick.contact)} yet. Add their emails under <b>Who can sign in</b> in their Partner window (Inquiries → Partners).</p>` : ''}
-      ${parts.length ? `<div class="pv-levels" role="radiogroup" aria-label="How much they see">${PV_LEVELS.map(([l, about]) => `<button class="pv-lv ${lv === l ? 'on' : ''}" role="radio" aria-checked="${lv === l}" data-act="pvLv" data-v="${esc(l)}"><span class="pv-dot"></span><span><b>${l}</b><span class="muted small">${about}</span></span></button>`).join('')}</div>
-        <p class="muted small pv-never">They never see payments, notes or anything you’ve flagged. Paused shows as Active.</p>` : ''}
+      ${parts.length || pick ? `<div class="pv-levels" role="radiogroup" aria-label="How much they see">${PV_LEVELS.map(([l, about]) => `<button class="pv-lv ${lv === l ? 'on' : ''}" role="radio" aria-checked="${lv === l}" data-act="pvLv" data-v="${esc(l)}"><span class="pv-dot"></span><span><b>${l}</b><span class="muted small">${about}</span></span></button>`).join('')}</div>
+        <p class="muted small pv-never">They never see payments, notes or anything you’ve flagged. Paused shows as Active.</p>` : ''}`}
     </div>
     <div class="modal-foot"><span class="pv-url">${copyLine(PARTNER_PORTAL_URL.replace(/^https:\/\//, ''), 'Link')}</span>
-      ${parts.length ? `<button class="btn primary" data-act="pvAdd" ${e.busy || !pick || !lv ? 'disabled' : ''}>${e.busy ? 'Saving…' : 'Share'}</button>` : ''}</div>
+      ${(!mine.length || e.more) && !e.newP && (parts.length || pick) ? `<button class="btn primary" data-act="pvAdd" ${e.busy || !pick || !lv ? 'disabled' : ''}>${e.busy ? 'Saving…' : 'Share'}</button>` : ''}</div>
   </div></div>`;
+}
+// Share progress → "+ New partner…": a short form right in the pop-up. It saves as Active partner/advertiser and is picked.
+function pvNewForm() {
+  const v = k => esc(S.drafts['pv-new-' + k] || ''), b = S.pvEd.newBusy;
+  return `<div class="pv-new"><p class="mini-head">New partner</p>
+    <label class="field">Organization<input id="pv-new-org" data-draft="pv-new-org" value="${v('org')}" autocomplete="off"></label>
+    <label class="field">Contact person<input id="pv-new-contact" data-draft="pv-new-contact" value="${v('contact')}" autocomplete="off"></label>
+    <label class="field">Who can sign in<textarea id="pv-new-logins" data-draft="pv-new-logins" rows="2" placeholder="Their emails, one per line">${esc(S.drafts['pv-new-logins'] || '')}</textarea></label>
+    <div class="pv-new-btns"><button class="link" data-act="pvNewCancel" ${b ? 'disabled' : ''}>Cancel</button><button class="btn small primary" data-act="pvNewSave" ${b ? 'disabled' : ''}>${b ? 'Adding…' : 'Add partner'}</button></div></div>`;
 }
 // The Partner window: who can sign in, and everything shared with them (any cohort) with Stop sharing.
 // Only for an Active partner/advertiser (the Status picked in the window, before Save), unless they still have sign-in
@@ -820,6 +857,145 @@ function ptShareSection(it) {
     ${mine.length ? `<ul class="pv-list pt-shares">${mine.map(x => `<li class="pv-line"><span class="pv-who"><b>${esc(x.cohort)}</b> <span class="muted">· ${x.student ? esc(x.student) : 'whole cohort'} · ${esc(x.level)}</span></span>
         <button class="link pv-stop" data-act="pvStop" data-id="${esc(x.id)}" ${S.ptEd.shareBusy ? 'disabled' : ''}>Stop sharing</button></li>`).join('')}</ul>`
       : '<p class="muted small">Nothing shared with them yet. Share a cohort from its Course Details, or one student from their pop-up.</p>'}`;
+}
+/* ---------- Partner messages (partners.elevateemsacademy.com ⇄ you) ----------
+   One conversation per partner per cohort, in the app's database: partnerMsgs/<id> = { partnerId, partner, cohort, sid,
+   student ('' = about the cohort), from ('partner' | 'elevate'), by, byName, text, at, editedAt, seenUs, seenThem }.
+   Partners write from their site (the Partner Portal script saves it and emails you both). Your replies go through that
+   same script (PARTNER_SCRIPT_URL in config.js) so it can email the partner; opening a conversation marks theirs read.
+   Shown in: the Partners box (· N new), the Partner window (Messages), a student's pop-up (Partner notes, their tagged
+   messages) and Course Details → Partners (Messages · N new). The email's Open in Admin link: ?pm=<message id>. */
+let PM_LINK = new URLSearchParams(location.search).get('pm') || ''; // (the email's Open in Admin: that message's id)
+if (PM_LINK) history.replaceState(null, '', location.pathname);
+function pmStart() {
+  if (S.pmWatching || !S.user) return;
+  S.pmWatching = true;
+  Store.watch('partnerMsgs', list => { S.pmAll = Array.isArray(list) ? list : []; pmDeepLink(); render(); });
+}
+function pmDeepLink() {
+  if (!PM_LINK || !S.pmAll) return;
+  const m = S.pmAll.find(x => x.id === PM_LINK);
+  PM_LINK = '';
+  if (m) pmOpenThread({ partnerId: m.partnerId, cohort: m.cohort, sid: '' });
+  else toast('That message isn’t there anymore.');
+}
+const pmList = () => { pmStart(); return S.pmAll || []; };
+const pmThread = (pid, cohort) => pmList().filter(m => m.partnerId === pid && m.cohort === cohort).sort((a, b) => a.at - b.at);
+const pmNew = (pid, cohort) => pmList().filter(m => m.partnerId === pid && (!cohort || m.cohort === cohort) && m.from === 'partner' && !m.seenUs).length;
+const pmOrg = pid => { const p = pvPartners().find(x => x.id === pid); return (p && (p.org || p.contact)) || ((pmList().find(m => m.partnerId === pid) || {}).partner) || 'Partner'; };
+// The students a partner can see in a cohort (only known for the cohort that's open): for the "About" list.
+function pmStudentsFor(pid, cohort) {
+  if (cohort !== S.cohortKey || !S.sheet) return [];
+  const mine = pvCohortShares(cohort).filter(x => x.partnerId === pid), whole = mine.some(x => !x.student);
+  return students().filter(s => whole || mine.some(x => pvIsStudent(x, s)));
+}
+async function pmCall(action, params) {
+  if (!Store.configured || typeof PARTNER_SCRIPT_URL === 'undefined' || /PASTE/.test(PARTNER_SCRIPT_URL)) { // sample mode: straight into the app's database
+    if (action === 'adminMsgDelete') { await Store.del('partnerMsgs/' + params.id); return {}; }
+    if (params.id) { await Store.set('partnerMsgs/' + params.id, { text: params.text, editedAt: Date.now() }); return {}; }
+    const id = 'm' + Date.now();
+    await Store.set('partnerMsgs/' + id, { partnerId: params.partnerId, partner: pmOrg(params.partnerId), cohort: params.cohort, sid: params.sid || '', student: params.student || '',
+      from: 'elevate', by: (S.user && S.user.email) || '', byName: /^nbrown@/i.test((S.user && S.user.email) || '') ? 'Nick' : 'Bella', text: params.text, at: Date.now(), editedAt: null, seenUs: true, seenThem: false }, false);
+    console.log('Sample mode: the partner would get an email that you replied.');
+    return { id };
+  }
+  const token = await Store.idToken();
+  const res = await fetch(PARTNER_SCRIPT_URL, { method: 'POST', body: JSON.stringify({ action, token, ...params }) });
+  const out = await res.json();
+  if (!out.ok) throw new Error(out.error || 'The Partner Portal script didn’t answer.');
+  return out;
+}
+// Open a conversation (partnerId null: pick which partner first, from Course Details with more than one).
+function pmOpenThread(o) {
+  S.pm = { partnerId: o.partnerId || null, cohort: o.cohort, sid: o.sid || '', text: '', tag: o.sid || '', edit: null, busy: false, err: '' };
+  pmMarkRead(); render(); pmScroll();
+}
+function pmMarkRead() {
+  const p = S.pm; if (!p || !p.partnerId) return;
+  pmThread(p.partnerId, p.cohort).filter(m => m.from === 'partner' && !m.seenUs).forEach(m => { m.seenUs = true; Store.quiet.set('partnerMsgs/' + m.id, { seenUs: true }); });
+}
+const pmScroll = () => setTimeout(() => { const l = document.getElementById('pm-msgs'); if (l) l.scrollTop = l.scrollHeight; }, 30);
+const pmWhen = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+function pmMsg(m, { tag = true } = {}) {
+  const p = S.pm || {}, ours = m.from === 'elevate';
+  return `<li class="pm-msg ${ours ? 'ours' : ''}">
+    <div class="pm-top"><b>${ours ? 'Elevate EMS' + (m.byName ? ' · ' + esc(m.byName) : '') : esc(m.partner || 'Partner') + (m.byName ? ' · ' + esc(m.byName) : '')}</b><span>${esc(pmWhen(m.at))}${m.editedAt ? ' · edited' : ''}${!ours && !m.seenUs ? ' · <b class="pm-new">new</b>' : ''}</span></div>
+    ${tag && m.student ? `<span class="pm-tag">${esc(m.student)}</span>` : ''}
+    ${p.edit === m.id ? `<textarea id="pm-edit" rows="3">${esc(m.text)}</textarea><div class="pm-acts"><button class="link" data-act="pmEditCancel">Cancel</button><button class="btn small primary" data-act="pmEditSave" data-id="${esc(m.id)}" ${p.busy ? 'disabled' : ''}>Save</button></div>`
+      : `<p>${esc(m.text)}</p>${ours && S.pm ? `<div class="pm-acts"><button class="link" data-act="pmEdit" data-id="${esc(m.id)}">Edit</button><button class="link pm-del" data-act="pmDelete" data-id="${esc(m.id)}">Delete</button></div>` : ''}`}
+  </li>`;
+}
+function pmModal() {
+  const p = S.pm;
+  if (!p.partnerId) { // Course Details with more than one partner: which conversation?
+    const pids = [...new Set([...pvCohortShares(p.cohort).map(x => x.partnerId), ...pmList().filter(m => m.cohort === p.cohort).map(m => m.partnerId)])];
+    return `<div class="overlay" data-act="pmClose"><div class="modal small-modal pm-modal" data-stop>
+      <div class="modal-head"><h2>Partner messages<span class="pv-sub">${esc(p.cohort)}</span></h2><button class="x big" data-act="pmClose" aria-label="Close">×</button></div>
+      <div class="modal-body pad-top"><ul class="checks inq-list">${pids.map(id => `<li class="inq-row" data-act="pmPick" data-id="${esc(id)}"><span class="inq-main"><span class="inq-name">${esc(pmOrg(id))}</span>
+        <span class="inq-sub">${pmThread(id, p.cohort).length} message${pmThread(id, p.cohort).length === 1 ? '' : 's'}${pmNew(id, p.cohort) ? ' · ' + pmNew(id, p.cohort) + ' new' : ''}</span></span></li>`).join('') || '<li class="empty">No partners on this cohort yet.</li>'}</ul></div></div></div>`;
+  }
+  const all = pmThread(p.partnerId, p.cohort), list = all.filter(m => !p.sid || m.sid === p.sid);
+  const sts = pmStudentsFor(p.partnerId, p.cohort), named = new Map(all.filter(m => m.sid).map(m => [m.sid, m.student]));
+  sts.forEach(s => named.set(s.sid, s.name));
+  const stName = p.sid ? named.get(p.sid) || 'this student' : '';
+  return `<div class="overlay" data-act="pmClose"><div class="modal small-modal pm-modal" data-stop>
+    <div class="modal-head"><h2>${esc(pmOrg(p.partnerId))}<span class="pv-sub">${esc(p.cohort)} · messages</span></h2><button class="x big" data-act="pmClose" aria-label="Close">×</button></div>
+    <div class="modal-body pad-top">
+      ${p.sid ? `<p class="muted small pm-filter">Showing messages about ${esc(stName)} · <button class="link" data-act="pmAll">Show all</button></p>` : ''}
+      <ul class="pm-msgs" id="pm-msgs">${list.map(m => pmMsg(m, { tag: !p.sid })).join('') || `<li class="muted small pm-empty">No messages ${p.sid ? 'about them ' : ''}yet.</li>`}</ul>
+      <div class="pm-new-box">
+        <label class="pm-about">About <select id="pm-tag"><option value="">The whole cohort</option>${[...named].sort((a, b) => a[1].localeCompare(b[1])).map(([sid, n]) => `<option value="${esc(sid)}" ${sid === p.tag ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+        <textarea id="pm-text" rows="3" placeholder="Write to ${esc(pmOrg(p.partnerId))}…">${esc(p.text || '')}</textarea>
+        ${p.err ? `<p class="alert">${esc(p.err)}</p>` : ''}
+        <p class="muted small pm-hint">They get an email that you replied (not the message itself).</p>
+      </div>
+    </div>
+    <div class="modal-foot"><button class="btn primary" data-act="pmSend" ${p.busy ? 'disabled' : ''}>${p.busy ? 'Sending…' : 'Send'}</button></div>
+  </div></div>`;
+}
+// A student's pop-up → Partner notes: the messages tagged with them, from each partner that can see them.
+function pmStudentSection(s) {
+  const shares = pvCohortShares(S.cohortKey).filter(x => !x.student || pvIsStudent(x, s));
+  const pids = [...new Set([...shares.map(x => x.partnerId), ...pmList().filter(m => m.cohort === S.cohortKey && m.sid === s.sid).map(m => m.partnerId)])];
+  if (!pids.length) return '';
+  return `<section class="sp-card sp-wide pm-sec"><h3>Partner notes <span class="muted small">messages about ${esc(firstName(s.name))} with their partner</span></h3>
+    ${pids.map(pid => { const msgs = pmThread(pid, S.cohortKey).filter(m => m.sid === s.sid), n = msgs.filter(m => m.from === 'partner' && !m.seenUs).length;
+      return `<div class="pm-sp"><div class="pm-sp-head"><b>${esc(pmOrg(pid))}</b>${n ? `<span class="pm-new">${n} new</span>` : ''}
+        <button class="btn small" data-act="pmOpen" data-pid="${esc(pid)}" data-cohort="${esc(S.cohortKey)}" data-sid="${esc(s.sid)}">${msgs.length ? 'Open · reply' : 'Write to them'}</button></div>
+        ${msgs.length ? `<ul class="pm-msgs pm-inline">${msgs.slice(-3).map(m => pmMsg(m, { tag: false })).join('')}</ul>${msgs.length > 3 ? `<p class="muted small">${msgs.length - 3} earlier · Open to see all</p>` : ''}` : '<p class="muted small">No messages about them yet.</p>'}</div>`; }).join('')}
+  </section>`;
+}
+// The Partner window → Messages: one line per cohort (shared, or with messages).
+function pmPartnerSection(it) {
+  const cohorts = [...new Set([...pvShares().filter(x => x.partnerId === it.id).map(x => x.cohort), ...pmList().filter(m => m.partnerId === it.id).map(m => m.cohort)])].sort();
+  if (!cohorts.length) return '';
+  return `<p class="mini-head cf-divider">Messages</p><ul class="checks inq-list">${cohorts.map(c => { const t = pmThread(it.id, c), n = pmNew(it.id, c), last = t[t.length - 1];
+    return `<li class="inq-row" data-act="pmOpen" data-pid="${esc(it.id)}" data-cohort="${esc(c)}"><span class="inq-main"><span class="inq-name">${esc(c)}${n ? ` <span class="pm-new">${n} new</span>` : ''}</span>
+      <span class="inq-sub">${t.length ? t.length + ' message' + (t.length === 1 ? '' : 's') + ' · last ' + esc(pmWhen(last.at)) + (last.student ? ' · ' + esc(last.student) : '') : 'No messages yet · tap to write'}</span></span></li>`; }).join('')}</ul>`;
+}
+async function pmAct(a, el) {
+  const d = el.dataset || {}, p = S.pm;
+  if (a === 'pmOpen') { pmOpenThread({ partnerId: d.pid || null, cohort: d.cohort, sid: d.sid || '' }); return true; }
+  if (a === 'pmPick') { p.partnerId = d.id; pmMarkRead(); render(); pmScroll(); return true; }
+  if (a === 'pmClose') { if (p && !p.busy) { S.pm = null; render(); } return true; }
+  if (a === 'pmAll') { p.sid = ''; render(); pmScroll(); return true; }
+  if (a === 'pmEdit') { p.edit = d.id; render(); return true; }
+  if (a === 'pmEditCancel') { p.edit = null; render(); return true; }
+  if (a === 'pmEditSave' || a === 'pmDelete' || a === 'pmSend') {
+    if (a === 'pmDelete' && !confirm('Delete this message? They won’t see it anymore either.')) return true;
+    const text = a === 'pmEditSave' ? (document.getElementById('pm-edit') || {}).value : (document.getElementById('pm-text') || {}).value;
+    if (a !== 'pmDelete' && !String(text || '').trim()) { p.err = 'Type a message first.'; render(); return true; }
+    const sid = p.tag || '', named = pmThread(p.partnerId, p.cohort).find(m => m.sid === sid), st = pmStudentsFor(p.partnerId, p.cohort).find(s => s.sid === sid);
+    p.busy = true; p.err = ''; render();
+    try {
+      if (a === 'pmDelete') await pmCall('adminMsgDelete', { id: d.id });
+      else if (a === 'pmEditSave') await pmCall('adminMsgSave', { id: d.id, text });
+      else { await pmCall('adminMsgSave', { partnerId: p.partnerId, cohort: p.cohort, sid, student: sid ? (st ? st.name : named ? named.student : '') : '', text }); p.text = ''; toast('Sent. They’ll get an email.'); }
+      p.edit = null;
+    } catch (err) { p.err = /unknown request/i.test(err.message) ? 'The Partner Portal script needs its new version deployed.' : err.message; }
+    p.busy = false; render(); pmScroll(); return true;
+  }
+  return false;
 }
 const RELOAD = '<svg viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></svg>';
 // calls: the Inquiries page (calls.html, Nick's phone shortcut): a search box, a big "Add a call",
@@ -1368,7 +1544,7 @@ function layoutStickies() {
 /* ---------- Hooks called from app.js ---------- */
 function adminModals() {
   return (S.ql && !window.QUICKLOG_ONLY ? qlModal() : '') + (S.adminInfoEd ? adminInfoModal() : '') + (S.faqOpen && typeof faqModal === 'function' ? faqModal() : '') + (S.fbStarEd ? fbStarModal() : '') + (S.reviewShow ? reviewModal() : '') + (S.howto != null ? howtoModal() : '') + (S.inqSet ? inqSetModal() : '')
-    + (S.inqEd ? inqEdModal() : '') + (S.ptEd ? ptEdModal() : '') + (S.pvEd ? pvModal() : '') + (S.logEd ? logContactModal() : '') + (S.histEd ? histEdModal() : '') + (S.noteRemind ? noteRemindModal() : '') + (S.linksDraft ? linksEdModal() : '') + (S.tdEd ? tdModal() : '');
+    + (S.inqEd ? inqEdModal() : '') + (S.ptEd ? ptEdModal() : '') + (S.pvEd ? pvModal() : '') + (S.pm ? pmModal() : '') + (PM_LINK && S.user ? (pmStart(), '') : '') + (S.logEd ? logContactModal() : '') + (S.histEd ? histEdModal() : '') + (S.noteRemind ? noteRemindModal() : '') + (S.linksDraft ? linksEdModal() : '') + (S.tdEd ? tdModal() : '');
 }
 function adminInput(t) {
   // Dropdowns that change the window: Other / Type another… opens its box; the status changes the follow-up hint.
@@ -1386,13 +1562,18 @@ function adminInput(t) {
       .catch(() => toast('Couldn’t read that photo.'));
     return true;
   }
-  if (t.dataset.pvLv) { // Share progress: a different level for one that's already shared
+  if (t.dataset.pvLv) { // Share progress: a different level for one that's already shared (shows at once; back only if it fails)
     if (t.dataset.busy) return true;
     t.dataset.busy = '1';
-    pvSave({ id: t.dataset.pvLv, level: t.value }, 'Changed.');
+    pvLevel(t.dataset.pvLv, t.value);
     return true;
   }
-  if (t.id === 'pv-partner') { S.drafts['pv-partner'] = t.value; render(); return true; }
+  if (t.id === 'pm-text' && S.pm) { S.pm.text = t.value; return true; }
+  if (t.id === 'pm-tag' && S.pm) { S.pm.tag = t.value; return true; }
+  if (t.id === 'pv-partner') {
+    if (t.value === '__new') { S.pvEd.newP = true; S.drafts['pv-partner'] = ''; ['org', 'contact', 'logins'].forEach(k => { S.drafts['pv-new-' + k] = ''; }); render(); setTimeout(() => { const o = document.getElementById('pv-new-org'); if (o) o.focus(); }, 30); return true; }
+    S.drafts['pv-partner'] = t.value; render(); return true;
+  }
   if (t.id === 'inq-search') { S.drafts['inq-search'] = t.value; render(); return true; } // Inquiries page: filter as you type
   if (t.dataset.tdl && S.tdEd) { const [i, k] = t.dataset.tdl.split(':'); S.tdEd.links[Number(i)][k] = t.value; return true; }
   if (t.id === 'td-rep' || t.id === 'td-ru') {
@@ -1434,6 +1615,14 @@ function adminEnter(t) {
   adminAct(a, t);
   return true;
 }
+async function pvLevel(id, level) {
+  const x = (S.pvList || []).find(y => y.id === id); if (!x || !S.pvEd) return;
+  const was = x.level; x.level = level; S.pvEd.saving = id; render();
+  try { S.pvList = await Sheets.saveShare({ id, level }); keepCopy('pvShares', S.pvList); S.pvAt = Date.now(); toast('Changed to ' + level + '.'); }
+  catch (err) { x.level = was; alert('Couldn’t change it: ' + (/unknown request/i.test(err.message) ? 'the Admin Apps Script needs its new version deployed.' : err.message)); }
+  if (S.pvEd) S.pvEd.saving = null;
+  render();
+}
 async function pvSave(share, done) {
   const box = S.pvEd || S.ptEd;
   if (box) box[S.pvEd ? 'busy' : 'shareBusy'] = true;
@@ -1444,8 +1633,25 @@ async function pvSave(share, done) {
   render();
 }
 async function adminAct(a, el = {}, e) {
+  if (/^pm[A-Z]/.test(a) && await pmAct(a, el)) return true;
   if (a === 'pvOpen') { S.pvEd = { sid: (el.dataset || {}).sid || null, busy: false }; S.drafts['pv-partner'] = ''; S.drafts['pv-level'] = ''; pvShares(); pvPartners(); render(); return true; }
   if (a === 'pvClose') { if (S.pvEd && !S.pvEd.busy) { S.pvEd = null; render(); } return true; }
+  if (a === 'pvMore') { S.pvEd.more = !S.pvEd.more; render(); return true; }
+  if (a === 'pvNewCancel') { S.pvEd.newP = false; render(); return true; }
+  if (a === 'pvNewSave') {
+    const e = S.pvEd, g = k => String(S.drafts['pv-new-' + k] || '').trim();
+    if (!g('org') && !g('contact')) { toast('Add the organization or a contact name.'); return true; }
+    e.newBusy = true; render();
+    try {
+      const saved = await Sheets.savePartner({ org: g('org'), contact: g('contact'), logins: g('logins'), status: PT_ACTIVE, source: 'Direct', added: todayIso() });
+      S.inq = S.inq || keepCopy('inq') || { items: [], partners: [] };
+      const list = S.inq.partners = S.inq.partners || [], i = list.findIndex(x => x.id === saved.id);
+      if (i >= 0) list[i] = saved; else list.unshift(saved);
+      keepCopy('inq', S.inq);
+      e.newP = false; S.drafts['pv-partner'] = saved.id; toast('Partner added.');
+    } catch (err) { alert('Couldn’t add them: ' + err.message); }
+    e.newBusy = false; render(); return true;
+  }
   if (a === 'pvLv') { S.drafts['pv-level'] = el.dataset.v; render(); return true; }
   if (a === 'pvAdd') {
     const sh = S.pvEd, s = sh && sh.sid ? studentBySid(sh.sid) : null;
@@ -1660,6 +1866,11 @@ async function adminAct(a, el = {}, e) {
       S.drafts['pt-source'] = 'Call'; S.drafts['pt-added'] = todayIso(); S.drafts['pt-logins'] = ptLogins(it).join('\n');
       S.ptEd = { item: it, isNew: a === 'ptNew', busy: false }; render(); return true;
     }
+    case 'ptNewDirect': { // Partners box "+": straight in as an Active partner/advertiser
+      ['org', 'contact', 'phone', 'email', 'about', 'notes', 'type', 'logins'].forEach(k => { S.drafts['pt-' + k] = ''; });
+      S.drafts['pt-status'] = PT_ACTIVE; S.drafts['pt-follow'] = '';
+      S.ptEd = { item: {}, isNew: true, direct: true, busy: false }; render(); return true;
+    }
     case 'ptSource': S.drafts['pt-source'] = d.s; render(); return true;
     case 'ptEdClose': if (!S.ptEd.busy) { S.ptEd = null; S.logEd = null; render(); } return true;
     case 'ptSave': {
@@ -1668,6 +1879,7 @@ async function adminAct(a, el = {}, e) {
         type: g('type') === 'Other' ? (g('type-other') || 'Other') : g('type'), status: g('status'), followUp: g('follow') };
       if (!item.org && !item.contact) { toast('Add the organization or a contact name.'); return true; }
       if (!e.isNew) { item.id = e.item.id; item.logins = g('logins'); }
+      else if (e.direct) { item.source = 'Direct'; item.added = todayIso(); item.status = PT_ACTIVE; item.logins = g('logins'); }
       else { item.source = g('source') || 'Call'; item.added = g('added') || todayIso(); }
       e.busy = true; render();
       try {
@@ -1676,7 +1888,7 @@ async function adminAct(a, el = {}, e) {
         const list = S.inq.partners, i = list.findIndex(x => x.id === saved.id);
         if (i >= 0) list[i] = saved; else list.unshift(saved);
         keepCopy('inq', S.inq);
-        S.ptEd = null; toast(e.isNew ? 'Inquiry added.' : 'Saved.');
+        S.ptEd = null; toast(e.direct ? 'Partner added.' : e.isNew ? 'Inquiry added.' : 'Saved.');
       } catch (err) { e.busy = false; alert('Couldn’t save: ' + err.message); }
       render(); return true;
     }

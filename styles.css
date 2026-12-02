@@ -3159,3 +3159,47 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 .pv-modal .modal-foot { display: flex; align-items: center; gap: 10px; }
 .pv-url { margin-right: auto; font-size: 13px; color: var(--muted); }
 .pt-shares { margin-top: 8px; }
+/* Share progress: the share icon at the top right of a student's Enrollment & payments box; the pop-up's extras */
+.sp-card h3.sp-h-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sp-h-row .pv-ic { margin: 0 -6px 0 auto; top: 0; }
+.pv-more { all: unset; box-sizing: border-box; cursor: pointer; display: block; width: 100%; padding-top: 14px; margin-top: 16px; font-weight: 600; color: var(--muted); font-size: 14px; }
+.pv-more:hover { color: var(--ink); }
+.pv-new { border: 1px solid var(--line); border-radius: 12px; padding: 4px 14px 12px; margin: 8px 0; background: var(--blush-soft); }
+.pv-new .mini-head { margin-top: 8px; }
+.pv-new-btns { display: flex; justify-content: flex-end; align-items: center; gap: 14px; margin-top: 6px; }
+.pv-saving { white-space: nowrap; }
+/* Admin page: Partners under Inquiries (each half the column, lined up with Business Info / Changes for Future Classes) */
+.admin-board .admin-partners { flex: 1 1 0; }
+.admin-board .admin-inq, .admin-board .admin-partners { min-height: 0; overflow-y: auto; }
+.pv-view-link { font-family: inherit; font-size: 13px; font-weight: 500; margin-left: 10px; white-space: nowrap; color: var(--taupe-dark); text-decoration: underline; text-underline-offset: 2px; vertical-align: middle; }
+@media (max-width: 600px) { /* (phones: the Admin page stacks) */
+  .admin-board .admin-info { order: 1; } .admin-board .admin-inq { order: 2; } .admin-board .admin-partners { order: 3; }
+  .admin-board .admin-changes { order: 4; } .admin-board .admin-notes { order: 5; }
+  .admin-board .admin-inq, .admin-board .admin-partners { overflow: visible; }
+}
+/* Partner messages */
+.pm-new { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: #c0392b; color: #fff; vertical-align: 1px; }
+.pm-row { margin-left: 4px; white-space: nowrap; }
+.modal.small-modal.pm-modal { width: min(600px, 100%); }
+.pm-msgs { list-style: none; margin: 6px 0; padding: 2px; display: grid; gap: 8px; max-height: 45vh; overflow-y: auto; }
+.pm-msgs.pm-inline { max-height: none; overflow: visible; }
+.pm-msg { max-width: 86%; padding: 8px 12px; border-radius: 12px; background: var(--blush-soft); font-size: 14px; }
+.pm-msg.ours { justify-self: end; background: var(--sage-soft); }
+.pm-top { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); }
+.pm-top b { color: var(--ink); font-weight: 600; }
+.pm-msg p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pm-msg textarea, .pm-new-box textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--paper); font: inherit; }
+.pm-tag { display: inline-block; margin-top: 4px; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--paper); color: var(--taupe-dark); }
+.pm-acts { display: flex; justify-content: flex-end; gap: 12px; margin-top: 4px; }
+.pm-acts .link { font-size: 12px; }
+.pm-del { color: var(--rose); }
+.pm-filter { margin: 0 0 4px; }
+.pm-empty { padding: 6px 2px; }
+.pm-new-box { border-top: 1px solid var(--line-soft); padding-top: 10px; margin-top: 6px; }
+.pm-about { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.pm-about select { flex: 1; border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; background: var(--paper); }
+.pm-hint { margin: 4px 0 0; }
+.pm-sp { border-top: 1px solid var(--line-soft); padding: 8px 0 4px; }
+.pm-sp:first-of-type { border-top: 0; }
+.pm-sp-head { display: flex; align-items: center; gap: 8px; }
+.pm-sp-head .btn { margin-left: auto; }

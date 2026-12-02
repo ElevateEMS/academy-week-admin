@@ -26,3 +26,8 @@ const STAFF_EMAILS = ['gbrown@elevateemsacademy.com', 'nbrown@elevateemsacademy.
 // The web app URL from the separate "Elevate EMS Staff" Apps Script (the Staff page, the Pay window, and
 // staff.elevateemsacademy.com all use it). While it says PASTE, the Staff page says it isn't connected.
 const STAFF_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyiwYoNdMrb-JNEJ4ZiYq3jKndti1XsdNqrnBitwK0mjlSsusfhCTXOTrCLIQKsFNhfhw/exec';
+
+// The web app URL of the separate "Elevate EMS Partner Portal" Apps Script (partners.elevateemsacademy.com). The Admin app
+// uses it to send your replies to partner messages (so the partner gets an email). While it says PASTE, replies are
+// only saved in the app's database (sample mode).
+const PARTNER_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyHXlhIsKxYomV284gYBdnXZoWQ4Tk-tZvQoYyCJG_l1g5qQXNCqSchQmxKitKTEwNu/exec';

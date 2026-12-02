@@ -3150,7 +3150,7 @@ function studentPageTop(s) {
           <dt>Portal</dt><dd>${/^(paused|limited)$/i.test(s.status) ? `<span class="limited-pill">${esc(s.status)}</span>` : esc(s.status || 'Active')}</dd>
           ${s.minor ? `<dt>Guardian</dt><dd><button class="link" data-act="guardianOpen" data-sid="${s.sid}">${g.name ? esc(g.name) + (g.relation ? ' · ' + esc(g.relation) : '') : 'Add their info'}</button></dd>` : ''}
         </dl></section>
-      <section class="sp-card"><h3>Enrollment &amp; payments</h3>
+      <section class="sp-card"><h3 class="sp-h-row">Enrollment &amp; payments${pvBtn(s)}</h3>
         <dl class="sp-kv">
           <dt>Textbook</dt><dd><button class="cell-link" data-act="cellEd" data-sid="${s.sid}" data-k="book">${p.bookCode ? esc(p.bookCode) : c.D ? 'Bought · no code yet' : 'Not through us'}</button>${p.bookCode ? `<button class="copy-btn" data-act="copyText" data-text="${esc(p.bookCode)}" data-what="Book code" title="Copy book code" aria-label="Copy book code">${COPY_ICON}</button>${bookIssued(s, p) ? ` <span class="muted small nowrap">issued ${bookIssued(s, p, true)}</span>` : ''}` : ''}</dd>
           <dt>Payments</dt><dd>${payChips(p)}${(p.ext.next || p.ext.final) && !(p.paidNext && p.paidFinal) ? ' <span class="tag-soft">$ extension</span>' : ''}</dd>
@@ -3161,7 +3161,7 @@ function studentPageTop(s) {
     <section class="sp-card sp-wide"><h3>Notes <span class="muted small">the cohort sheet’s Notes column</span></h3>
       <textarea id="${dk}" data-draft="${dk}" rows="5" placeholder="Anything about ${esc(firstName(s.name))}">${esc(S.drafts[dk] ?? c.AC ?? '')}</textarea>
       <div class="ce-save"><button class="btn small" data-act="spNoteSave" data-sid="${s.sid}">Save note</button></div>
-    </section>`;
+    </section>${pmStudentSection(s)}`;
   if (tab === 'course') return tabs + `<div class="sp-cards">
       <section class="sp-card"><h3>Grades ${edit('grade')}</h3>
         <dl class="sp-kv">
@@ -3273,7 +3273,7 @@ function drawer() {
   const note = S.drafts[dk('note')] ?? s.note;
   const allC = !!S.drafts[dk('call')]; // "All contacts" picked: a note for every contact, no number
   return `<div class="overlay side" data-act="closeStudent"><aside class="drawer ${part ? '' : 'wide'}" data-stop>
-    <div class="drawer-head"><h2><button class="name-edit" data-act="renameAsk" data-sid="${s.sid}" title="Change name, email or cohort">${esc(s.name)}<span class="name-pencil" aria-hidden="true">${ICONS.pencil}</span></button>${minorTag(s)}${subFolderBtn(s)}${pvBtn(s)}</h2><button class="x big" data-act="closeStudent" aria-label="Close">×</button></div>
+    <div class="drawer-head"><h2><button class="name-edit" data-act="renameAsk" data-sid="${s.sid}" title="Change name, email or cohort">${esc(s.name)}<span class="name-pencil" aria-hidden="true">${ICONS.pencil}</span></button>${minorTag(s)}${subFolderBtn(s)}</h2><button class="x big" data-act="closeStudent" aria-label="Close">×</button></div>
     <div class="drawer-body" data-keep-scroll="drawer">
       ${part ? '' : studentPageTop(s)}
 
@@ -4019,6 +4019,7 @@ document.addEventListener('keydown', e => {
   }
   if (e.key === 'Escape' && e.target.dataset && e.target.dataset.chadd) { delete S.drafts[e.target.dataset.draft]; S.changesAdd = null; render(); return; }
   if (e.key === 'Escape') {
+    if (S.pm) { if (!S.pm.busy) { S.pm = null; render(); } return; } // (partner messages: over the Partner window / student pop-up)
     if (S.pvEd) { if (!S.pvEd.busy) { S.pvEd = null; render(); } return; } // (Share progress: over the student pop-up)
     if (S.resetAsk) { if (!S.resetBusy) { S.resetAsk = false; delete S.drafts.resetName; render(); } return; }
     if (S.removeAsk) { if (!S.removeBusy) { S.removeAsk = false; delete S.drafts['remove-name']; render(); } return; }
