@@ -67,11 +67,11 @@ const DEFAULTS = {
   // Documentation Checklist on the Finalize page (from "KEY - Documentation Checklist.pdf").
   docChecklist: {
     class: ['VAOEMS Course Approval pdf', 'Course syllabus', 'Course schedule', 'Academy Week daily schedule',
-      'Ride along agreement excel sheet', 'Orientation roster', 'Academy Week rosters', 'MCIM roster',
+      'Clinical agreement excel sheet', 'Orientation roster', 'Academy Week rosters', 'MCIM roster',
       'Exported JBL grade reports for all students',
       'Dropped students doc and records (activity logs if applicable)', 'Copy of student disposition report (VAOEMS portal)'],
     student: ['VAOEMS First class signatures (& parental permission forms)', 'Syllabus signatures', 'CPR copies',
-      'MCI student registrations', 'Ride Along paperwork', 'Skills Tracking sheet', 'Patient contacts'],
+      'MCI student registrations', 'Clinical paperwork', 'Skills Tracking sheet', 'Patient contacts'],
     skills: ['Any Assessment Sheets', '3 - airway', '3 - bleeding', '5 - splinting', '2 - traction splints', '2 - backboarding'],
     final: ['Scan instructor CEUs', 'Submit MCI rosters', 'Student final course status (mark passed with VAOEMS)', 'Download copy of CSDR',
       'Export cohort files from app/sheets', 'Transfer all records to external drive', 'Flip cohort to Former', 'All physical copies remain in binder',
@@ -440,7 +440,7 @@ DEFAULTS.courseExtra = {
   awInfo: 'Walk into the building through the main entrance, check in with security, take the elevators down to the basement, and follow the signs for ODEMSA (suite 911).',
 };
 DEFAULTS.printPacket = [
-  { name: 'Ride Along & Academy Week Readiness Guide', doc: '1mOaVm0DU1w76LU_Uu3NRmkW6FiWPpwzVfIbztawgz2s', copies: 1 },
+  { name: 'Clinical & Academy Week Readiness Guide', doc: '1mOaVm0DU1w76LU_Uu3NRmkW6FiWPpwzVfIbztawgz2s', copies: 1 },
   { name: 'Patient Contact Instructions', doc: '1KaQtsY9coYLENbxguCd-pXEYs9s91qBRCnPDAR-rfJI', copies: 1 },
   { name: 'Clinical Training Record', pdf: 'clinical-training-record.pdf', copies: 1 },
   { name: 'Patient Contact Form', pdf: 'patient-contact-form.pdf', copies: 10 },

@@ -24,7 +24,7 @@ const TB_TITLES = ['', 'EMS Systems/Public Health', 'Workforce Safety and Wellne
   'Vehicle Extrication and Special Rescue', 'Incident Management / MCIM I', 'Terrorism Response and Disaster Management'];
 const tbTitle = cid => /^\d+$/.test(cid) ? TB_TITLES[Number(cid)] || 'Chapter ' + Number(cid) : ((tb().chapters || {})[cid] || {}).title || '';
 const TB_MODULES = { 1: [1, 8], 2: [9, 15], 3: [16, 23], 4: [24, 31], 5: [32, 39] };
-const TB_OTHER = [['ride', 'Ride Along Readiness'], ['pharm', 'Pharmacology']];
+const TB_OTHER = [['ride', 'Clinical Readiness'], ['pharm', 'Pharmacology']];
 const TB_TABS = [['quiz', 'Quiz'], ['spec', 'Specialty'], ['all', 'All questions']];
 const TB_EXAM_ICON = '<svg viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/></svg>';
 const TB_QUIZ_SIZE = 20, TB_SPEC_PICKS = 2, TB_EXAM_SIZE = 70, TB_EXAM_SPEC = 5;
@@ -503,7 +503,7 @@ async function tbPairsOnce() {
 }
 
 /* ---------- Preview as student (exam-player.js): the real screen, graded here, nothing saved ---------- */
-// The chapter quizzes' start-screen note (Ride Along Readiness and Pharmacology have their own).
+// The chapter quizzes' start-screen note (Clinical Readiness and Pharmacology have their own).
 const TB_QUIZ_INTRO = 'Open note. You can take this quiz as many times as you like; your highest score counts.';
 async function tbPictures(html) {
   const t = tb(), ids = [...String(html || '').matchAll(/<img data-img="([^"]+)">/g)].map(m => m[1]);
@@ -562,7 +562,7 @@ async function tbPreview(setId) {
 }
 
 /* ---------- NREMT Practice (practice.js + exam-player.js): Study Mode and NREMT Simulation ----------
-   Pool = every chapter question (quiz, test bank, specialty, module exams too); never Ride Along or Pharmacology.
+   Pool = every chapter question (quiz, test bank, specialty, module exams too); never Clinical Readiness or Pharmacology.
    Categories = JBL TestPrep's six; chapters 5, 6 and 10 (terminology, the body, patient assessment) are spread across
    all of them. Sim = how many of 120 come from each. In Admin it's a preview: attempts live only until the page reloads. */
 const TB_CATS = [
@@ -724,7 +724,7 @@ async function tbPracReview(i) {
 // Admin's ⓘ on the practice page (students don't get it): what's in each category and how the two modes work.
 function tbPracInfo() {
   const pool = tbPracPool(), n = k => pool.filter(x => x.cat === k).length;
-  return `<p>Uses every chapter question (quizzes, test banks, specialty cases and module exam questions): <b>${pool.length.toLocaleString()}</b> now. Never Ride Along Readiness or Pharmacology. Changes you make in the Test Bank show up here on their own. Never graded.</p>
+  return `<p>Uses every chapter question (quizzes, test banks, specialty cases and module exam questions): <b>${pool.length.toLocaleString()}</b> now. Never Clinical Readiness or Pharmacology. Changes you make in the Test Bank show up here on their own. Never graded.</p>
     <table class="pr-info-t"><thead><tr><th>Category</th><th>Chapters</th><th>Questions</th><th>Of 120 in a simulation</th></tr></thead><tbody>
       ${TB_CATS.map(c => `<tr><td><b>${esc(c.label)}</b></td><td>${c.ch.join(', ')}</td><td>${n(c.key).toLocaleString()}</td><td>${c.sim}</td></tr>`).join('')}
       <tr><td class="pr-muted">Spread across all six</td><td>${TB_CAT_SPREAD.join(', ')}</td><td class="pr-muted">(counted above)</td><td></td></tr></tbody></table>
@@ -737,7 +737,7 @@ function tbPracInfo() {
 function tbImportView() {
   const t = tb();
   return `<section class="box tb-import"><h2>Set up the Test Bank</h2>
-    <p>Pick <b>test-bank-import.json</b> (in your Elevate EMS Admin folder, next to this app’s folder). It has every chapter’s quiz, specialty and test bank questions from Navigate, the 5 module exams as they are today, and the Ride Along Readiness and Pharmacology quizzes.</p>
+    <p>Pick <b>test-bank-import.json</b> (in your Elevate EMS Admin folder, next to this app’s folder). It has every chapter’s quiz, specialty and test bank questions from Navigate, the 5 module exams as they are today, and the Clinical Readiness and Pharmacology quizzes.</p>
     <p class="muted small">It’s saved where only you and Nick can see it. Keep the file itself off GitHub: it has the answer keys.</p>
     ${t.importBusy ? `<p><b>${esc(t.importBusy)}</b></p>` : `<label class="btn primary">Choose the file…<input type="file" accept=".json,application/json" data-change="tbImport" hidden></label>`}</section>`;
 }
