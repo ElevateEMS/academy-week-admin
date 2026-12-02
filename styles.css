@@ -3222,3 +3222,31 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 /* Share progress pop-up: "See their view ↗" under each partner's name */
 .pv-see { display: block; width: fit-content; margin-top: 2px; font-size: 12.5px; color: var(--taupe-dark); text-decoration: underline; text-underline-offset: 2px; }
 .pv-see:hover { color: var(--ink); }
+
+/* Student page → Coursework: grades bar, Clinicals */
+.sp-grades { margin-top: 14px; }
+.gr-bar { display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 10px; }
+.gr-item { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px solid var(--line-soft, var(--line)); border-radius: 10px; }
+.gr-item > span { font-size: 12px; letter-spacing: .03em; text-transform: uppercase; color: var(--muted); }
+.gr-item > b { font-size: 20px; font-weight: 600; }
+.gr-item > em { font-style: normal; }
+.gr-item b.low { color: var(--rose, #b5524b); }
+.gr-final { border-width: 2px; border-color: var(--taupe); background: var(--blush-soft); }
+.gr-final > b { font-size: 26px; font-weight: 700; }
+.gr-final.pass { border-color: var(--sage, #7a9a7e); }
+.gr-final.fail { border-color: var(--rose, #b5524b); }
+@media (max-width: 600px) { .gr-bar { grid-template-columns: 1fr; } }
+.sp-clin .sp-kv dd { min-width: 0; }
+.pw-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pw-chip { border: 1px solid var(--line); background: var(--paper); border-radius: 999px; padding: 3px 10px; font: inherit; font-size: 12.5px; cursor: pointer; color: var(--ink); }
+.pw-chip.on.approved { background: var(--sage-soft, #e6efe6); border-color: var(--sage, #7a9a7e); font-weight: 600; }
+.pw-chip.on.revisions { background: #fff4d6; border-color: #e0b84a; font-weight: 600; }
+.pw-chip.on.rejected { background: #fdecea; border-color: #d98b84; font-weight: 600; }
+.pw-note { width: 100%; margin-top: 6px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 13px; background: var(--paper); box-sizing: border-box; }
+.pw-save { display: flex; gap: 10px; align-items: center; margin-top: 6px; }
+.pw-who { display: block; margin-top: 4px; }
+.ra-ed .ra-agency { width: 100% !important; max-width: 260px; }
+.cell-ed .ra-ed { border-top: 1px solid var(--line-soft, var(--line)); margin-top: 8px; padding-top: 4px; }
+.cell-ed .modal-body > .ra-ed:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+.cell-ed .modal-body > .ra-ed:first-child .mini-head { display: none; }
+.sp-clin .cell-link { text-align: left; padding-left: 0; }
