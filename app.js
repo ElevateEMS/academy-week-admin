@@ -2042,7 +2042,7 @@ function exportTabs() {
     'Academy Week Attestation', 'Coursework', 'Final exam', 'Final retake', 'Course Grade', 'Skills signed off', 'Psychomotor Medical', 'Psychomotor Trauma',
     'Psychomotor Exam', 'Last Class Paperwork', 'VAOEMS disposition', 'NREMT disposition', 'NREMT 1st', 'NREMT 2nd', 'NREMT 3rd', 'NREMT', 'Notes (sheet)', 'Notes (app)', 'Warnings / conduct'];
   const stuRows = all.map((s, i) => { const c = cellsOf(s), g = gradeOf(s);
-    return [i + 1, s.name, s.status || 'Active', s.out ? outLabel(s) : 'Attending', c.I ? 'Card uploaded' : c.J ? 'Class ' + c.J : '', yn(c.K), c.O ? 'Eligible' : 'Not attested',
+    return [i + 1, s.name, s.status || 'Active', s.out ? outLabel(s) : 'Attending', c.I ? 'Card uploaded' : c.J ? 'Class ' + c.J : '', yn(c.K), isCleared(s) ? 'Cleared' : 'Not cleared (' + clearDone(s) + ' of ' + CLEAR_ITEMS.length + ')',
       s.contacts || 0, PORTAL_ASSIGNMENTS.filter(([L]) => assignDone(s, L)).length + ' of ' + PORTAL_ASSIGNMENTS.length, yn(c.Q),
       num(g.coursework), num(g.final), num(g.retake), num(g.shown), yn(c.U), psy(s, 'med'), psy(s, 'trauma'), c.V || '', yn(c.W), c.X || '', c.Y || '',
       c.Z || '', c.AA || '', c.AB || '', nremt(c), c.AC || '', s.note || '', warnsOf(s.sid)]; });
@@ -2183,7 +2183,7 @@ function studentRecordHtml(s, { drop = null, after = '' } = {}) {
       has ? ['Final installment', e(usd(p.payAmt)) + (p.final ? ' · due ' + e(fullDate(p.final)) : '') + ' · ' + (p.paidFinal ? 'paid' : 'not paid')] : null,
       p.disc ? ['Discount', e(usd(p.disc) + ' off each installment' + (p.discNote ? ' · ' + p.discNote : ''))] : null]))}
     ${has ? sec('Paperwork &amp; assignments', `<table class="list"><tr><th>Item</th><th>Done</th></tr>${PORTAL_ASSIGNMENTS.map(([L, label]) => `<tr><td>${e(label)}</td><td>${L === 'P' ? e((s.contacts || 0) + ' of ' + CONTACTS_DONE + ' patient contacts') : yn(c[L])}</td></tr>`).join('')}
-      <tr><td>CPR</td><td>${c.I ? 'Card uploaded' : c.J ? 'Class ' + e(c.J) : '–'}</td></tr><tr><td>Clinical Clearance</td><td>${c.O ? 'Eligible' : 'Not attested'}</td></tr></table>`) : ''}
+      <tr><td>CPR</td><td>${c.I ? 'Card uploaded' : c.J ? 'Class ' + e(c.J) : '–'}</td></tr><tr><td>Clinical Clearance</td><td>${isCleared(s) ? 'Cleared' : 'Not cleared (' + clearDone(s) + ' of ' + CLEAR_ITEMS.length + ')'}</td></tr></table>`) : ''}
     ${sec('Grades', kv([['Coursework', e(gradeNum(g.coursework))], ['Final exam', e(gradeNum(g.final))], g.retake != null ? ['Final retake', e(gradeNum(g.retake))] : null,
       ['Course grade', '<b>' + e(gradeNum(g.shown)) + '</b>' + (g.override != null ? ' (typed from JBL)' : '')]]))}
     ${has ? sec('Academy Week &amp; exams', kv([['Academy Week', s.out ? e(outLabel(s)) : 'Attending'], ['Skills', (s.skill === 'behind' ? 'Behind' : 'On track') + ((s.behind || []).length ? ' · ' + e(s.behind.join(', ')) : '') + ' · all signed off: ' + yn(c.U)],
@@ -2874,22 +2874,30 @@ const COURSE_ASSIGNMENTS = [...PORTAL_ASSIGNMENTS.filter(([L]) => L !== 'P' && L
    paperwork { submitted: true, at } — the Student Hub, when they submit their contact sheets (5+) + Clinical Training Record.
    pwReview { status: 'approved'|'revisions'|'rejected', note, at, by } — set here; the student sees it (with the note)
      on their Patient Contacts card. */
+// Clinical clearance (before ride-alongs): every one of these done = Cleared. Same rule on the Roster, the student
+// page, exports, and the partner site (Partner script). Only the CPR card counts for CPR (not a class sign-up).
+const CLEAR_ITEMS = [['I', 'CPR card'], ['K', 'Background check'], ['L', 'Ride Along Agreement'], ['N', 'Vital Signs Practice'], ['O', 'Ride Along Readiness attestation']];
+const clearDone = s => { const c = cellsOf(s); return CLEAR_ITEMS.filter(([L]) => c[L]).length; };
+const isCleared = s => clearDone(s) === CLEAR_ITEMS.length;
 const RA_HOWS = ['Requested', 'Self Scheduled'];
 const PW_REVIEWS = [['approved', 'Approved'], ['revisions', 'Needs revisions'], ['rejected', 'Rejected']];
 const meName = () => /^nbrown@/i.test((S.user && S.user.email) || '') ? 'Nick' : 'Bella';
 const shortWhen = v => { if (!v) return ''; const d = typeof v === 'number' ? new Date(v) : isIsoDate(v) ? parseIso(v) : new Date(v); return isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
-function raText(s) {
+// Where they're doing their ride-alongs: Elevate EMS (a Ride Along Request; the site once you know it) or their own agency.
+function siteText(s) {
   const r = (S.studentsDoc[s.sid] || {}).rideAlongs;
-  if (!r || !r.how) return '<span class="muted">Not yet</span>';
-  return `${esc(r.how)}${r.agency ? ' · ' + esc(r.agency) : ''}${r.date ? ` <span class="muted small">· ${esc(shortWhen(r.date))}</span>` : ''}`;
+  if (!r || !r.how) return '<span class="muted">Not scheduled yet</span>';
+  const where = r.how === 'Requested' ? 'Elevate EMS' + (r.agency ? ' · ' + esc(r.agency) : '') : (r.agency ? esc(r.agency) : 'Self-scheduled');
+  return where + (r.date ? ` <span class="muted small">· ${esc(shortWhen(r.date))}</span>` : '');
 }
 // Change how their ride-alongs are scheduled (in the Clinical Clearance pop-up and the Ride alongs pop-up).
 function raEditor(s) {
   const r = (S.studentsDoc[s.sid] || {}).rideAlongs || {}, dk = x => 'ce-ra' + x + '-' + s.sid;
   const how = S.drafts[dk('h')] ?? r.how ?? '', agency = S.drafts[dk('a')] ?? r.agency ?? '';
-  return `<div class="ra-ed"><p class="mini-head">Ride alongs scheduled</p>
-    <label class="ce-row"><span>How</span><select id="${dk('h')}" data-draft="${dk('h')}"><option value="">Not yet</option>${RA_HOWS.map(h => `<option ${h === how ? 'selected' : ''}>${h}</option>`).join('')}</select></label>
-    <label class="ce-row"><span>Agency / clinical site</span><input id="${dk('a')}" data-draft="${dk('a')}" class="ra-agency" value="${esc(agency)}" placeholder="${how === 'Requested' ? 'Lifecare, once confirmed' : 'e.g. Henrico Fire / EMS'}" autocomplete="off"></label>
+  const howLabel = { Requested: 'Elevate EMS (Ride Along Request)', 'Self Scheduled': 'Their own agency (self-scheduled)' };
+  return `<div class="ra-ed"><p class="mini-head">Clinical site</p>
+    <label class="ce-row"><span>Through</span><select id="${dk('h')}" data-draft="${dk('h')}"><option value="">Not scheduled yet</option>${RA_HOWS.map(h => `<option value="${h}" ${h === how ? 'selected' : ''}>${howLabel[h]}</option>`).join('')}</select></label>
+    <label class="ce-row"><span>Agency / site</span><input id="${dk('a')}" data-draft="${dk('a')}" class="ra-agency" value="${esc(agency)}" placeholder="${how === 'Requested' ? 'Lifecare, once confirmed' : 'e.g. Henrico Fire / EMS'}" autocomplete="off"></label>
     ${r.date ? `<p class="muted small">${r.by ? 'Last changed by ' + esc(r.by) : 'From their portal'} · ${esc(shortWhen(r.date))}</p>` : ''}
     <div class="ce-save"><button class="btn small primary" data-act="raSave" data-sid="${s.sid}">Save</button></div></div>`;
 }
@@ -2898,7 +2906,7 @@ function pwBlock(s) {
   const doc = S.studentsDoc[s.sid] || {}, pw = doc.paperwork || {}, rv = doc.pwReview || {}, dk = 'pw-' + s.sid, nk = 'pwn-' + s.sid;
   const pick = S.drafts[dk] ?? rv.status ?? '', note = S.drafts[nk] ?? rv.note ?? '', changed = pick !== (rv.status || '') || note !== (rv.note || '');
   return `<dt>Paperwork</dt><dd>${pw.submitted ? `<span class="em-yes">✓</span> Submitted${pw.at ? ` <span class="muted small">· ${esc(shortWhen(pw.at))}</span>` : ''}` : '<span class="muted">Not submitted</span>'}</dd>
-    <dt>Review</dt><dd><div class="pw-chips" role="radiogroup" aria-label="Paperwork review">${PW_REVIEWS.map(([v, l]) => `<button class="pw-chip ${v} ${pick === v ? 'on' : ''}" role="radio" aria-checked="${pick === v}" data-act="pwPick" data-sid="${s.sid}" data-v="${v}">${l}</button>`).join('')}</div>
+    <dt>Review</dt><dd><select class="pw-sel ${pick}" data-change="pwSel" data-sid="${s.sid}" aria-label="Paperwork review"><option value="">—</option>${PW_REVIEWS.map(([v, l]) => `<option value="${v}" ${pick === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
       ${pick && pick !== 'approved' ? `<textarea id="${nk}" data-draft="${nk}" rows="2" class="pw-note" placeholder="What they need to fix (they see this on their Patient Contacts card)">${esc(note)}</textarea>` : ''}
       ${changed ? `<div class="pw-save"><button class="btn tiny primary" data-act="pwSave" data-sid="${s.sid}">Save review</button><button class="link" data-act="pwUndo" data-sid="${s.sid}">Cancel</button></div>`
         : rv.status ? `<span class="muted small pw-who">${esc(rv.by || '')}${rv.at ? ' · ' + esc(shortWhen(rv.at)) : ''}${rv.status !== 'approved' ? ' · the student sees this' : ''}</span>` : ''}
@@ -2979,7 +2987,8 @@ function rosterCell(s, k) {
   if (k === 'cpr') return btn(c.I ? yes + ' Card' : c.J ? 'Class ' + esc(c.J.replace(/\/(20)?\d\d$/, '')) : no, '', c.J && !c.I ? 'CPR class ' + c.J : '');
   if (k === 'fp') return btn(c.K ? yes : no);
   if (k === 'ride') {
-    return btn(c.O ? '<span class="em-yes">✓</span> Eligible' : '<span class="r-no">Not attested</span>', '', 'Ride Along Readiness attestation');
+    const n = clearDone(s);
+    return btn(n === CLEAR_ITEMS.length ? '<span class="em-yes">✓</span> Cleared' : `<span class="r-no">${n} of ${CLEAR_ITEMS.length}</span>`, n === CLEAR_ITEMS.length ? '' : 'soft', 'Clinical clearance: ' + CLEAR_ITEMS.map(([L, l]) => (c[L] ? '✓ ' : '– ') + l).join(', '));
   }
   if (k === 'pc') { // patient contacts: opens their contacts on the student page
     const n = s.contacts || 0, cls = !contactsCrunch() ? '' : n >= CONTACTS_DONE ? 'pc-done' : n >= CONTACTS_MIN ? 'pc-mid' : 'pc-low';
@@ -3053,7 +3062,7 @@ function enrollCell(s, k) {
 // What each heading is for (shown when you point at it).
 const ROSTER_TIPS = {
   paper: 'First Class Paperwork, Orientation Roster and Ride Along Agreement',
-  cpr: 'CPR card uploaded, or their CPR class sign-up', fp: 'Background check: FieldPrint fingerprinting scheduled', ride: 'Eligible = Ride Along Readiness attestation', pc: 'Patient contacts: 10 to finish, 5 to attend Academy Week',
+  cpr: 'CPR card uploaded, or their CPR class sign-up', fp: 'Background check: FieldPrint fingerprinting scheduled', ride: 'Cleared = CPR card, background check, Ride Along Agreement, Vital Signs Practice and the Ride Along Readiness attestation all done', pc: 'Patient contacts: 10 to finish, 5 to attend Academy Week',
   assign: 'The Student Hub’s 10 assignments', comp: 'Their Academy Week Readiness & Compliance Attestation: confirms they’ve completed everything needed to attend Academy Week', grade: 'Coursework from JBL, then the course grade with the final exam',
   awU: 'All skills signed off', awV: 'Psychomotor exam result', awW: 'Last class signatures', dispo: 'VAOEMS and NREMT dispositions', nremt: 'NREMT exam attempts', aw: 'Academy Week',
 };
@@ -3147,8 +3156,8 @@ const CELL_EDITS = {
   paper: ['Paperwork', [['G', 'First Class Paperwork'], ['H', 'Orientation Roster'], ['L', 'Ride Along Agreement']]],
   cpr: ['CPR', [['I', 'CPR card uploaded']]],
   fp: ['Fingerprinting', [['K', 'FieldPrint scheduled']]],
-  ride: ['Clinical Clearance', [['M', 'Ride alongs requested'], ['N', 'Vital Signs Practice'], ['O', 'Ride Along Readiness (attestation)']]],
-  raSched: ['Ride alongs scheduled', []],
+  ride: ['Clinical Clearance', [['I', 'CPR card uploaded'], ['K', 'Background check (FieldPrint)'], ['L', 'Ride Along Agreement'], ['N', 'Vital Signs Practice'], ['O', 'Ride Along Readiness (attestation)']]],
+  raSched: ['Clinical site', []],
   assign: ['Assignments', PORTAL_ASSIGNMENTS],
   comp: ['Academy Week Attestation', [['Q', 'Academy Week Attestation']]],
   aw: ['Academy Week', [['U', 'All skills'], ['V', 'Psychomotor exam', 'select'], ['W', 'Last Class Paperwork']]],
@@ -3219,7 +3228,8 @@ function studentPageTop(s) {
       </section>
       <section class="sp-card sp-clin"><h3>Clinicals</h3>
         <dl class="sp-kv">
-          <dt>Ride alongs</dt><dd><button class="cell-link" data-act="cellEd" data-sid="${s.sid}" data-k="raSched" title="How their ride-alongs are scheduled (change it if they need help)">${raText(s)}</button></dd>
+          <dt>Clearance</dt><dd><button class="clr-pill ${isCleared(s) ? 'on' : ''}" data-act="cellEd" data-sid="${s.sid}" data-k="ride" title="What's done and what's missing">${isCleared(s) ? '✓ Cleared' : `Not cleared · ${clearDone(s)} of ${CLEAR_ITEMS.length}`}</button></dd>
+          <dt>Clinical site</dt><dd><button class="cell-link" data-act="cellEd" data-sid="${s.sid}" data-k="raSched" title="Where they're doing their ride-alongs (change it if they need help)">${siteText(s)}</button></dd>
           <dt>Contacts</dt><dd>${pcStepper(s)} <span class="muted small">of ${CONTACTS_DONE}</span></dd>
           ${pwBlock(s)}
         </dl></section>
@@ -3241,7 +3251,7 @@ function cellEdModal() {
   if (!s || !CELL_EDITS[ed.k]) return '';
   const [title, rows] = CELL_EDITS[ed.k], c = cellsOf(s), dk = x => 'ce-' + x + '-' + s.sid;
   let body = rows.map(r => ceLine(s, r)).join('');
-  if (ed.k === 'ride') body += raEditor(s);
+  if (ed.k === 'ride') body = `<p class="clr-sum ${isCleared(s) ? 'on' : ''}">${isCleared(s) ? '✓ Cleared for ride-alongs' : `${clearDone(s)} of ${CLEAR_ITEMS.length} done · not cleared yet`}</p>` + body + raEditor(s);
   if (ed.k === 'raSched') body = raEditor(s);
   if (ed.k === 'pay') body += `<button class="link ce-more" data-act="emExtOpen" data-sid="${s.sid}">Due dates and discount…</button>`;
   if (ed.k === 'book') { // their code (to copy) and when it was given out, above the tick
@@ -4048,6 +4058,7 @@ document.addEventListener('change', async e => {
   if (t.dataset.bagname != null || t.dataset.bagitem != null) { try { await bagRename(t); } catch (err) { toast(err.message); } return; }
   if (t.dataset.add === 'bagitem') { bagAddItem(Number(t.dataset.p)).catch(err => toast(err.message)); return; }
   if (t.dataset.add === 'bagpocket') { bagAddPocket().catch(err => toast(err.message)); return; }
+  if (t.dataset.change === 'pwSel') { S.drafts['pw-' + t.dataset.sid] = t.value; render(); return; } // (student page → Clinicals → Review)
   if (t.dataset.change === 'rnCohort') { S.drafts['rn-cohort'] = t.value; render(); return; }
   if (t.dataset.change === 'squadCount') { act('squadCount', t); return; }
   if (t.dataset.change === 'squadAdd') { act('squadAdd', t); return; }
@@ -4255,7 +4266,6 @@ async function act(a, el = {}, e) {
         await Store.set(P('students/' + s.sid), { rideAlongs: how ? { how, agency, date: todayIso(), by: meName() } : null });
         delete S.drafts[dk('h')]; delete S.drafts[dk('a')]; cellEdClose(); toast('Saved.'); break;
       }
-      case 'pwPick': { const k = 'pw-' + d.sid; S.drafts[k] = (S.drafts[k] ?? ((S.studentsDoc[d.sid] || {}).pwReview || {}).status) === d.v ? '' : d.v; render(); break; }
       case 'pwUndo': delete S.drafts['pw-' + d.sid]; delete S.drafts['pwn-' + d.sid]; render(); break;
       case 'pwSave': {
         const rv = (S.studentsDoc[d.sid] || {}).pwReview || {}, status = S.drafts['pw-' + d.sid] ?? rv.status ?? '';

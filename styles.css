@@ -3225,7 +3225,7 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 
 /* Student page → Coursework: grades bar, Clinicals */
 .sp-grades { margin-top: 14px; }
-.gr-bar { display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 10px; }
+.gr-bar { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
 .gr-item { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px solid var(--line-soft, var(--line)); border-radius: 10px; }
 .gr-item > span { font-size: 12px; letter-spacing: .03em; text-transform: uppercase; color: var(--muted); }
 .gr-item > b { font-size: 20px; font-weight: 600; }
@@ -3250,3 +3250,12 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 .cell-ed .modal-body > .ra-ed:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
 .cell-ed .modal-body > .ra-ed:first-child .mini-head { display: none; }
 .sp-clin .cell-link { text-align: left; padding-left: 0; }
+
+.clr-pill { border: 1px solid var(--line); background: var(--paper); color: var(--muted); border-radius: 999px; padding: 3px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.clr-pill.on { background: var(--sage-soft); border-color: var(--sage); color: #2f5d36; }
+.clr-sum { margin: 0 0 6px; font-weight: 600; color: var(--muted); }
+.clr-sum.on { color: #2f5d36; }
+.pw-sel { border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; background: var(--paper); font: inherit; font-size: 13px; }
+.pw-sel.approved { background: var(--sage-soft); border-color: var(--sage); }
+.pw-sel.revisions { background: #fff4d6; border-color: #e0b84a; }
+.pw-sel.rejected { background: #fdecea; border-color: #d98b84; }
