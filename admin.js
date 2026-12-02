@@ -818,7 +818,8 @@ function pvBtn(s) {
 function pvLine(x, { showStudent = false } = {}) {
   const p = pvPartner(x), noLogin = p && !ptLogins(p).length;
   return `<li class="pv-line"><span class="pv-who"><b>${esc(pvOrg(x))}</b>${showStudent ? ` <span class="muted">· ${esc(x.student)}</span>` : ''}
-      ${noLogin ? '<span class="pv-warn">Nobody can sign in yet</span>' : ''}</span>
+      ${noLogin ? '<span class="pv-warn">Nobody can sign in yet</span>' : ''}
+      <a class="pv-see" href="${PARTNER_PORTAL_URL}/?as=${encodeURIComponent(x.partnerId)}" target="_blank" rel="noopener" data-chrome title="Open the partner site the way they see it (you sign in there with your own email)">See their view ↗</a></span>
     ${S.pvEd.saving === x.id ? '<span class="muted small pv-saving">Saving…</span>' : ''}
     <select data-pv-lv="${esc(x.id)}" aria-label="How much ${esc(pvOrg(x))} sees" ${S.pvEd.busy || S.pvEd.saving ? 'disabled' : ''}>${PV_LEVELS.map(([l]) => `<option ${l === x.level ? 'selected' : ''}>${l}</option>`).join('')}</select>
     <button class="link pv-stop" data-act="pvStop" data-id="${esc(x.id)}" ${S.pvEd.busy ? 'disabled' : ''}>Stop sharing</button></li>`;

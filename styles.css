@@ -3219,3 +3219,6 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 .pv-chat svg { width: 19px; height: 19px; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
 .pv-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .pv-newmsg { margin-left: 29px; font-size: 12.5px; font-weight: 700; color: #c0392b; }
+/* Share progress pop-up: "See their view ↗" under each partner's name */
+.pv-see { display: block; width: fit-content; margin-top: 2px; font-size: 12.5px; color: var(--taupe-dark); text-decoration: underline; text-underline-offset: 2px; }
+.pv-see:hover { color: var(--ink); }
