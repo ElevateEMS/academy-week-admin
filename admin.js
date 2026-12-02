@@ -783,8 +783,9 @@ function pvModal() {
   const mine = s ? all.filter(x => pvIsStudent(x, s)) : all.filter(x => !x.student);
   const whole = s ? all.filter(x => !x.student) : [], singles = s ? [] : all.filter(x => x.student);
   const taken = new Set(mine.map(x => x.partnerId));
-  const parts = pvPartners().filter(p => !taken.has(p.id) && p.status !== 'Closed')
-    .sort((a, b) => (b.status === 'Active partner/advertiser') - (a.status === 'Active partner/advertiser') || (a.org || a.contact).localeCompare(b.org || b.contact));
+  // (only Active partner/advertiser partners can be picked)
+  const parts = pvPartners().filter(p => !taken.has(p.id) && ptStatus(p) === PT_ACTIVE)
+    .sort((a, b) => (a.org || a.contact).localeCompare(b.org || b.contact));
   const pid = S.drafts['pv-partner'] || '', pick = parts.find(p => p.id === pid), lv = S.drafts['pv-level'] || '';
   return `<div class="overlay" data-act="pvClose"><div class="modal small-modal pv-modal" data-stop>
     <div class="modal-head"><h2>Share progress<span class="pv-sub">${s ? esc(s.name) : esc(S.cohortKey) + ' · whole cohort'}</span></h2><button class="x big" data-act="pvClose" aria-label="Close">×</button></div>
@@ -795,7 +796,7 @@ function pvModal() {
       ${singles.length ? `<p class="mini-head">Single students</p><ul class="pv-list">${singles.map(x => pvLine(x, { showStudent: true })).join('')}</ul>` : ''}
       <p class="mini-head cf-divider">${mine.length ? 'Share with another partner' : 'Share with'}</p>
       ${parts.length ? `<label class="field">Partner<select id="pv-partner" data-draft="pv-partner"><option value="">Pick a partner…</option>${parts.map(p => `<option value="${esc(p.id)}" ${p.id === pid ? 'selected' : ''}>${esc(p.org || p.contact)}</option>`).join('')}</select></label>`
-        : `<p class="muted small">${pvPartners().length ? 'Every partner already sees this.' : S.inqBusy ? 'Loading partners…' : 'No partners yet. Add one in Inquiries → Partners.'}</p>`}
+        : `<p class="muted small">${pvPartners().some(p => ptStatus(p) === PT_ACTIVE) ? 'Every active partner already sees this.' : S.inqBusy ? 'Loading partners…' : 'No active partners yet. Set a partner to Active partner/advertiser in Inquiries → Partners.'}</p>`}
       ${pick && !ptLogins(pick).length ? `<p class="alert pv-alert">Nobody can sign in for ${esc(pick.org || pick.contact)} yet. Add their emails under <b>Who can sign in</b> in their Partner window (Inquiries → Partners).</p>` : ''}
       ${parts.length ? `<div class="pv-levels" role="radiogroup" aria-label="How much they see">${PV_LEVELS.map(([l, about]) => `<button class="pv-lv ${lv === l ? 'on' : ''}" role="radio" aria-checked="${lv === l}" data-act="pvLv" data-v="${esc(l)}"><span class="pv-dot"></span><span><b>${l}</b><span class="muted small">${about}</span></span></button>`).join('')}</div>
         <p class="muted small pv-never">They never see payments, notes or anything you’ve flagged. Paused shows as Active.</p>` : ''}
@@ -805,9 +806,15 @@ function pvModal() {
   </div></div>`;
 }
 // The Partner window: who can sign in, and everything shared with them (any cohort) with Stop sharing.
+// Only for an Active partner/advertiser (the Status picked in the window, before Save), unless they still have sign-in
+// emails or something shared: then it stays, with a note, so access is never hidden while it's on.
+const PT_ACTIVE = 'Active partner/advertiser';
 function ptShareSection(it) {
   const mine = pvShares().filter(x => x.partnerId === it.id).sort((a, b) => a.cohort.localeCompare(b.cohort) || a.student.localeCompare(b.student));
+  const active = S.drafts['pt-status'] === PT_ACTIVE, stillOn = mine.length || ptLogins(it).length || String(S.drafts['pt-logins'] || '').trim();
+  if (!active && !stillOn) return '';
   return `<p class="mini-head cf-divider">Partner Progress View</p>
+    ${active ? '' : '<p class="alert pv-alert">Not an active partner. Stop sharing and remove their emails if they shouldn’t see students.</p>'}
     <label class="field">Who can sign in<textarea id="pt-logins" data-draft="pt-logins" rows="2" placeholder="Their emails, one per line" autocomplete="off">${esc(S.drafts['pt-logins'] || '')}</textarea></label>
     <p class="muted small">They sign in at ${copyLine(PARTNER_PORTAL_URL.replace(/^https:\/\//, ''), 'Link')} with a code emailed to them.</p>
     ${mine.length ? `<ul class="pv-list pt-shares">${mine.map(x => `<li class="pv-line"><span class="pv-who"><b>${esc(x.cohort)}</b> <span class="muted">· ${x.student ? esc(x.student) : 'whole cohort'} · ${esc(x.level)}</span></span>
@@ -1365,7 +1372,7 @@ function adminModals() {
 }
 function adminInput(t) {
   // Dropdowns that change the window: Other / Type another… opens its box; the status changes the follow-up hint.
-  if (['pt-type', 'ie2-cohort', 'ie2-status'].includes(t.id)) {
+  if (['pt-type', 'pt-status', 'ie2-cohort', 'ie2-status'].includes(t.id)) {
     S.drafts[t.id] = t.value; render();
     const box = { 'pt-type': 'pt-type-other', 'ie2-cohort': 'ie2-cohort-other' }[t.id];
     if (box && (t.value === 'Other' || t.value === '__other')) setTimeout(() => { const el = document.getElementById(box); if (el) el.focus(); }, 0);
