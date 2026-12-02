@@ -1391,7 +1391,7 @@ function infoBox() {
     })() : tbd)}
     ${row(ph('VAOEMS Course No.', 'VAOEMS No.'), i.courseNos ? esc(courseNoText(i.courseNos)) : tbd)}
     ${row('Students', `<button class="cell-link info-go" data-act="view" data-v="students" title="Open the Students page">${list.length} enrolled${paused ? ` · ${paused} paused` : ''}${dropped ? ` · ${dropped} dropped` : ''}</button>`)}
-    ${row('Partners', pvInfoValue())}
+    ${row(pvInfoLabel(), pvInfoValue())}
   </div>
   <div class="info-links">
     ${S.sheet.folderUrl ? `<a class="btn small" href="${esc(S.sheet.folderUrl)}" target="_blank" rel="noopener" data-name="${esc(S.cohortKey)} Folder"><span class="off-phone">Cohort folder</span><span class="on-phone">Folder</span> ↗</a>` : ''}

@@ -67,6 +67,8 @@ const FAQ = [
       'New inquiries are checked every hour. <b>Make reply draft</b> writes a reply into your Gmail Drafts (gbrown@), where you review and send it yourself.'],
   ]],
   ['Course & Academy Week', [
+    ['How do I share a cohort with a partner, or message them about it?',
+      'Course Details → <b>Partners</b>. Not shared yet: tap <b>Not shared</b> to pick a partner and how much they see. Once shared, each partner has a line: the <b>speech bubbles</b> open your messages with them about this cohort, and their <b>name</b> opens what they see (change the level or Stop sharing). Tap the word <b>Partners</b> on the left to share with another partner. When they send something new, a red <b>new message</b> line shows under their name until you open it.'],
     ['What do I do when someone enrolls?',
       'Nothing, if they used the Tally enrollment form: they’re added to the cohort they picked, in its first empty roster row, as <b>Last, First (Preferred)</b> with their email, their phone (as the name’s note) and their Textbook / payment ticks. They show up in the app, their <b>Welcome email</b> shows up in the Emails box to draft, and the next Morning Email lists them under <b>New enrollments</b>. Sort the roster sheet yourself whenever you like; the app always lists students A–Z.<br><br><b>Enrolled some other way?</b> Add them to the roster yourself the same way: <b>Last, First (Nickname)</b>, their email, their phone in the name’s note.<br><br><b>Joining after the cohort’s orientation?</b> Click their name on the Students page → <b>Enrollment and payments</b> → <b>Orientation</b> and set their own date, so their payment dates and emails follow it.'],
     ['A student’s name or email changed. How do I update it?',

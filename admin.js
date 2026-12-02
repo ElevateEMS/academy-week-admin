@@ -696,9 +696,14 @@ function partnerLists(term) {
 }
 // Admin page → Partners (under Inquiries): the active partners (Active partner/advertiser). An inquiry changed to that
 // status moves here; + adds one straight in. Each row: what they can see, a follow-up if one's due. Tap = their window.
+// Active partners in your order (drag the grip in the Partners box; saved as meta/admin.partnerOrder, which the
+// partner site's "Viewing as" list follows too). Not placed yet: A–Z, after the ones you've placed.
+function ptOrdered(list) {
+  const order = (S.admin && S.admin.partnerOrder) || [], at = id => { const i = order.indexOf(id); return i < 0 ? Infinity : i; };
+  return [...list].sort((a, b) => (at(a.id) - at(b.id)) || (a.org || a.contact || '').localeCompare(b.org || b.contact || ''));
+}
 function adminPartnersBox() {
-  const all = ((S.inq && S.inq.partners) || []).filter(x => ptStatus(x) === PT_ACTIVE)
-    .sort((a, b) => (a.org || a.contact || '').localeCompare(b.org || b.contact || ''));
+  const all = ptOrdered(((S.inq && S.inq.partners) || []).filter(x => ptStatus(x) === PT_ACTIVE));
   const shares = pvShares();
   const row = x => {
     const mine = shares.filter(y => y.partnerId === x.id), byCo = {};
@@ -706,14 +711,14 @@ function adminPartnersBox() {
     const seen = Object.keys(byCo).sort().map(c => { const w = byCo[c].find(y => !y.student), n = byCo[c].filter(y => y.student).length;
       return c + ' (' + (w ? w.level.replace(' progress', '') : n + ' student' + (n === 1 ? '' : 's')) + ')'; });
     const bits = [seen.join(' · ') || 'Nothing shared yet', !ptLogins(x).length ? 'nobody can sign in yet' : '', ptDue(x) ? fuText(x.followUp) : ''].filter(Boolean), nNew = pmNew(x.id);
-    return `<li class="inq-row" data-act="ptOpen" data-id="${esc(x.id)}">
+    return `<li class="inq-row" data-act="ptOpen" data-id="${esc(x.id)}" data-ptid="${esc(x.id)}">${all.length > 1 ? `<span class="ai-grip pt-grip" data-ptgrip title="Drag to reorder" aria-label="Drag to reorder">${ICONS.grip}</span>` : ''}
       <span class="inq-ic" title="${esc(x.type || 'Partner')}">${PT_ICON}</span>
       <span class="inq-main"><span class="inq-name">${esc(x.org || x.contact || 'No name')}${x.pending ? PENDING_TAG : ''}${nNew ? ` <span class="pm-new">${nNew} new</span>` : ''}</span>
         <span class="inq-sub">${bits.map(esc).join(' · ')}</span></span></li>`;
   };
   return `<section class="box admin-partners">
     ${adminHead('Partners', '<button class="add-plus small-plus" data-act="ptNewDirect" title="Add an active partner" aria-label="Add an active partner">+</button>')}
-    ${!S.inq ? '<p class="empty">Loading…</p>' : all.length ? `<ul class="checks inq-list">${all.map(row).join('')}</ul>`
+    ${!S.inq ? '<p class="empty">Loading…</p>' : all.length ? `<ul class="checks inq-list pt-list">${all.map(row).join('')}</ul>`
       : '<p class="empty">No active partners yet. Tap + to add one, or change an inquiry’s status to Active partner/advertiser.</p>'}
   </section>`;
 }
@@ -785,13 +790,24 @@ const pvEmailOf = s => String((emPerson(s) || {}).email || s.email || '').trim()
 const pvIsStudent = (x, s) => !!x.student && (x.student === s.name || (!!x.email && x.email === pvEmailOf(s)));
 const pvCohortShares = key => pvShares().filter(x => x.cohort === key);
 // Course Details → Partners: who sees the whole cohort (and how many single students are shared).
+// Course Details → Partners. Not shared: the share icon + "Not shared" (opens Share progress). Shared: one line per
+// partner, [speech icon] their name (+ "· 2 students" when they only see some): the icon opens your messages with them
+// about this cohort, the name opens Share progress (their level, Stop sharing). The "Partners" label adds another
+// partner. New messages from them: a line under theirs ("1 new message").
+const PM_ICON = '<svg viewBox="0 0 24 24"><path d="M16 9.6c3.3 0 6 2.2 6 5 0 1.3-.6 2.5-1.6 3.4l.9 2.8-3.1-1.4c-.7.2-1.4.3-2.2.3-3.3 0-6-2.2-6-5s2.7-5.1 6-5.1z" style="fill:currentColor;stroke:none"/><path d="M10 3.4c4.4 0 8 2.9 8 6.5s-3.6 6.5-8 6.5c-1 0-2-.1-2.9-.4L3 17.8l1.3-3.6C2.9 13 2 11.5 2 9.9c0-3.6 3.6-6.5 8-6.5z" style="fill:var(--paper)"/><circle cx="6.6" cy="9.9" r="1.1" style="fill:currentColor;stroke:none"/><circle cx="10" cy="9.9" r="1.1" style="fill:currentColor;stroke:none"/><circle cx="13.4" cy="9.9" r="1.1" style="fill:currentColor;stroke:none"/></svg>'; // (two speech bubbles, like the partner site's)
+function pvInfoLabel() {
+  return pvCohortShares(S.cohortKey).length ? '<button class="pv-label" data-act="pvOpen" data-more="1" title="Share this cohort with another partner">Partners</button>' : 'Partners';
+}
 function pvInfoValue() {
-  const all = pvCohortShares(S.cohortKey), whole = all.filter(x => !x.student), one = all.length - whole.length;
-  const words = whole.length === 1 ? `${esc(pvOrg(whole[0]))} · ${esc(whole[0].level)}` : whole.length ? `${whole.length} partners` : '';
-  const ones = one ? `${one} student${one === 1 ? '' : 's'}` : '';
-  const pids = [...new Set(all.map(x => x.partnerId))], nNew = pids.reduce((t, pid) => t + pmNew(pid, S.cohortKey), 0);
-  const msgs = pids.length ? ` <button class="cell-link pm-row" data-act="pmOpen" ${pids.length === 1 ? `data-pid="${esc(pids[0])}"` : ''} data-cohort="${esc(S.cohortKey)}" title="Messages with ${pids.length === 1 ? esc(pvOrg(all[0])) : 'partners'}">· Messages${nNew ? ` · <b class="pm-new">${nNew} new</b>` : ''}</button>` : '';
-  return `<button class="cell-link pv-row" data-act="pvOpen" title="Share this cohort’s progress with a partner">${PV_ICON}<span>${[words, ones].filter(Boolean).join(' · ') || 'Not shared'}</span></button>${msgs}`;
+  const all = pvCohortShares(S.cohortKey);
+  if (!all.length) return `<button class="cell-link pv-row" data-act="pvOpen" title="Share this cohort’s progress with a partner">${PV_ICON}<span>Not shared</span></button>`;
+  const pids = [...new Set(all.map(x => x.partnerId))];
+  return `<span class="pv-lines">${pids.map(pid => {
+    const mine = all.filter(x => x.partnerId === pid), whole = mine.some(x => !x.student), ones = mine.filter(x => x.student).length;
+    const org = pvOrg(mine[0]), nNew = pmNew(pid, S.cohortKey);
+    return `<span class="pv-line-c"><button class="pv-chat" data-act="pmOpen" data-pid="${esc(pid)}" data-cohort="${esc(S.cohortKey)}" title="Messages with ${esc(org)}" aria-label="Messages with ${esc(org)}">${PM_ICON}</button><button class="cell-link pv-name" data-act="pvOpen" title="${esc(org)}: what they see, or stop sharing">${esc(org)}${whole ? '' : ` · ${ones} student${ones === 1 ? '' : 's'}`}</button></span>${nNew
+      ? `<button class="cell-link pv-newmsg" data-act="pmOpen" data-pid="${esc(pid)}" data-cohort="${esc(S.cohortKey)}">${nNew} new message${nNew === 1 ? '' : 's'}</button>` : ''}`;
+  }).join('')}</span>`;
 }
 // The share icon in a student's pop-up (filled in once a partner sees them, by themselves or with the whole cohort).
 function pvBtn(s) {
@@ -813,8 +829,7 @@ function pvModal() {
   const whole = s ? all.filter(x => !x.student) : [], singles = s ? [] : all.filter(x => x.student);
   const taken = new Set(mine.map(x => x.partnerId));
   // (only Active partner/advertiser partners can be picked)
-  const parts = pvPartners().filter(p => !taken.has(p.id) && ptStatus(p) === PT_ACTIVE)
-    .sort((a, b) => (a.org || a.contact).localeCompare(b.org || b.contact));
+  const parts = ptOrdered(pvPartners().filter(p => !taken.has(p.id) && ptStatus(p) === PT_ACTIVE));
   const pid = S.drafts['pv-partner'] || '', pick = parts.find(p => p.id === pid), lv = S.drafts['pv-level'] || '';
   return `<div class="overlay" data-act="pvClose"><div class="modal small-modal pv-modal" data-stop>
     <div class="modal-head"><h2>Share progress<span class="pv-sub">${s ? esc(s.name) : esc(S.cohortKey) + ' · whole cohort'}</span></h2><button class="x big" data-act="pvClose" aria-label="Close">×</button></div>
@@ -1634,7 +1649,7 @@ async function pvSave(share, done) {
 }
 async function adminAct(a, el = {}, e) {
   if (/^pm[A-Z]/.test(a) && await pmAct(a, el)) return true;
-  if (a === 'pvOpen') { S.pvEd = { sid: (el.dataset || {}).sid || null, busy: false }; S.drafts['pv-partner'] = ''; S.drafts['pv-level'] = ''; pvShares(); pvPartners(); render(); return true; }
+  if (a === 'pvOpen') { S.pvEd = { sid: (el.dataset || {}).sid || null, busy: false, more: !!(el.dataset || {}).more }; S.drafts['pv-partner'] = ''; S.drafts['pv-level'] = ''; pvShares(); pvPartners(); render(); return true; }
   if (a === 'pvClose') { if (S.pvEd && !S.pvEd.busy) { S.pvEd = null; render(); } return true; }
   if (a === 'pvMore') { S.pvEd.more = !S.pvEd.more; render(); return true; }
   if (a === 'pvNewCancel') { S.pvEd.newP = false; render(); return true; }
@@ -2127,6 +2142,41 @@ document.addEventListener('pointerdown', e => {
   document.addEventListener('pointermove', move);
   document.addEventListener('pointerup', up);
 });
+
+// Partners box: drag a partner by its grip to move it up or down; the order is saved (meta/admin.partnerOrder).
+let ptDragEnd = 0;
+document.addEventListener('pointerdown', e => {
+  const grip = e.target.closest && e.target.closest('[data-ptgrip]');
+  if (!grip) return;
+  e.preventDefault();
+  const row = grip.closest('li'), list = row.parentElement;
+  S.dragging = { type: 'partners' }; // (no redraws mid-drag)
+  row.classList.add('moving');
+  const move = ev => {
+    const after = [...list.children].find(c => c !== row && ev.clientY < c.getBoundingClientRect().top + c.offsetHeight / 2);
+    if (after) { if (after !== row.nextSibling) list.insertBefore(row, after); } else if (list.lastElementChild !== row) list.appendChild(row);
+  };
+  const up = async () => {
+    document.removeEventListener('pointermove', move);
+    document.removeEventListener('pointerup', up);
+    row.classList.remove('moving');
+    ptDragEnd = Date.now();
+    const ids = [...list.querySelectorAll('[data-ptid]')].map(c => c.dataset.ptid);
+    const old = (S.admin && S.admin.partnerOrder) || [];
+    S.dragging = null;
+    if (ids.join() === old.filter(id => ids.includes(id)).join() && old.length >= ids.length) { render(); return; }
+    const order = [...ids, ...old.filter(id => !ids.includes(id))]; // (keeps the spot of anyone not on the list right now)
+    S.admin = { ...(S.admin || {}), partnerOrder: order };
+    render();
+    try { await Store.set('meta/admin', { partnerOrder: order }); } catch (err) { toast('Couldn’t save the order. Try again.'); }
+  };
+  document.addEventListener('pointermove', move);
+  document.addEventListener('pointerup', up);
+});
+// (the grip, or the end of a drag, never opens the partner)
+document.addEventListener('click', e => {
+  if ((e.target.closest && e.target.closest('[data-ptgrip]')) || Date.now() - ptDragEnd < 400) { e.preventDefault(); e.stopPropagation(); }
+}, true);
 
 // Links window: drag a link by its grip to move it (mouse or finger).
 document.addEventListener('pointerdown', e => {
