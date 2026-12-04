@@ -198,7 +198,7 @@ const Sheets = (() => {
     evalLinks: key => call('evalLinks', { cohort: key }).then(o => o.links), // { peer, feedback }: the eval.html link codes
     setPortalStatus: (key, student, status, todo) => call('setPortalStatus', { cohort: key, name: student.name, email: student.email, status, todo }), // { status }
     dropStudent: (key, student, drop) => call('dropStudent', { cohort: key, name: student.name, email: student.email, ...drop }), // { line, docUrl, warnings }
-    reviewSignups: key => call('reviewSignups', { cohort: key }), // { rows: [{ row, name, email, dates: [iso], question, questionAt, shot, reviewed }] }
+    reviewSignups: key => call('reviewSignups', { cohort: key }), // { rows: [{ row, name, email, dates: [iso], question, questionAt, shot, reviewed }] } (2027: questions: [{ date, question, shot, at, reviewed, row }] instead)
     setReviewReviewed: (key, row, email, on) => call('setReviewReviewed', { cohort: key, row, email, on }), // { reviewed }
     submissionFolder: (key, student, email) => call('submissionFolder', { cohort: key, name: student.name, email }), // { url } ('' = none yet)
     changeStudent: (key, student, ch) => call('changeStudent', { cohort: key, name: student.name, newName: ch.name, newEmail: ch.email }), // { name, email, warnings }
@@ -397,9 +397,13 @@ function sampleSheets() {
     async reviewSignups() { // sample: a few of the pretend students on the next review dates, two with questions
       const dates = ((S.sheet && S.sheet.info && S.sheet.info.reviews) || []).filter(v => /^\d{4}-\d{2}-\d{2}$/.test(v)).sort();
       const names = ((S.sheet && S.sheet.students) || []).map(x => x.name).slice(0, 9);
+      // (the 2027 shape: each question has its session date and its own row; student 1 sent two for the same session)
+      const up = dates.filter(d => d >= new Date().toISOString().slice(0, 10)), d0 = up[0] || dates[0] || '', d1 = up[1] || d0;
+      const qsFor = i => i === 1 ? [{ date: d0, question: 'Can we go over the difference between the primary and secondary assessment?', shot: '', at: '2026-11-28T09:15', reviewed: false, row: 101 },
+          { date: d0, question: 'Also: when do we use a nasal cannula vs. a non-rebreather?', shot: '', at: '2026-11-29T18:40', reviewed: false, row: 102 }]
+        : i === 4 ? [{ date: d1, question: 'Pediatric vitals ranges', shot: 'https://drive.google.com/', at: '2026-11-28T09:20', reviewed: false, row: 103 }] : [];
       return wait({ rows: names.map((name, i) => ({ row: i + 2, name, email: 'student' + i + '@example.com', dates: dates.filter((d, j) => (i + j) % 3 !== 0).slice(0, 3),
-        question: i === 1 ? 'Can we go over the difference between the primary and secondary assessment?' : i === 4 ? 'Pediatric vitals ranges' : '', questionAt: i === 1 || i === 4 ? '2026-11-28T09:15' : '',
-        shot: i === 4 ? 'https://drive.google.com/' : '', reviewed: false })) });
+        questions: qsFor(i) })) });
     },
     async setReviewReviewed(key, row, email, on) { console.log('Sample mode: Reviewed', on, 'for row', row); return wait({ reviewed: on }); },
     async submissionFolder(key, student) { console.log('Sample mode: submissions folder for', student.name); return wait({ url: 'https://drive.google.com/drive/folders/sample' }); },

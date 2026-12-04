@@ -1439,11 +1439,23 @@ function revLoad(force) {
   Sheets.reviewSignups(key).then(o => { r.rows = o.rows || []; r.loading = false; r.err = ''; revKeep(key, r.rows); if (S.rev === r) render(); })
     .catch(err => { r.loading = false; if (!r.rows) r.err = err.message || String(err); if (S.rev === r) render(); });
 }
+// Every question, one per item: { x (the student's sign-up row), q { date, question, shot, at, reviewed, row } }.
+// 2027 portal: students pick a session for each question and can send several (x.questions, each its own sheet row);
+// before that it was one question per student on their sign-up row (no date: it goes with their next session).
+function revQuestions(r) {
+  const out = [];
+  ((r && r.rows) || []).forEach(x => {
+    const list = Array.isArray(x.questions) ? x.questions
+      : (x.question || x.shot) ? [{ date: '', question: x.question, shot: x.shot, at: x.questionAt, reviewed: x.reviewed, row: x.row }] : [];
+    list.forEach(q => out.push({ x, q }));
+  });
+  return out;
+}
 // Questions not ticked Reviewed yet (for the Course Details row), from the kept sign-ups; reads them in the background.
 function revWaiting() {
   if (!(cohortInfo().reviews || []).length) return 0;
   revLoad(false);
-  return ((S.rev && S.rev.rows) || []).filter(x => (x.question || x.shot) && !x.reviewed).length;
+  return revQuestions(S.rev).filter(({ q }) => !q.reviewed).length;
 }
 // Review session assessment (cohorts with roster column AE): after a session, each student signed up for it is either
 // Completed (ticks AE: counts for clinical clearance) or Didn't attend (cohorts/<key>/reviewAttend/<date> { sid: 'absent' }).
@@ -1490,15 +1502,19 @@ function reviewBox() {
   const first = cohortInfo().firstDay, early = isIsoDate(first) ? dates.filter(d => d < first).length : 0;
   const warn = early ? `<p class="rv-warn">${early} date${early === 1 ? ' is' : 's are'} before orientation. Check the year in the sheet.</p>` : '';
   const up = dates.filter(d => d >= today), past = dates.filter(d => d < today).reverse();
-  // Each question goes with the asker's next session; not signed up for one = the next session (tagged), so none get lost.
+  // Each question goes with the session the student picked for it. (Older ones without a date: their next session;
+  // not signed up for one = the next session.) "not signed up" = they aren't signed up for the session it's under.
   const home = up[0] || past[0];
-  const qs = r.rows.filter(x => x.question || x.shot).map(x => { const next = x.dates.filter(d => up.includes(d)).sort()[0]; /* (a date since taken off the list doesn't count) */ return { x, d: next || home, loose: !next }; });
-  const qFor = d => qs.filter(q => q.d === d).sort((a, b) => String(b.x.questionAt).localeCompare(String(a.x.questionAt)));
-  const qLi = ({ x, loose }) => `<li class="${x.reviewed ? 'done' : ''}"><label>${circle(x.reviewed, `data-act="revRev" data-row="${x.row}"`)}<span>
-      <b>${esc(x.name || x.email)}</b>${x.questionAt ? ` <span class="muted small">${esc(shortDate(String(x.questionAt).slice(0, 10)))}</span>` : ''}${loose ? ' <em class="tag-soft">not signed up</em>' : ''}
-      ${x.question ? `<span class="rv-q">${esc(x.question)}</span>` : ''}${x.shot ? ` <a class="rv-shot" href="${esc(x.shot)}" target="_blank" rel="noopener">Screenshot ↗</a>` : ''}</span></label></li>`;
+  const qs = revQuestions(r).map(({ x, q }) => {
+    const d = q.date && dates.includes(q.date) ? q.date : (x.dates.filter(v => up.includes(v)).sort()[0] || home); /* (a date since taken off the list doesn't count) */
+    return { x, q, d, loose: !x.dates.includes(d) };
+  });
+  const qFor = d => qs.filter(y => y.d === d).sort((a, b) => String(b.q.at).localeCompare(String(a.q.at)));
+  const qLi = ({ x, q, loose }) => `<li class="${q.reviewed ? 'done' : ''}"><label>${circle(q.reviewed, `data-act="revRev" data-row="${q.row}"`)}<span>
+      <b>${esc(x.name || x.email)}</b>${q.at ? ` <span class="muted small">${esc(shortDate(String(q.at).slice(0, 10)))}</span>` : ''}${loose ? ' <em class="tag-soft">not signed up</em>' : ''}
+      ${q.question ? `<span class="rv-q">${esc(q.question)}</span>` : ''}${q.shot ? ` <a class="rv-shot" href="${esc(q.shot)}" target="_blank" rel="noopener">Screenshot ↗</a>` : ''}</span></label></li>`;
   const dateLi = d => {
-    const list = who(d), q = qFor(d), todo = q.filter(y => !y.x.reviewed), done = q.filter(y => y.x.reviewed), open = r.open[d], any = list.length || q.length;
+    const list = who(d), q = qFor(d), todo = q.filter(y => !y.q.reviewed), done = q.filter(y => y.q.reviewed), open = r.open[d], any = list.length || q.length;
     return `<li class="rv-date ${open ? 'open' : ''}"><button class="rv-line" data-act="revOpen" data-d="${d}" aria-expanded="${!!open}" ${any ? '' : 'disabled'}>
       <span class="rv-day">${esc(revDay(d))}${d === today ? ' <em class="tag-soft">today</em>' : ''}</span>
       <span class="rv-n"><b>${list.length}</b> signed up${d < today && revToCheck(d).length ? ` · <span class="rv-qn">${revToCheck(d).length} to check off</span>` : ''}${todo.length ? ` · <span class="rv-qn">${todo.length} question${todo.length === 1 ? '' : 's'}</span>` : ''}</span>${any ? '<span class="rv-caret">▸</span>' : ''}</button>
@@ -4602,10 +4618,13 @@ async function act(a, el = {}, e) {
       case 'revOpen': if (S.rev) { S.rev.open[d.d] = !S.rev.open[d.d]; render(); } break;
       case 'revFold': if (S.rev) { S.rev.open[d.k] = !S.rev.open[d.k]; render(); } break; // Past / Reviewed
       case 'revRev': {
-        const x = S.rev && (S.rev.rows || []).find(y => String(y.row) === String(d.row)); if (!x) break;
-        const on = !x.reviewed; x.reviewed = on; render();
-        try { await Sheets.setReviewReviewed(S.cohortKey, x.row, x.email, on); revKeep(S.cohortKey, S.rev.rows); }
-        catch (err) { x.reviewed = !on; render(); toast('Couldn’t save the tick: ' + (err.message || err)); }
+        // (the question's own sheet row; an older one-per-student question lives on the student's row)
+        const hit = revQuestions(S.rev).find(({ q }) => String(q.row) === String(d.row)); if (!hit) break;
+        const { x, q } = hit, legacy = !Array.isArray(x.questions);
+        const set = v => { q.reviewed = v; if (legacy) x.reviewed = v; };
+        const on = !q.reviewed; set(on); render();
+        try { await Sheets.setReviewReviewed(S.cohortKey, q.row, x.email, on); revKeep(S.cohortKey, S.rev.rows); }
+        catch (err) { set(!on); render(); toast('Couldn’t save the tick: ' + (err.message || err)); }
         break;
       }
       case 'setupShow': S.setupShow = S.setupShow === S.cohortKey ? null : S.cohortKey; render(); break; // a finished checklist, opened for a look
