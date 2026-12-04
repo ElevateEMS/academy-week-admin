@@ -400,8 +400,27 @@ async function seedEmailExtras() {
 // "Spring 2027" → 2027.0, "Summer 2027" → 2027.33, "Fall 2027" → 2027.67. Test/QA/Custom ones aren't real classes.
 const SEASONS = { winter: 0, spring: 0.1, summer: 0.4, fall: 0.7, autumn: 0.7 };
 function cohortRank(key) {
+  // Course Details' Season + Year first ("Hatzalah Spring 2027" → Spring 2027); Custom = not a regular class.
+  const meta = cohortMeta(key), ms = String(meta.season || '').toLowerCase(), my = Number(meta.year);
+  if (ms === 'custom') return null;
+  if (SEASONS[ms] != null && my) return my + SEASONS[ms];
   const m = String(key).match(/^(winter|spring|summer|fall|autumn)\s+(\d{4})$/i);
   return m ? Number(m[2]) + SEASONS[m[1].toLowerCase()] : null;
+}
+// Each cohort's Season, Year and Display name (Course Details), all in one doc: meta/cohorts { "<key>": { season, year, display } }.
+// The key (the name it was made with) never changes; the display name is what shows here, in the Student Hub and on the partner site.
+const COHORT_SEASONS = ['Spring', 'Summer', 'Fall', 'Custom'];
+const cohortMeta = key => ((S.cohortMeta || {})[key]) || {};
+const cname = (key = S.cohortKey) => String(cohortMeta(key).display || '').trim() || key || '';
+// What the name says: "Hatzalah Spring 2027" → Spring, 2027 (no season word = Custom).
+function guessSeason(key) {
+  const m = String(key).match(/\b(spring|summer|fall)\b/i), y = String(key).match(/\b(20\d\d)\b/);
+  return { season: m ? m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() : 'Custom', year: y ? y[1] : '' };
+}
+// Season · Year for the Course Details box ("Spring 2027", "Custom · 2027").
+function seasonText(key = S.cohortKey) {
+  const meta = cohortMeta(key), g = guessSeason(key), season = meta.season || g.season, year = meta.year || g.year;
+  return season === 'Custom' ? 'Custom' + (year ? ' · ' + year : '') : [season, year].filter(Boolean).join(' ');
 }
 function prevCohort(key = S.cohortKey) {
   const me = cohortRank(key);
@@ -554,6 +573,7 @@ Store.onUser(async user => {
   S.cohortsLoaded = false;
   if (!user) { clearSheetCopies(); render(); return; }
   unwatchGlobal.push(Store.watch('meta/settings', d => { S.settings = d; applyTheme(); render(); }));
+  unwatchGlobal.push(Store.watch('meta/cohorts', d => { S.cohortMeta = d || {}; render(); })); // Season, Year, Display name
   unwatchGlobal.push(Store.watch('shopping', list => { S.shopping = list; render(); }));
   unwatchGlobal.push(Store.watch('updates', list => { S.updates = list; render(); }));
   unwatchGlobal.push(Store.watch('scenarios', list => { S.scenDocs = Object.fromEntries(list.map(d => [d.id, d])); S.scenDocsAt = Date.now(); render(); }));
@@ -813,11 +833,11 @@ function sectionSwitch() {
 function cohortNav() {
   if (!S.cohortKey) return '';
   const { prev, next } = cohortSteps(), here = COHORT_VIEWS.includes(S.view);
-  const step = (k, dir) => k ? `<button class="cohort-step" data-act="cohortStep" data-k="${esc(k)}" title="${esc(k)}" aria-label="${dir}: ${esc(k)}">${dir === 'Previous' ? '‹' : '›'}</button>`
+  const step = (k, dir) => k ? `<button class="cohort-step" data-act="cohortStep" data-k="${esc(k)}" title="${esc(cname(k))}" aria-label="${dir}: ${esc(cname(k))}">${dir === 'Previous' ? '‹' : '›'}</button>`
     : `<span class="cohort-step off" aria-hidden="true">${dir === 'Previous' ? '‹' : '›'}</span>`;
   return `<div class="cohort-nav ${here ? 'here' : ''}">${step(prev, 'Previous')}
-    ${here ? `<span class="cohort-name static">${esc(S.cohortKey)}</span>`
-      : `<button class="cohort-name" data-act="cohortOpenHere">${esc(S.cohortKey)}</button>`}${step(next, 'Next')}</div>`;
+    ${here ? `<span class="cohort-name static">${esc(cname())}</span>`
+      : `<button class="cohort-name" data-act="cohortOpenHere">${esc(cname())}</button>`}${step(next, 'Next')}</div>`;
 }
 
 function shell() {
@@ -948,7 +968,7 @@ function phLinksModal() {
   </div></div>`;
 }
 function menu() {
-  const opt = c => `<option value="${esc(c.key)}" ${c.key === S.cohortKey ? 'selected' : ''}>${esc(c.key)}${c.status && !/active/i.test(c.status) ? ' (' + esc(c.status) + ')' : ''}</option>`;
+  const opt = c => `<option value="${esc(c.key)}" ${c.key === S.cohortKey ? 'selected' : ''}>${esc(cname(c.key))}${c.status && !/active/i.test(c.status) ? ' (' + esc(c.status) + ')' : ''}</option>`;
   const main = S.cohorts.filter(c => !isOldCohort(c));
   const old = S.cohorts.filter(isOldCohort);
   const shownOld = S.showOld ? old : old.filter(c => c.key === S.cohortKey); // the one you're on always shows
@@ -1379,6 +1399,7 @@ function infoBox() {
   const dropped = students().filter(x => x.out).length + S.sheet.students.filter(x => /^blocked$/i.test(x.status)).length + (S.sheet.dropped || []).length;
   const row = (label, val) => `<div class="info-row"><span>${label}</span><b>${val}</b></div>`;
   return `<div class="info-rows">
+    ${row('Season', esc(seasonText()))}
     ${row('Orientation', isIsoDate(i.firstDay) ? ph(date(i.firstDay) + ' · ' + esc(x.orientTime), esc(revDay(i.firstDay)) + (x.orientTime ? ' · ' + esc(shortT(x.orientTime)) : '')) : date(i.firstDay))}
     ${row('Full CPR course', ph((isIsoDate(i.cpr) && isIsoDate(i.firstDay) && i.cpr.slice(0, 4) === i.firstDay.slice(0, 4) // (same year as orientation: no year, so it fits on one line)
       ? esc(parseIso(i.cpr).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })) : date(i.cpr)) + (isIsoDate(i.cpr) && x.cprTime ? ' · ' + esc(x.cprTime) : ''),
@@ -1396,8 +1417,8 @@ function infoBox() {
     ${row(pvInfoLabel(), pvInfoValue())}
   </div>
   <div class="info-links">
-    ${S.sheet.folderUrl ? `<a class="btn small" href="${esc(S.sheet.folderUrl)}" target="_blank" rel="noopener" data-name="${esc(S.cohortKey)} Folder"><span class="off-phone">Cohort folder</span><span class="on-phone">Folder</span> ↗</a>` : ''}
-    ${S.sheet.sheetUrl ? `<a class="btn small" href="${esc(S.sheet.sheetUrl)}" target="_blank" rel="noopener" data-name="${esc(S.cohortKey)} Sheet"><span class="off-phone">Cohort sheet</span><span class="on-phone">Sheet</span> ↗</a>` : ''}
+    ${S.sheet.folderUrl ? `<a class="btn small" href="${esc(S.sheet.folderUrl)}" target="_blank" rel="noopener" data-name="${esc(cname())} Folder"><span class="off-phone">Cohort folder</span><span class="on-phone">Folder</span> ↗</a>` : ''}
+    ${S.sheet.sheetUrl ? `<a class="btn small" href="${esc(S.sheet.sheetUrl)}" target="_blank" rel="noopener" data-name="${esc(cname())} Sheet"><span class="off-phone">Cohort sheet</span><span class="on-phone">Sheet</span> ↗</a>` : ''}
     ${exportBtn('small')}
   </div>`;
 }
@@ -2006,7 +2027,7 @@ function docPageHtml() {
   const box = x => `<li><span class="d-box">${x.on ? '✓' : ''}</span><span>${esc(x.text)}</span></li>`;
   const list = sec => `<ul>${docItems(sec).map(box).join('')}</ul>`;
   return `<section class="d-page">
-    <h1>${esc(S.cohortKey)} Documentation Checklist</h1>
+    <h1>${esc(cname())} Documentation Checklist</h1>
     <p class="d-sub">2 copies of each - External hard drive and Admin Google Drive<br><em>Note: physical copies received at Academy Week stay in Course Binder</em></p>
     <table class="d-table"><tr>
       <td><h2>Records for the Class</h2>${list('class')}</td>
@@ -2291,6 +2312,8 @@ function newCohortModal() {
       ${nc.info ? `<div class="cf-info-pop">
         <p>This adds it to the config sheet, and the Student Hub makes its folder, Ride Along Agreements, Clinical Tracking and Student Roster sheets, the same as typing it into the sheet yourself (which still works too). It starts as <b>Upcoming</b>, so students can’t log in until you make it Active.</p>
         <p>Course details are optional. They go into the new cohort’s sheet, and you can fill them in later on the Course page.</p></div>` : ''}
+      <p class="muted small cf-note">Season and Year set the pricing, the late-enrollment wording and the order. The display name is what students and partners see (you can change it later).</p>
+      ${nameFields('nc-', nc)}
       <p class="mini-head cf-divider">Course details</p>
       ${courseFields('nc-', nc)}
       ${nc.err ? `<div class="alert">${esc(nc.err)}</div>` : ''}
@@ -2299,6 +2322,19 @@ function newCohortModal() {
       <button class="btn primary" data-act="newCohortCreate" ${nc.busy ? 'disabled' : ''}>${nc.busy ? 'Creating…' : 'Create cohort'}</button></div>
   </div></div>`;
 }
+
+// Season, Year and Display name (top of New Cohort and Edit Course Details). Saved in meta/cohorts, not the sheet.
+function nameFields(prefix, form) {
+  const dis = form.busy ? 'disabled' : '', v = k => esc(S.drafts[prefix + k] || '');
+  return `<div class="course-fields">
+    <div class="cf-row"><span>Season</span><div class="cf-date-time"><select id="${prefix}season" data-draft="${prefix}season" ${dis}>${prefix === 'nc-' ? '<option value="">From the name</option>' : ''}${COHORT_SEASONS.map(x => `<option ${S.drafts[prefix + 'season'] === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
+      <input id="${prefix}year" class="cf-time" data-draft="${prefix}year" value="${v('year')}" placeholder="Year" inputmode="numeric" maxlength="4" aria-label="Year" autocomplete="off" ${dis}></div></div>
+    <div class="cf-row"><span>Display name</span><input id="${prefix}display" data-draft="${prefix}display" value="${v('display')}" placeholder="${prefix === 'nc-' ? 'Same as the name' : esc(cname())}" autocomplete="off" ${dis}></div>
+  </div>`;
+}
+// (season '' = "From the name": New Cohort guesses it when you create it)
+const nameValues = prefix => ({ season: COHORT_SEASONS.includes(S.drafts[prefix + 'season']) ? S.drafts[prefix + 'season'] : '',
+  year: String(S.drafts[prefix + 'year'] || '').replace(/\D/g, '').slice(0, 4), display: String(S.drafts[prefix + 'display'] || '').replace(/\s+/g, ' ').trim() });
 
 // Course details: the cohort sheet's settings box (AG5:AG34), typed here instead of in the sheet.
 // prefix = 'ie-' (Course Details pencil) or 'nc-' (New Cohort); form.reviews = review dates (yyyy-MM-dd).
@@ -2340,7 +2376,8 @@ function courseValues(prefix) {
   out.reviews = [...courseForm(prefix).reviews];
   return out;
 }
-const clearCourseDrafts = prefix => { COURSE_FIELDS.forEach(([k]) => delete S.drafts[prefix + k]); EXTRA_KEYS.forEach(k => delete S.drafts[prefix + k]); };
+const clearCourseDrafts = prefix => { COURSE_FIELDS.forEach(([k]) => delete S.drafts[prefix + k]); EXTRA_KEYS.forEach(k => delete S.drafts[prefix + k]);
+  ['season', 'year', 'display'].forEach(k => delete S.drafts[prefix + k]); };
 const fillExtraDrafts = (prefix, doc) => { const x = courseExtra(doc); EXTRA_KEYS.forEach(k => { S.drafts[prefix + k] = x[k] || ''; }); };
 // What's typed in the four app-kept boxes (a cleared orientation time goes back to 11:00 AM).
 const extraValues = prefix => Object.fromEntries(EXTRA_KEYS.map(k => [k, String(S.drafts[prefix + k] ?? '').trim()]));
@@ -2350,7 +2387,9 @@ function infoEditModal() {
   return `<div class="overlay" data-act="infoEditClose"><div class="modal small-modal cf-modal" data-stop>
     <div class="modal-head"><h2>Edit Course Details</h2>${f.busy ? '' : '<button class="x big" data-act="infoEditClose" aria-label="Close">×</button>'}</div>
     <div class="modal-body pad-top" data-keep-scroll="infoEdit">
-      <p class="muted small">Saving writes these into ${esc(S.cohortKey)}’s cohort sheet (the settings box on the Student Roster tab), the same as typing them there. Students see the new dates in the Student Hub right away. Leave one blank to show TBD.</p>
+      <p class="muted small">Saving writes these into ${esc(cname())}’s cohort sheet (the settings box on the Student Roster tab), the same as typing them there. Students see the new dates in the Student Hub right away. Leave one blank to show TBD.</p>
+      ${nameFields('ie-', f)}
+      <p class="mini-head cf-divider">Course details</p>
       ${courseFields('ie-', f)}
       ${f.err ? `<div class="alert">${esc(f.err)}</div>` : ''}
     </div>
@@ -2392,7 +2431,7 @@ function bagModal() {
       <h2>Bag Check · ${dayName(n)}</h2>
       <button class="x big" data-act="closeBag" aria-label="Close">×</button>
     </div>
-    <div class="bags-in-use"><span>Bags in use for ${esc(S.cohortKey)}:</span>
+    <div class="bags-in-use"><span>Bags in use for ${esc(cname())}:</span>
       ${all.map(b => `<button class="chip ${inUse.includes(b) ? 'on' : ''}" data-act="toggleBagUse" data-b="${b}">Bag ${b}</button>`).join('')}</div>
     ${inUse.length ? `<div class="bag-tabs">${inUse.map(b => `<button class="bag-tab ${b === tab ? 'on' : ''}" data-act="bagTab" data-b="${b}">Bag ${b}${bagDone(n, b) ? ' ✓' : ''}</button>`).join('')}</div>
     <div class="modal-body" data-keep-scroll="bag">
@@ -2657,7 +2696,7 @@ function candSections(r) {
   const days = (S.kdCohorts || []).filter(x => !isTestCohort(x.key) && isIsoDate(x.academyStart)).map(x => ({ key: x.key, day: examDay(x.key) })).filter(x => x.day >= todayIso() || x.key === S.cohortKey);
   const typed = c.typedDate, closest = typed && r.priv ? days.slice().sort((a, b) => Math.abs(parseIso(a.day) - parseIso(typed)) - Math.abs(parseIso(b.day) - parseIso(typed)))[0] : null;
   const where = `<div class="cand-card cand-where"><h3>Exam</h3>
-      <p>${r.priv ? '<b>Private exam</b>' : `<b>${esc(S.cohortKey)} Academy Week</b>${examDay(S.cohortKey) ? ' · ' + esc(monthDay(examDay(S.cohortKey))) : ''}`}${typed ? ` <span class="muted small">· they typed ${esc(monthDay(typed))}${c.examType ? ' (' + esc(c.examType) + ')' : ''}</span>` : ''}</p>
+      <p>${r.priv ? '<b>Private exam</b>' : `<b>${esc(cname())} Academy Week</b>${examDay(S.cohortKey) ? ' · ' + esc(monthDay(examDay(S.cohortKey))) : ''}`}${typed ? ` <span class="muted small">· they typed ${esc(monthDay(typed))}${c.examType ? ' (' + esc(c.examType) + ')' : ''}</span>` : ''}</p>
       ${closest && /academy/i.test(c.examType || '') ? `<p class="cand-hint">Closest Academy Week exam: <b>${esc(closest.key)} · ${esc(monthDay(closest.day))}</b> <button class="btn tiny" data-act="candMove" data-row="${r.row}" data-to="${esc(closest.key)}">Move there</button></p>` : ''}
       <label class="cand-f cand-move"><span>Move to</span><select data-change="candMoveSel" data-row="${r.row}"><option value="">Pick…</option>
         ${days.filter(x => r.priv || x.key !== S.cohortKey).map(x => `<option value="${esc(x.key)}">${esc(x.key)} Academy Week · ${esc(monthDay(x.day))}</option>`).join('')}
@@ -3457,7 +3496,7 @@ function renameModal() {
   if (S.renameConfirm) return `<div class="overlay" data-act="renameBack"><div class="modal confirm rename-modal" data-stop>
     <div class="modal-head"><h2>Move to ${esc(toKey)}?</h2><button class="x big" data-act="renameBack" aria-label="Back">×</button></div>
     <div class="modal-body">
-      <p>Are you sure you want to move <b>${esc(String(name).trim() || s.name)}</b> from ${esc(S.cohortKey)} to <b>${esc(toKey)}</b>?</p>
+      <p>Are you sure you want to move <b>${esc(String(name).trim() || s.name)}</b> from ${esc(cname())} to <b>${esc(toKey)}</b>?</p>
       <p class="muted small move-head">Moves with them</p>
       <ul class="move-list">
         <li>Their roster row: name, email, Textbook and payment ticks, everything else on it, and cell notes. It goes in ${esc(toKey)}’s first empty row.</li>
@@ -3465,11 +3504,11 @@ function renameModal() {
       </ul>
       <p class="muted small move-head">Changes</p>
       <ul class="move-list">
-        <li>They come off the ${esc(S.cohortKey)} roster. It isn’t a drop: nothing goes on the Dropped Students Record.</li>
+        <li>They come off the ${esc(cname())} roster. It isn’t a drop: nothing goes on the Dropped Students Record.</li>
         <li>Custom orientation and payment dates are cleared. ${esc(toKey)}’s own dates apply (set new ones on their student page if they still need them).</li>
-        <li>${esc(S.cohortKey)}’s overdue-payment and orientation to-dos for them are deleted.</li>
+        <li>${esc(cname())}’s overdue-payment and orientation to-dos for them are deleted.</li>
       </ul>
-      <p class="muted small move-head">Stays with ${esc(S.cohortKey)}</p>
+      <p class="muted small move-head">Stays with ${esc(cname())}</p>
       <ul class="move-list"><li>Anything already in the Student Hub (Assignment Log, review sign-ups, submissions folder). A student only moves mid-course with a start-over enrollment, as a new row.</li></ul>
     </div>
     <div class="modal-foot"><button class="btn" data-act="renameBack">Go back</button><button class="btn primary" data-act="renameMove">Yes, move them</button></div>
@@ -3541,7 +3580,7 @@ function dropModal() {
       <ul class="reset-list">
         <li>Take them off the roster (everyone under them moves up a row) and put <b>${esc(s.name)} - ${kind} ${esc(when)}</b> under “Dropped/withdrawn students”, marked <b>Blocked</b>.</li>
         <li>Lock them out of the Student Hub and take them off every email, list and count here.</li>
-        <li>Add them to the ${esc(S.cohortKey)} Dropped Students Record (Cert # left blank for you).</li>
+        <li>Add them to the ${esc(cname())} Dropped Students Record (Cert # left blank for you).</li>
         <li>Add to the Course To-Do: download their JBL report and then remove JBL access, then update their VAOEMS disposition (${kind}).</li>
       </ul>
       <p class="muted small">There’s no undo.</p>` : '<p class="muted small">Pick Dropped or Withdrawn.</p>'}
@@ -3636,7 +3675,7 @@ function schTplModal() {
       </div>
     </div></div>
     <div class="modal-foot"><span class="muted small">Used for every cohort. Days a cohort has already changed keep their changes.</span>
-      ${S.sheet ? `<button class="btn" data-act="saveTemplate">Use ${esc(S.cohortKey)}’s week instead</button>` : ''}
+      ${S.sheet ? `<button class="btn" data-act="saveTemplate">Use ${esc(cname())}’s week instead</button>` : ''}
       <button class="btn primary" data-act="schTplSave">Save</button></div>
   </div></div>`;
 }
@@ -4510,6 +4549,10 @@ async function act(a, el = {}, e) {
       case 'newCohortCreate': {
         const key = String(S.drafts.newCohort || '').replace(/\s+/g, ' ').trim();
         if (!key || !S.newCohort || S.newCohort.busy) { if (!key) toast('Type the cohort’s name first.'); return; }
+        const names = nameValues('nc-'), g = guessSeason(key);
+        if (!names.season) names.season = g.season;
+        if (!names.year) names.year = g.year;
+        if (names.year && !/^20\d\d$/.test(names.year)) { S.newCohort.err = 'The year should look like 2027.'; render(); return; }
         if (S.cohorts.some(c => c.key.toLowerCase() === key.toLowerCase())) { S.newCohort.err = key + ' is already in the config sheet.'; render(); return; }
         // Only the course details you filled in are sent (the rest stay blank = TBD).
         const vals = courseValues('nc-'), info = {}, extras = extraValues('nc-');
@@ -4532,6 +4575,8 @@ async function act(a, el = {}, e) {
           S.kdAt = 0;
         }
         try { await Store.set('cohorts/' + key, { details: extras }); } catch (err) { infoErr = infoErr || err.message; }
+        try { await Store.set('meta/cohorts', { [key]: names }); } catch (err) { infoErr = infoErr || err.message; }
+        if (names.display && names.display !== key) Sheets.renameFolder(key, names.display).catch(() => {}); // (the folder is made with the name)
         delete S.drafts.newCohort; clearCourseDrafts('nc-'); S.newCohort = null;
         try { S.cohorts = await Sheets.listCohorts(); } catch {}
         S.view = 'course'; pref('view', 'course');
@@ -4726,6 +4771,9 @@ async function act(a, el = {}, e) {
         COURSE_FIELDS.forEach(([k, , type]) => { const v = String(i[k] || ''); orig[k] = type === 'date' ? (isIsoDate(v) ? v : '') : v; S.drafts['ie-' + k] = orig[k]; });
         orig.reviews = (i.reviews || []).filter(isIsoDate);
         fillExtraDrafts('ie-'); orig.extras = extraValues('ie-');
+        { const meta = cohortMeta(S.cohortKey), g = guessSeason(S.cohortKey);
+          S.drafts['ie-season'] = meta.season || g.season; S.drafts['ie-year'] = String(meta.year || g.year || ''); S.drafts['ie-display'] = meta.display || '';
+          orig.names = nameValues('ie-'); }
         S.infoEdit = { busy: false, err: '', reviews: [...orig.reviews], orig };
         render(); break;
       }
@@ -4742,6 +4790,14 @@ async function act(a, el = {}, e) {
         COURSE_FIELDS.forEach(([k]) => { if (now[k] !== f.orig[k]) changed[k] = now[k]; });
         if (JSON.stringify(now.reviews) !== JSON.stringify(f.orig.reviews)) changed.reviews = now.reviews;
         const extras = extraValues('ie-'), extrasChanged = JSON.stringify(extras) !== JSON.stringify(f.orig.extras);
+        const names = nameValues('ie-'), namesChanged = JSON.stringify(names) !== JSON.stringify(f.orig.names);
+        if (names.year && !/^20\d\d$/.test(names.year)) { f.err = 'The year should look like 2027.'; render(); return; }
+        if (namesChanged) {
+          try { await Store.set('meta/cohorts', { [S.cohortKey]: names }); } catch (err) { f.err = err.message; render(); return; }
+          // A new display name renames the cohort's Drive folder too (its files keep their names: the scripts look for those).
+          if (names.display !== f.orig.names.display) Sheets.renameFolder(S.cohortKey, names.display || S.cohortKey)
+            .catch(err => toast('Saved, but the Drive folder wasn’t renamed: ' + err.message));
+        }
         if (!Object.keys(changed).length && !extrasChanged) { S.infoEdit = null; clearCourseDrafts('ie-'); render(); return; }
         f.busy = true; f.err = ''; render();
         try {
@@ -5002,7 +5058,7 @@ function evalQrModal() {
   return `<div class="overlay" data-act="evalQrClose"><div class="modal eval-qr" data-stop>
     <div class="modal-head"><h2>${EVAL_TITLES[k]}</h2><button class="x big" data-act="evalQrClose" aria-label="Close">×</button></div>
     <div class="pad">
-      <p class="eval-qr-sub">${esc(S.cohortKey)} · Scan with your phone’s camera</p>
+      <p class="eval-qr-sub">${esc(cname())} · Scan with your phone’s camera</p>
       <div id="evalQr" class="eval-qr-code">${url ? '' : '<p class="muted">Getting the link…</p>'}</div>
       ${url ? `<div class="share-btns eval-qr-btns"><button class="btn" data-act="evalQrCopy">Copy link</button>
         <a class="btn" href="${esc(url)}" target="_blank" rel="noopener" data-name="${EVAL_TITLES[k]}">Open the form</a>

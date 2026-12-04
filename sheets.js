@@ -206,6 +206,7 @@ const Sheets = (() => {
     listScenarios: () => call('listScenarios').then(o => o.scenarios),
     createCohort: (key, info) => call('createCohort', { cohort: key, info }),
     setStatus: (key, status) => call('setStatus', { cohort: key, status }),
+    renameFolder: (key, name) => call('renameFolder', { cohort: key, name }), // the cohort's Drive folder → its display name
     saveSettings: async (key, info) => {
       const r = await viaOutbox('saveSettings', { cohort: key, info }, () => {
         const base = key === S.cohortKey && S.sheet ? { ...(S.sheet.info || {}) } : {}, next = { ...base, ...info, pending: true };
@@ -333,6 +334,7 @@ function sampleSheets() {
       const c = cohorts.find(x => x.key === key); if (c) c.status = status;
       return wait({ cohort: key, status });
     },
+    async renameFolder(key, name) { console.log('Sample mode: the folder would be renamed', name); return wait({ cohort: key, name }); },
     loadCohort: key => { const info = infoFor(key); return wait({
       cohort: key,
       status: (cohorts.find(c => c.key === key) || {}).status || '',
