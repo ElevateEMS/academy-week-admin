@@ -2387,7 +2387,6 @@ function infoEditModal() {
   return `<div class="overlay" data-act="infoEditClose"><div class="modal small-modal cf-modal" data-stop>
     <div class="modal-head"><h2>Edit Course Details</h2>${f.busy ? '' : '<button class="x big" data-act="infoEditClose" aria-label="Close">×</button>'}</div>
     <div class="modal-body pad-top" data-keep-scroll="infoEdit">
-      <p class="muted small">Saving writes these into ${esc(cname())}’s cohort sheet (the settings box on the Student Roster tab), the same as typing them there. Students see the new dates in the Student Hub right away. Leave one blank to show TBD.</p>
       ${nameFields('ie-', f)}
       <p class="mini-head cf-divider">Course details</p>
       ${courseFields('ie-', f)}
