@@ -3281,19 +3281,32 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 .qzd-row.exam .qzd-l { font-weight: 700; }
 .qzd-l { min-width: 0; font-size: 13.5px; }
 .qzd-l .muted { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.qzd-row input { font: inherit; font-size: 13px; padding: 4px 6px; width: auto; }
-.qzd-row input[type=date] { width: 138px; }
-.qzd-row input[type=time] { width: 104px; }
+/* Quiz & exam dates use the app's date picker; times = .tm-sel, an app-style dropdown (own arrow, like .team select). */
+.qzd-row .date-btn { width: 148px; min-width: 0; height: 34px; box-sizing: border-box; padding: 0 10px; font-size: 13px; }
+.tm-sel { font: inherit; font-size: 13px; height: 34px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; padding: 0 28px 0 10px; color: var(--ink); outline: none;
+  -webkit-appearance: none; appearance: none; cursor: pointer;
+  background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%237d6558' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 11px center; }
+.tm-sel:hover, .tm-sel:focus { border-color: var(--taupe); }
+.qzd-row .tm-sel { width: 112px; }
+.qzx-when .dp { flex: 1 1 0; min-width: 0; }
+.qzx-when .date-btn { height: 34px; box-sizing: border-box; padding: 0 10px; min-width: 0; }
+.qzx-when .tm-sel { flex: none; width: 118px; }
 @media (max-width: 600px) {
   .qzd-row { grid-template-columns: 1fr 1fr 26px; }
   .qzd-row .qzd-l { grid-column: 1 / -1; }
-  .qzd-row input[type=date], .qzd-row input[type=time] { width: 100%; }
+  .qzd-row .date-btn, .qzd-row .tm-sel { width: 100%; }
 }
 .qzx-list { list-style: none; margin: 0 0 10px; padding: 0; }
 .qzx-list li { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line, #e6e0d4); font-size: 13.5px; }
 .qzx-note { display: block; font-size: 12.5px; opacity: .8; margin-top: 2px; }
 .qzx-form { display: grid; gap: 8px; max-width: 520px; }
 .qzx-when { display: flex; gap: 8px; }
+.qzx-form > select { font: inherit; font-size: 13.5px; height: 36px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; padding: 0 28px 0 10px; color: var(--ink); outline: none;
+  -webkit-appearance: none; appearance: none; cursor: pointer;
+  background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%237d6558' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 11px center; }
+.qzx-form > input { font: inherit; font-size: 13.5px; height: 36px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; background: var(--paper); color: var(--ink); outline: none; }
+.qzx-form > select:hover, .qzx-form > select:focus, .qzx-form > input:focus { border-color: var(--taupe); }
+.qzx-when .date-btn, .qzx-when .tm-sel { height: 36px; }
 .qzx-btns { display: flex; gap: 8px; justify-content: flex-end; }
 .qzd-row .x, .qzx-list .x { opacity: .55; }
 .qzd-row .x:hover, .qzx-list .x:hover { opacity: 1; }

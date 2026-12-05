@@ -1522,8 +1522,9 @@ function qzDlModal() {
   const rows = Object.entries(TB_MODULES).map(([mod, [a, b]]) => {
     const keys = QZ_KEYS.filter(k => k === 'exam-' + mod || (k === 'pharm' || k === 'ride' ? mod === '2' : /^\d+$/.test(k) && Number(k) >= a && Number(k) <= b));
     return `<h4 class="qzd-h">Module ${mod} <span class="muted small">Ch ${a}–${Math.min(b, 38)}</span></h4>` + keys.map(k => { const [dd, tt] = (m.due[k] || '').split('T');
+      if (dd) S.drafts['qzd-d-' + k] = dd; else delete S.drafts['qzd-d-' + k]; // (the app's date picker reads drafts; m.due stays the truth)
       return `<div class="qzd-row ${/^exam/.test(k) ? 'exam' : ''}"><span class="qzd-l">${esc(qzLabel(k))}${/^\d+$/.test(k) ? ` <span class="muted small">${esc(TB_TITLES[Number(k)] || '')}</span>` : ''}</span>
-        <input type="date" data-qzd="${k}" data-f="d" value="${dd || ''}" aria-label="${esc(qzLabel(k))} date"><input type="time" data-qzd="${k}" data-f="t" value="${tt || ''}" placeholder="11:59 PM" aria-label="${esc(qzLabel(k))} time">
+        ${datePicker('qzd-d-' + k, { optional: true, empty: 'Standard', title: qzLabel(k) })}<select class="tm-sel" data-qzd="${k}" data-f="t" aria-label="${esc(qzLabel(k))} time">${timeOptions(tt || (m.tm || {})[k])}</select>
         <button class="x" data-act="qzdClear" data-k="${k}" title="Clear (standard deadline)" aria-label="Clear">×</button></div>`; }).join('');
   }).join('');
   return `<div class="overlay" data-act="qzdClose"><div class="modal small-modal qzd-modal" data-stop>
@@ -1531,22 +1532,36 @@ function qzDlModal() {
     <div class="modal-body pad-top" data-keep-scroll="qzd">
       <div class="seg wide">${[['standard', 'Standard'], ['custom', 'Custom']].map(([k, l]) => `<button class="${m.mode === k ? 'on' : ''}" data-act="qzdMode" data-v="${k}">${l}</button>`).join('')}</div>
       ${custom ? `<p>Each quiz and exam gets its own deadline, and the schedule says “Course Schedule” instead of “Suggested Schedule” in the Student Portal.</p>
-        <p class="muted small">Blank = the standard deadline (${esc(std ? qzWhen(std) : 'Academy Week start not set')}); a date with no time = 11:59 PM.</p>
-        <div class="qzd-tools"><button class="btn small" data-act="qzdFill" ${m.filling ? 'disabled' : ''}>${m.filling ? 'Reading the schedule…' : 'Fill from Suggested Schedule'}</button><button class="btn small" data-act="qzdClearAll">Clear all</button></div>
+        <p class="muted small">No date = the standard deadline (${esc(std ? qzWhen(std) : 'Academy Week start not set')}).</p>
+        <div class="qzd-tools"><button class="btn small" data-act="qzdFill" ${m.filling ? 'disabled' : ''}>${m.filling ? 'Reading the schedule…' : 'Fill from Schedule'}</button><button class="btn small" data-act="qzdClearAll">Clear all</button></div>
         ${m.note ? `<p class="qzd-note">${esc(m.note)}</p>` : ''}${rows}`
       : `<p>All coursework (quizzes and exams) locks <b>${std ? esc(qzLong(std)) : 'TBD'}</b>, 24 hours before Academy Week starts.${std ? '' : ' (Set the Academy Week start in Course Details.)'} Pick Custom when this class follows a strict schedule.</p>`}
       <p class="muted small">To give one student more time, use Extend on their Coursework tab.</p>
     </div>
     <div class="modal-foot"><button class="btn" data-act="qzdClose">Cancel</button><button class="btn primary" data-act="qzdSave" ${m.busy ? 'disabled' : ''}>${m.busy ? 'Saving…' : 'Save'}</button></div></div></div>`;
 }
-// The pop-up's date / time boxes: kept in S.qzDlEd until Save (no redraw while typing).
+// The pop-up's time dropdowns: kept in S.qzDlEd until Save (a time picked before the date waits in m.tm).
 function qzdInput(t) {
-  const m = S.qzDlEd, k = t.dataset.qzd, [dd, tt] = (m.due[k] || '').split('T');
-  const d = t.dataset.f === 'd' ? t.value : dd, tm = t.dataset.f === 't' ? t.value : tt;
-  if (d) m.due[k] = d + 'T' + (tm || '23:59'); else delete m.due[k];
+  const m = S.qzDlEd, k = t.dataset.qzd, [dd] = (m.due[k] || '').split('T');
+  if (dd) m.due[k] = dd + 'T' + t.value; else (m.tm = m.tm || {})[k] = t.value;
 }
-// Fill from the cohort's Suggested Schedule: each week's chapters (and "Module N Exam") are due 11:59 PM the day before
-// that week's meeting (week n = orientation + n weeks), never later than the standard deadline.
+// The pop-up's dates come from the app's date picker (keys qzd-d-<quiz or exam>).
+function qzdDate(k, iso) {
+  const m = S.qzDlEd; if (!m) return;
+  if (!iso) { delete m.due[k]; return; }
+  const [, tt] = (m.due[k] || '').split('T');
+  m.due[k] = iso + 'T' + (tt || (m.tm || {})[k] || '23:59');
+}
+// Time dropdown choices: 11:59 PM first, then every half hour (a saved time that isn't on the list is kept).
+function timeOptions(sel) {
+  sel = sel || '23:59';
+  const list = ['23:59', ...Array.from({ length: 48 }, (_, i) => String(Math.floor(i / 2)).padStart(2, '0') + ':' + (i % 2 ? '30' : '00'))];
+  if (!list.includes(sel)) list.splice(1, 0, sel);
+  const lab = v => { const [h, m] = v.split(':').map(Number); return ((h % 12) || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' AM' : ' PM'); };
+  return list.map(v => `<option value="${v}" ${v === sel ? 'selected' : ''}>${lab(v)}</option>`).join('');
+}
+// Fill from the cohort's schedule: each week's chapters (and "Module N Exam") are due 11:59 PM on the Saturday that ends
+// that week (Sun–Sat week holding week n's date = orientation + n weeks), never later than the standard deadline.
 async function qzdFill() {
   const m = S.qzDlEd, key = S.cohortKey, orient = cohortInfo().firstDay, std = qzStandard();
   if (!isIsoDate(orient)) { m.note = 'Set the orientation date in Course Details first.'; render(); return; }
@@ -1555,7 +1570,7 @@ async function qzdFill() {
     const { weeks = [] } = await Sheets.scheduleWeeks(key), got = {};
     weeks.forEach(({ week, lectures }) => {
       const w = Number(week); if (!(w >= 0)) return;
-      const d = parseIso(orient); d.setDate(d.getDate() + w * 7 - 1);
+      const d = parseIso(orient); d.setDate(d.getDate() + w * 7); d.setDate(d.getDate() + 6 - d.getDay());
       let due = isoOf(d) + 'T23:59'; if (std && due > std) due = std;
       const text = String(lectures || '');
       for (const x of text.matchAll(/\bCh\.?\s*(\d{1,2})\b/gi)) { const n = Number(x[1]); if (n >= 1 && n <= 38 && !got[String(n).padStart(2, '0')]) got[String(n).padStart(2, '0')] = due; }
@@ -1565,7 +1580,7 @@ async function qzdFill() {
     if (got['exam-2'] && !got.ride) got.ride = got['exam-2']; // (Clinical Readiness isn't on the schedule: with the Module 2 Exam)
     Object.assign(m.due, got);
     const missing = QZ_KEYS.filter(k => !got[k]);
-    m.note = `Filled ${QZ_KEYS.length - missing.length} of ${QZ_KEYS.length} from the schedule (due 11:59 PM the day before that week’s meeting; Clinical Readiness with the Module 2 Exam). ${missing.length ? 'Not on the schedule: ' + missing.map(qzLabel).join(', ') + ' (standard unless you add a date). ' : ''}Check them, then Save.`;
+    m.note = `Filled ${QZ_KEYS.length - missing.length} of ${QZ_KEYS.length} from the schedule (due 11:59 PM Saturday, the end of that week; Clinical Readiness with the Module 2 Exam). ${missing.length ? 'Not on the schedule: ' + missing.map(qzLabel).join(', ') + ' (standard unless you add a date). ' : ''}Check them, then Save.`;
   } catch (err) { m.note = 'Couldn’t read the schedule: ' + (err.message || err); }
   m.filling = false; render();
 }
@@ -1587,7 +1602,7 @@ function qzExtCard(s) {
   const dk = f => 'qzx-' + f + '-' + sid, pick = S.drafts[dk('k')] || '';
   const form = S.qzxEd === sid ? `<div class="qzx-form">
       <select data-draft="${dk('k')}" aria-label="Quiz or exam"><option value="">Pick a quiz or exam…</option>${QZ_KEYS.map(k => `<option value="${k}" ${pick === k ? 'selected' : ''}>${esc(qzLabel(k))} · due ${esc(qzWhen(qzDueOf(k)))}</option>`).join('')}</select>
-      <span class="qzx-when"><input type="date" data-draft="${dk('d')}" value="${esc(S.drafts[dk('d')] || '')}" aria-label="New date"><input type="time" data-draft="${dk('t')}" value="${esc(S.drafts[dk('t')] || '23:59')}" aria-label="New time"></span>
+      <span class="qzx-when">${datePicker(dk('d'), { optional: true, empty: 'Pick a date', title: 'New deadline' })}<select class="tm-sel" data-draft="${dk('t')}" aria-label="New time">${timeOptions(S.drafts[dk('t')])}</select></span>
       <input data-draft="${dk('n')}" value="${esc(S.drafts[dk('n')] || '')}" placeholder="Note (optional): why" autocomplete="off">
       <span class="qzx-btns"><button class="btn small" data-act="qzxCancel" data-sid="${sid}">Cancel</button><button class="btn small primary" data-act="qzxSave" data-sid="${sid}">Extend</button></span></div>`
     : `<button class="btn small" data-act="qzxOpen" data-sid="${sid}">Extend a quiz or exam</button>`;
@@ -4913,9 +4928,10 @@ async function act(a, el = {}, e) {
         const m = d.k.match(/^(ie-|nc-)rev-new$/); // a review session date: added to the list
         if (m) { const f = courseForm(m[1]); if (f && !f.reviews.includes(d.iso)) f.reviews = [...f.reviews, d.iso].sort(); }
         else S.drafts[d.k] = d.iso;
+        if (/^qzd-d-/.test(d.k)) qzdDate(d.k.slice(6), d.iso);
         render(); break;
       }
-      case 'dpClear': delete S.drafts[d.k]; S.datePick = null; render(); break;
+      case 'dpClear': delete S.drafts[d.k]; S.datePick = null; if (/^qzd-d-/.test(d.k)) qzdDate(d.k.slice(6), ''); render(); break;
       case 'revDel': { const f = courseForm(d.f); if (f) f.reviews = f.reviews.filter(x => x !== d.iso); render(); break; }
       case 'infoEditOpen': {
         const i = cohortInfo(), orig = {};
