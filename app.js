@@ -892,6 +892,7 @@ function shell() {
   ${S.binderList ? binderListModal() : ''}
   ${S.infoEdit ? infoEditModal() : ''}
   ${S.revPop ? revModal() : ''}
+  ${S.qzDlEd ? qzDlModal() : ''}
   ${S.newCohort ? newCohortModal() : ''}
   ${emailModals()}
   ${S.ship ? shipModal() : ''}
@@ -1412,6 +1413,7 @@ function infoBox() {
       const nd = `${rev.length} date${rev.length === 1 ? '' : 's'}`, w = revWaiting();
       return `<button class="rv-row" data-act="revPop" title="Sign-ups, questions and every date" aria-label="Review sessions: sign-ups and questions">${CAL_ICON}<span class="rv-row-t">${upcoming.length ? ph(`${nd} · next ${shortDate(upcoming[0])}`, `next ${shortDate(upcoming[0])}`) : nd + ' · all past'}${w ? ` · <span class="rv-qn">${w} question${w === 1 ? '' : 's'}</span>` : ''}</span></button>`;
     })() : tbd)}
+    ${row(ph('Quiz &amp; exam deadlines', 'Quiz deadlines'), qzDlRow())}
     ${row(ph('VAOEMS Course No.', 'VAOEMS No.'), i.courseNos ? esc(courseNoText(i.courseNos)) : tbd)}
     ${row('Students', `<button class="cell-link info-go" data-act="view" data-v="students" title="Open the Students page">${list.length} enrolled${paused ? ` · ${paused} paused` : ''}${dropped ? ` · ${dropped} dropped` : ''}</button>`)}
     ${row(pvInfoLabel(), pvInfoValue())}
@@ -1483,6 +1485,122 @@ function revDeepLink() {
   RV_LINK = ''; S.rvSwitching = false;
   revLoad(false); S.rev.open[d] = true; if (d < todayIso()) S.rev.open.past = true;
   S.revPop = true; render();
+}
+/* ---------- Quiz & exam deadlines (Course Details row + pop-up; one student's extensions on their Coursework tab) ----------
+   cohorts/{key}.qzDeadlines = { mode: 'standard' | 'custom', due: { '01'…'38', pharm, 'exam-1'…'exam-5': 'YYYY-MM-DDTHH:MM' | null }, at, by }
+   Standard (also when nothing is saved): every chapter quiz, the Pharmacology Quiz and the 5 module exams lock 24 hours
+   before Academy Week starts (8:00 AM the day before). Custom (Hatzalah-style: their schedule is the real schedule): each
+   one's own date and time; blank = standard. The Clinical Readiness Quiz has no deadline (open until they pass).
+   One student's extension: students/{sid}.qzExt = { key: { due, was, note, at, by } }.
+   The Student Portal reads all of this (Student Hub script, after Dec 16). Switching to Custom also changes the cohort's
+   schedule doc heading to "Course Schedule" (the portal's Resources card follows the mode); Standard changes it back. */
+const QZ_KEYS = (() => { const out = []; Object.entries(TB_MODULES).forEach(([m, [a, b]]) => {
+  for (let n = a; n <= Math.min(b, 38); n++) { out.push(String(n).padStart(2, '0')); if (n === 12) out.push('pharm'); } out.push('exam-' + m); }); return out; })();
+const qzLabel = k => k === 'pharm' ? 'Pharmacology Quiz' : /^exam-/.test(k) ? 'Module ' + k.slice(5) + ' Exam' : 'Ch ' + Number(k) + ' Quiz';
+const qzNow = () => { const n = new Date(); return isoOf(n) + 'T' + String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0'); };
+function qzStandard() { const a = cohortInfo().academyStart; if (!isIsoDate(a)) return ''; const d = parseIso(a); d.setDate(d.getDate() - 1); return isoOf(d) + 'T08:00'; }
+const qzDl = () => (S.cohortDoc && S.cohortDoc.qzDeadlines) || { mode: 'standard', due: {} };
+// One quiz / exam's deadline: the student's extension, else the custom date, else standard.
+function qzDueOf(k, sid) {
+  const ext = sid && ((S.studentsDoc[sid] || {}).qzExt || {})[k];
+  if (ext && ext.due) return ext.due;
+  const d = qzDl(); return (d.mode === 'custom' && d.due && d.due[k]) || qzStandard();
+}
+const qzWhen = v => { if (!v) return 'TBD'; const [day, t] = v.split('T'), [h, m] = (t || '23:59').split(':').map(Number);
+  return parseIso(day).toLocaleDateString('en-US', { weekday: 'short', month: 'numeric', day: 'numeric' }) + ' · ' + ((h % 12) || 12) + (m ? ':' + String(m).padStart(2, '0') : '') + (h < 12 ? ' AM' : ' PM'); };
+function qzDlRow() {
+  const d = qzDl(), std = qzStandard();
+  let t;
+  if (d.mode === 'custom') { const next = QZ_KEYS.map(k => qzDueOf(k)).filter(v => v && v >= qzNow()).sort()[0]; t = next ? 'Custom · next due ' + qzWhen(next) : 'Custom · all past'; }
+  else t = std ? 'Standard · ' + qzWhen(std) : 'Standard · needs Academy Week start';
+  return `<button class="rv-row" data-act="qzdOpen" title="When quizzes and exams lock" aria-label="Quiz and exam deadlines">${CAL_ICON}<span class="rv-row-t">${esc(t)}</span></button>`;
+}
+function qzDlModal() {
+  const m = S.qzDlEd, std = qzStandard(), custom = m.mode === 'custom';
+  const rows = Object.entries(TB_MODULES).map(([mod, [a, b]]) => {
+    const keys = QZ_KEYS.filter(k => k === 'exam-' + mod || (k === 'pharm' ? mod === '2' : /^\d+$/.test(k) && Number(k) >= a && Number(k) <= b));
+    return `<h4 class="qzd-h">Module ${mod} <span class="muted small">Ch ${a}–${Math.min(b, 38)}</span></h4>` + keys.map(k => { const [dd, tt] = (m.due[k] || '').split('T');
+      return `<div class="qzd-row ${/^exam/.test(k) ? 'exam' : ''}"><span class="qzd-l">${esc(qzLabel(k))}${/^\d+$/.test(k) ? ` <span class="muted small">${esc(TB_TITLES[Number(k)] || '')}</span>` : ''}</span>
+        <input type="date" data-qzd="${k}" data-f="d" value="${dd || ''}" aria-label="${esc(qzLabel(k))} date"><input type="time" data-qzd="${k}" data-f="t" value="${tt || ''}" placeholder="11:59 PM" aria-label="${esc(qzLabel(k))} time">
+        <button class="x" data-act="qzdClear" data-k="${k}" title="Clear (standard deadline)" aria-label="Clear">×</button></div>`; }).join('');
+  }).join('');
+  return `<div class="overlay" data-act="qzdClose"><div class="modal small-modal qzd-modal" data-stop>
+    <div class="modal-head"><h2>Quiz &amp; Exam Deadlines</h2><button class="x big" data-act="qzdClose" aria-label="Close">×</button></div>
+    <div class="modal-body pad-top" data-keep-scroll="qzd">
+      <div class="seg wide">${[['standard', 'Standard'], ['custom', 'Custom']].map(([k, l]) => `<button class="${m.mode === k ? 'on' : ''}" data-act="qzdMode" data-v="${k}">${l}</button>`).join('')}</div>
+      ${custom ? `<p class="muted small">Each chapter quiz and module exam locks at its own time. Blank = the standard deadline (${esc(std ? qzWhen(std) : 'Academy Week start not set')}); a date with no time = 11:59 PM.</p>
+        <div class="qzd-tools"><button class="btn small" data-act="qzdFill" ${m.filling ? 'disabled' : ''}>${m.filling ? 'Reading the schedule…' : 'Fill from Suggested Schedule'}</button><button class="btn small" data-act="qzdClearAll">Clear all</button></div>
+        ${m.note ? `<p class="qzd-note">${esc(m.note)}</p>` : ''}${rows}`
+      : `<p>Every chapter quiz, the Pharmacology Quiz and all 5 module exams lock <b>${std ? esc(qzWhen(std)) : 'TBD'}</b>: 24 hours before Academy Week starts.${std ? '' : ' (Set the Academy Week start in Course Details.)'}</p>
+        <p class="muted small">Pick Custom when this class follows its schedule for real (like Hatzalah): each quiz and exam gets its own deadline, and the schedule says “Course Schedule” instead of “Suggested Schedule” (the doc’s heading and the portal).</p>`}
+      <p class="muted small">The Clinical Readiness Quiz has no deadline: it stays open until they pass. To give one student more time, use Extend on their Coursework tab.</p>
+    </div>
+    <div class="modal-foot"><button class="btn" data-act="qzdClose">Cancel</button><button class="btn primary" data-act="qzdSave" ${m.busy ? 'disabled' : ''}>${m.busy ? 'Saving…' : 'Save'}</button></div></div></div>`;
+}
+// The pop-up's date / time boxes: kept in S.qzDlEd until Save (no redraw while typing).
+function qzdInput(t) {
+  const m = S.qzDlEd, k = t.dataset.qzd, [dd, tt] = (m.due[k] || '').split('T');
+  const d = t.dataset.f === 'd' ? t.value : dd, tm = t.dataset.f === 't' ? t.value : tt;
+  if (d) m.due[k] = d + 'T' + (tm || '23:59'); else delete m.due[k];
+}
+// Fill from the cohort's Suggested Schedule: each week's chapters (and "Module N Exam") are due 11:59 PM the day before
+// that week's meeting (week n = orientation + n weeks), never later than the standard deadline.
+async function qzdFill() {
+  const m = S.qzDlEd, key = S.cohortKey, orient = cohortInfo().firstDay, std = qzStandard();
+  if (!isIsoDate(orient)) { m.note = 'Set the orientation date in Course Details first.'; render(); return; }
+  m.filling = true; m.note = ''; render();
+  try {
+    const { weeks = [] } = await Sheets.scheduleWeeks(key), got = {};
+    weeks.forEach(({ week, lectures }) => {
+      const w = Number(week); if (!(w >= 0)) return;
+      const d = parseIso(orient); d.setDate(d.getDate() + w * 7 - 1);
+      let due = isoOf(d) + 'T23:59'; if (std && due > std) due = std;
+      const text = String(lectures || '');
+      for (const x of text.matchAll(/\bCh\.?\s*(\d{1,2})\b/gi)) { const n = Number(x[1]); if (n >= 1 && n <= 38 && !got[String(n).padStart(2, '0')]) got[String(n).padStart(2, '0')] = due; }
+      for (const x of text.matchAll(/Module\s*(\d)\s*Exam/gi)) if (!got['exam-' + x[1]]) got['exam-' + x[1]] = due;
+    });
+    if (got['12'] && !got.pharm) got.pharm = got['12'];
+    Object.assign(m.due, got);
+    const missing = QZ_KEYS.filter(k => !got[k]);
+    m.note = `Filled ${QZ_KEYS.length - missing.length} of ${QZ_KEYS.length} from the schedule (due 11:59 PM the day before that week’s meeting). ${missing.length ? 'Not on the schedule: ' + missing.map(qzLabel).join(', ') + ' (standard unless you add a date). ' : ''}Check them, then Save.`;
+  } catch (err) { m.note = 'Couldn’t read the schedule: ' + (err.message || err); }
+  m.filling = false; render();
+}
+async function qzdSave() {
+  const m = S.qzDlEd, key = S.cohortKey, was = qzDl().mode === 'custom', custom = m.mode === 'custom';
+  m.busy = true; render();
+  const due = {}; QZ_KEYS.forEach(k => { due[k] = custom && m.due[k] ? m.due[k] : null; });
+  try { await Store.set('cohorts/' + key, { qzDeadlines: { mode: m.mode, due, at: Date.now(), by: meName() } }); }
+  catch (err) { m.busy = false; render(); toast('Couldn’t save: ' + (err.message || err)); return; }
+  S.qzDlEd = null; render();
+  if (was === custom) { toast('Deadlines saved.'); return; }
+  Sheets.setScheduleTitle(key, custom).then(r => toast(`Deadlines saved. The schedule now says “${custom ? 'Course Schedule' : 'Suggested Course Schedule'}”.`
+      + (r && r.syllabus ? ` The syllabus mentions “suggested schedule” ${r.syllabus === 1 ? 'once' : r.syllabus + ' times'}: change it there if you want.` : '')))
+    .catch(err => toast('Deadlines saved, but the schedule’s heading didn’t change: ' + (err.message || err)));
+}
+// Student page → Coursework: their extensions, and Extend (one quiz or exam, a new date, an optional note).
+function qzExtCard(s) {
+  const ext = (S.studentsDoc[s.sid] || {}).qzExt || {}, list = QZ_KEYS.filter(k => ext[k] && ext[k].due), d = qzDl(), sid = s.sid;
+  const dk = f => 'qzx-' + f + '-' + sid, pick = S.drafts[dk('k')] || '';
+  const form = S.qzxEd === sid ? `<div class="qzx-form">
+      <select data-draft="${dk('k')}" aria-label="Quiz or exam"><option value="">Pick a quiz or exam…</option>${QZ_KEYS.map(k => `<option value="${k}" ${pick === k ? 'selected' : ''}>${esc(qzLabel(k))} · due ${esc(qzWhen(qzDueOf(k)))}</option>`).join('')}</select>
+      <span class="qzx-when"><input type="date" data-draft="${dk('d')}" value="${esc(S.drafts[dk('d')] || '')}" aria-label="New date"><input type="time" data-draft="${dk('t')}" value="${esc(S.drafts[dk('t')] || '23:59')}" aria-label="New time"></span>
+      <input data-draft="${dk('n')}" value="${esc(S.drafts[dk('n')] || '')}" placeholder="Note (optional): why" autocomplete="off">
+      <span class="qzx-btns"><button class="btn small" data-act="qzxCancel" data-sid="${sid}">Cancel</button><button class="btn small primary" data-act="qzxSave" data-sid="${sid}">Extend</button></span></div>`
+    : `<button class="btn small" data-act="qzxOpen" data-sid="${sid}">Extend a quiz or exam</button>`;
+  return `<section class="sp-card sp-wide qzx"><h3>Quiz &amp; exam deadlines <span class="muted small">${d.mode === 'custom' ? 'custom schedule' : 'standard · ' + esc(qzWhen(qzStandard()))}</span></h3>
+    ${list.length ? `<ul class="qzx-list">${list.map(k => { const x = ext[k];
+      return `<li><span><b>${esc(qzLabel(k))}</b> extended to <b>${esc(qzWhen(x.due))}</b> <span class="muted small">(was ${esc(qzWhen(x.was))} · ${esc(x.by || '')} ${x.at ? esc(monthDay(isoOf(new Date(x.at)))) : ''})</span>${x.note ? `<span class="qzx-note">${esc(x.note)}</span>` : ''}</span>
+        <button class="x" data-act="qzxDel" data-sid="${sid}" data-k="${k}" title="Remove this extension" aria-label="Remove this extension">×</button></li>`; }).join('')}</ul>` : '<p class="muted small">No extensions.</p>'}
+    ${form}</section>`;
+}
+async function qzxSave(sid) {
+  const dk = f => 'qzx-' + f + '-' + sid, k = S.drafts[dk('k')], day = S.drafts[dk('d')];
+  if (!k || !isIsoDate(day)) { toast('Pick the quiz or exam and the new date.'); return; }
+  const due = day + 'T' + (S.drafts[dk('t')] || '23:59'), was = qzDueOf(k);
+  await Store.set(P('students/' + sid), { qzExt: { [k]: { due, was, note: String(S.drafts[dk('n')] || '').trim(), at: Date.now(), by: meName() } } });
+  ['k', 'd', 't', 'n'].forEach(f => delete S.drafts[dk(f)]);
+  S.qzxEd = null; render(); toast(qzLabel(k) + ' extended to ' + qzWhen(due) + '.');
 }
 function revModal() {
   return `<div class="overlay" data-act="revPopClose"><div class="modal small-modal rv-modal" data-stop>
@@ -3322,7 +3440,7 @@ function studentPageTop(s) {
           <dt>Contacts</dt><dd>${pcStepper(s)} <span class="muted small">of ${CONTACTS_DONE}</span></dd>
           ${pwBlock(s)}
         </dl></section>
-    </div>`;
+    </div>${qzExtCard(s)}`;
   }
   return tabs; // (Academy Week: its sections follow, in drawer())
 }
@@ -4093,6 +4211,7 @@ document.addEventListener('input', e => {
   if (emailInput(t)) return; // the email draft pop-up and the template editor
   if (staffInput(t)) return; // the Pay window (staffpay.js)
   if (adminInput(t)) return; // Admin page sticky notes
+  if (t.dataset.qzd && S.qzDlEd) { qzdInput(t); return; } // Quiz & exam deadlines pop-up
   if (!k) return;
   if (k === 'search') { S.search = t.value; render(); return; }
   if (k === 'libSearch') { S.drafts.libSearch = t.value; render(); return; }
@@ -4196,7 +4315,7 @@ document.addEventListener('keydown', e => {
     else if (S.packet) { if (S.packet.busy) return; packetClose(); }
     else if (S.roster) { if (S.roster.busy) return; if (S.roster.redo || S.roster.redoInst || S.roster.saveAsk) { S.roster.redo = null; S.roster.redoInst = null; S.roster.saveAsk = false; } else { if (S.roster.url) URL.revokeObjectURL(S.roster.url); S.roster = null; } }
     else if (S.ship) S.ship = null;
-    else if (S.newCohort) { if (S.newCohort.busy) return; S.newCohort = null; } else if (S.infoEdit) { if (S.infoEdit.busy) return; S.infoEdit = null; clearCourseDrafts('ie-'); } else if (S.revPop) S.revPop = false; else if (S.binderList) S.binderList = false; else if (S.bp) { if (S.bp.busy) return; bpClose(); return; }
+    else if (S.newCohort) { if (S.newCohort.busy) return; S.newCohort = null; } else if (S.infoEdit) { if (S.infoEdit.busy) return; S.infoEdit = null; clearCourseDrafts('ie-'); } else if (S.revPop) S.revPop = false; else if (S.qzDlEd) { if (S.qzDlEd.busy) return; S.qzDlEd = null; } else if (S.binderList) S.binderList = false; else if (S.bp) { if (S.bp.busy) return; bpClose(); return; }
     else if (S.skillsSheet) S.skillsSheet = false; else if (S.planClearAsk) S.planClearAsk = false; else if (S.planDelAsk != null) S.planDelAsk = null; else if (S.place) S.place = null; else if (S.match) S.match = null; else if (S.planOpen) S.planOpen = false;
     else if (S.libOpen) { act('libClose'); return; } else if (S.schTplOpen) { act('schTplClose'); return; } else if (S.bagEd) S.bagEd = false; else if (S.bagOpen !== false) S.bagOpen = false; else if (S.binderOpen) S.binderOpen = null; else if (S.tplOpen) S.tplOpen = false; else if (S.shareOpen) S.shareOpen = false; else if (S.evalQr) S.evalQr = null; else if (S.fbOpen) S.fbOpen = null; else if (S.fbAdmin) S.fbAdmin = null; else if (S.open) S.open = null; else if (S.menuOpen) S.menuOpen = false; else if (S.cohortMenu) S.cohortMenu = false; else if (S.schMenu) S.schMenu = false; else return;
     render(); return;
@@ -4609,6 +4728,17 @@ async function act(a, el = {}, e) {
       case 'hideDone': pref('hide-' + d.k, hidden(d.k) ? '0' : '1'); render(); break;
       case 'revPop': S.revPop = true; revLoad(true); render(); break; // (opens with the kept list; a fresh read follows)
       case 'revPopClose': S.revPop = false; render(); break;
+      case 'qzdOpen': { const d = qzDl(); S.qzDlEd = { mode: d.mode === 'custom' ? 'custom' : 'standard', due: Object.fromEntries(Object.entries(d.due || {}).filter(([, v]) => v)) }; render(); break; }
+      case 'qzdClose': if (!S.qzDlEd || !S.qzDlEd.busy) { S.qzDlEd = null; render(); } break;
+      case 'qzdMode': S.qzDlEd.mode = d.v; S.qzDlEd.note = ''; render(); break;
+      case 'qzdClear': delete S.qzDlEd.due[d.k]; render(); break;
+      case 'qzdClearAll': S.qzDlEd.due = {}; S.qzDlEd.note = ''; render(); break;
+      case 'qzdFill': qzdFill(); break;
+      case 'qzdSave': qzdSave(); break;
+      case 'qzxOpen': S.qzxEd = d.sid; render(); break;
+      case 'qzxCancel': S.qzxEd = null; render(); break;
+      case 'qzxSave': await qzxSave(d.sid); break;
+      case 'qzxDel': await Store.set(P('students/' + d.sid), { qzExt: { [d.k]: null } }); render(); toast('Extension removed.'); break;
       case 'revReload': revLoad(true); render(); break;
       case 'revAttend': { // a past review session: Completed (ticks roster AE) / Didn't attend / Undo
         if (d.v === 'done') { await setCells(d.sid, { AE: true }); toast('Marked completed.'); }

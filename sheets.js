@@ -207,6 +207,8 @@ const Sheets = (() => {
     createCohort: (key, info) => call('createCohort', { cohort: key, info }),
     setStatus: (key, status) => call('setStatus', { cohort: key, status }),
     renameFolder: (key, name) => call('renameFolder', { cohort: key, name }), // the cohort's Drive folder → its display name
+    scheduleWeeks: key => call('scheduleWeeks', { cohort: key }), // { weeks: [{ week, lectures }] } from "<key> Suggested Schedule"
+    setScheduleTitle: (key, custom) => call('setScheduleTitle', { cohort: key, custom }), // { changed, syllabus: n } heading ↔ "Course Schedule"
     saveSettings: async (key, info) => {
       const r = await viaOutbox('saveSettings', { cohort: key, info }, () => {
         const base = key === S.cohortKey && S.sheet ? { ...(S.sheet.info || {}) } : {}, next = { ...base, ...info, pending: true };
@@ -335,6 +337,14 @@ function sampleSheets() {
       return wait({ cohort: key, status });
     },
     async renameFolder(key, name) { console.log('Sample mode: the folder would be renamed', name); return wait({ cohort: key, name }); },
+    async scheduleWeeks() { // sample: a weekly schedule like the master's (week 0 = orientation)
+      const L = ['State and course paperwork/signatures', 'Ch 1 EMS Systems Ch 2 Safety', 'Ch 3 Legal/Ethical Ch 4 Documentation Ch 5 Terminology', 'Ch 6 Human Body Ch 7 Lifespan Ch 8 Lifting/Moving **Module 1 Exam**',
+        'Ch 9 Team Approach Ch 10 Assessment', 'Ch 11 Airway Ch 12 Pharm', 'Ch 13 Shock Ch 14 BLS Resuscitation', 'Ch 15 Medical Overview **Module 2 Exam** Ch 16 Respiratory', 'Ch 17 Cardiac Ch 18 Neuro',
+        'Ch 19 GI/GU Ch 20 Endocrine', 'Ch 21 Allergy Ch 22 Toxicology', 'Ch 23 Behavioral **Module 3 Exam** Ch 24 Trauma Overview', 'Ch 25 Bleeding Ch 26 Soft-tissue Ch 27 Face/Neck', 'Ch 28 Head/Spine Ch 29 Chest',
+        'Ch 30 Abdominal Ch 31 Ortho **Module 4 Exam**', 'Ch 32 Environment Ch 33 GYN', 'Ch 34 OB & Neonatal Care', 'Ch 35 Special Patients Ch 36 Transport Operations', 'Ch 37 Extrication Ch 38 MCIM Ch 39 Terrorism (no lecture/quiz)', '**Module 5 Exam** **Study for Final Exam**'];
+      return wait({ weeks: L.map((lectures, week) => ({ week, lectures })) });
+    },
+    async setScheduleTitle(key, custom) { console.log('Sample mode: the schedule heading would say', custom ? 'Course Schedule' : 'Suggested Course Schedule'); return wait({ changed: true, syllabus: 1 }); },
     loadCohort: key => { const info = infoFor(key); return wait({
       cohort: key,
       status: (cohorts.find(c => c.key === key) || {}).status || '',
