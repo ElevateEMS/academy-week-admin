@@ -3366,7 +3366,8 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 .tw-mode button { flex: 1; padding: 7px 10px; font-size: 14px; }
 .tw-mode button.on { background: var(--taupe-dark); color: #fff; }
 .tw-week { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 12px 0 8px; }
-.tw-week-t { display: inline-flex; align-items: baseline; gap: 8px; }
+.tw-week-t { display: grid; justify-items: center; gap: 1px; text-align: center; }
+.tw-week-t .tw-st { font-size: 12.5px; }
 .tw-week b { font-family: var(--serif); font-size: 19px; font-weight: 600; }
 /* ‹ › weeks: real round buttons (the bare arrows were too faint to find) */
 .tw-arrow { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--paper); color: var(--taupe-dark); font-size: 22px; line-height: 1; display: grid; place-items: center; cursor: pointer; padding: 0 0 3px; flex: none; }
@@ -3414,11 +3415,29 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 .tw-paid-btns { display: inline-flex; align-items: center; gap: 6px; }
 .tw-paid .x { opacity: .5; }
 .tw-paid .x:hover { opacity: 1; }
-.tw-owed { all: unset; box-sizing: border-box; display: block; width: 100%; cursor: pointer; margin: 14px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--honey-soft); font-size: 14px; line-height: 1.5; }
-.tw-owed:hover { filter: brightness(.97); }
-.tw-owed > span:first-child { color: var(--muted); margin-right: 4px; }
-p.tw-owed { cursor: default; background: none; padding: 0; }
-p.tw-owed.ok { color: var(--sage); font-weight: 500; }
+.tw-owed { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 14px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--honey-soft); font-size: 14.5px; line-height: 1.45; }
+.tw-owed b { font-size: 16px; }
+.tw-owed-l { color: var(--muted); }
+.tw-owed .btn { flex: none; }
+.tw-owed.ok { color: var(--sage); font-weight: 500; background: var(--sage-soft); }
+p.tw-owed { display: block; background: none; padding: 0; }
+.tw-payform { display: grid; gap: 8px; justify-content: stretch; align-items: stretch; }
+.tw-payform p { margin: 0; }
+.tw-pay-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tw-pay-row label { display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); }
+.tw-pay-row .date-btn { height: 38px; box-sizing: border-box; padding: 0 10px; min-width: 0; font-size: 14px; }
+.tw-amt { display: flex; align-items: center; gap: 4px; height: 38px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; background: var(--paper); color: var(--ink); font-size: 15px; }
+.tw-amt:focus-within { border-color: var(--taupe); }
+.tw-amt input { border: 0; outline: none; background: none; font: inherit; color: var(--ink); width: 100%; min-width: 0; }
+.tw-payform > input { font: inherit; font-size: 14px; height: 38px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; background: var(--paper); color: var(--ink); outline: none; }
+.tw-payform > input:focus { border-color: var(--taupe); }
+.tw-h { margin: 16px 0 6px; font-size: 14px; }
+.tw-pays { border: 1px solid var(--line); border-radius: 14px; background: var(--paper); }
+.tw-pay { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 9px 14px; border-bottom: 1px solid var(--line-soft); font-size: 14px; }
+.tw-pay:last-child { border-bottom: 0; }
+.tw-pay .muted { display: block; margin-top: 1px; }
+.tw-pay .x { opacity: .5; }
+.tw-pay .x:hover { opacity: 1; }
 .tw-thru-open { margin: 2px 0 0; font-size: 13.5px; }
 .tw-thru { background: var(--honey-soft); border-radius: 14px; padding: 12px 14px; margin: 4px 0 0; }
 .tw-thru p { margin: 0 0 8px; }
@@ -3427,6 +3446,8 @@ p.tw-owed.ok { color: var(--sage); font-weight: 500; }
 .tw-rate input { width: 70px; font: inherit; font-size: 15px; height: 36px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; background: var(--paper); color: var(--ink); outline: none; text-align: right; }
 .tw-rate input:focus { border-color: var(--taupe); }
 @media (max-width: 600px) {
+  .tw-owed { flex-direction: column; align-items: stretch; }
+  .tw-amt input, .tw-payform > input { font-size: 16px; }
   .tw-start { flex-direction: column; margin-top: 12px; }
   .tw-start input { flex: none; height: 44px; font-size: 16px; } /* (column: flex 1 squashed its height; 16px = no iPhone zoom) */
   .tw-add-row { grid-template-columns: 1fr 1fr; }
