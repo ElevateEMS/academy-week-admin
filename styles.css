@@ -3427,7 +3427,8 @@ p.tw-owed.ok { color: var(--sage); font-weight: 500; }
 .tw-rate input { width: 70px; font: inherit; font-size: 15px; height: 36px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; background: var(--paper); color: var(--ink); outline: none; text-align: right; }
 .tw-rate input:focus { border-color: var(--taupe); }
 @media (max-width: 600px) {
-  .tw-start { flex-direction: column; }
+  .tw-start { flex-direction: column; margin-top: 12px; }
+  .tw-start input { flex: none; height: 44px; font-size: 16px; } /* (column: flex 1 squashed its height; 16px = no iPhone zoom) */
   .tw-add-row { grid-template-columns: 1fr 1fr; }
   .tw-add-row .dp { grid-column: 1 / -1; }
   .tw-add-row .tm-sel { width: 100%; }
