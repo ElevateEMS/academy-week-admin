@@ -1401,21 +1401,21 @@ function infoBox() {
   const row = (label, val) => `<div class="info-row"><span>${label}</span><b>${val}</b></div>`;
   return `<div class="info-rows">
     ${row('Season', esc(seasonText()))}
+    ${row('Students', `<button class="cell-link info-go" data-act="view" data-v="students" title="Open the Students page">${list.length} enrolled${paused ? ` · ${paused} paused` : ''}${dropped ? ` · ${dropped} dropped` : ''}</button>`)}
+    ${row(ph('VAOEMS Course No.', 'VAOEMS No.'), i.courseNos ? esc(courseNoText(i.courseNos)) : tbd)}
     ${row('Orientation', isIsoDate(i.firstDay) ? ph(date(i.firstDay) + ' · ' + esc(x.orientTime), esc(revDay(i.firstDay)) + (x.orientTime ? ' · ' + esc(shortT(x.orientTime)) : '')) : date(i.firstDay))}
-    ${row('Full CPR course', ph((isIsoDate(i.cpr) && isIsoDate(i.firstDay) && i.cpr.slice(0, 4) === i.firstDay.slice(0, 4) // (same year as orientation: no year, so it fits on one line)
-      ? esc(parseIso(i.cpr).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })) : date(i.cpr)) + (isIsoDate(i.cpr) && x.cprTime ? ' · ' + esc(x.cprTime) : ''),
-      isIsoDate(i.cpr) ? esc(revDay(i.cpr)) + (x.cprTime ? ' · ' + esc(shortT(x.cprTime)) : '') : date(i.cpr)))}
-    ${row('Academy Week', ph(aw, awShort))}
-    <div class="info-row"><span>Location</span><b class="one-line" title="${esc(x.awLocation)}">${x.awLocation ? esc(x.awLocation) : tbd}</b></div>
-    ${row('JBL course code', i.jbl ? esc(i.jbl) : tbd)}
-    ${row('Google Meet', meet)}
     ${row('Review sessions', rev.length ? (() => { // one tap (icon or words) opens the pop-up; it lists every date
       const nd = `${rev.length} date${rev.length === 1 ? '' : 's'}`, w = revWaiting();
       return `<button class="rv-row" data-act="revPop" title="Sign-ups, questions and every date" aria-label="Review sessions: sign-ups and questions">${CAL_ICON}<span class="rv-row-t">${upcoming.length ? ph(`${nd} · next ${shortDate(upcoming[0])}`, `next ${shortDate(upcoming[0])}`) : nd + ' · all past'}${w ? ` · <span class="rv-qn">${w} question${w === 1 ? '' : 's'}</span>` : ''}</span></button>`;
     })() : tbd)}
-    ${row(ph('Quiz &amp; exam deadlines', 'Quiz deadlines'), qzDlRow())}
-    ${row(ph('VAOEMS Course No.', 'VAOEMS No.'), i.courseNos ? esc(courseNoText(i.courseNos)) : tbd)}
-    ${row('Students', `<button class="cell-link info-go" data-act="view" data-v="students" title="Open the Students page">${list.length} enrolled${paused ? ` · ${paused} paused` : ''}${dropped ? ` · ${dropped} dropped` : ''}</button>`)}
+    ${row('Full CPR course', ph((isIsoDate(i.cpr) && isIsoDate(i.firstDay) && i.cpr.slice(0, 4) === i.firstDay.slice(0, 4) // (same year as orientation: no year, so it fits on one line)
+      ? esc(parseIso(i.cpr).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })) : date(i.cpr)) + (isIsoDate(i.cpr) && x.cprTime ? ' · ' + esc(x.cprTime) : ''),
+      isIsoDate(i.cpr) ? esc(revDay(i.cpr)) + (x.cprTime ? ' · ' + esc(shortT(x.cprTime)) : '') : date(i.cpr)))}
+    ${row('Deadlines', qzDlRow())}
+    ${row('Academy Week', ph(aw, awShort))}
+    <div class="info-row"><span>Location</span><b class="one-line" title="${esc(x.awLocation)}">${x.awLocation ? esc(x.awLocation) : tbd}</b></div>
+    ${row('Google Meet', meet)}
+    ${row('JBL course code', i.jbl ? esc(i.jbl) : tbd)}
     ${row(pvInfoLabel(), pvInfoValue())}
   </div>
   <div class="info-links">
@@ -1488,15 +1488,15 @@ function revDeepLink() {
 }
 /* ---------- Quiz & exam deadlines (Course Details row + pop-up; one student's extensions on their Coursework tab) ----------
    cohorts/{key}.qzDeadlines = { mode: 'standard' | 'custom', due: { '01'…'38', pharm, 'exam-1'…'exam-5': 'YYYY-MM-DDTHH:MM' | null }, at, by }
-   Standard (also when nothing is saved): every chapter quiz, the Pharmacology Quiz and the 5 module exams lock 24 hours
-   before Academy Week starts (8:00 AM the day before). Custom (Hatzalah-style: their schedule is the real schedule): each
-   one's own date and time; blank = standard. The Clinical Readiness Quiz has no deadline (open until they pass).
+   Standard (also when nothing is saved): every chapter quiz, the Pharmacology Quiz, the 5 module exams and the Clinical
+   Readiness Quiz lock 24 hours before Academy Week starts (8:00 AM the day before). Custom (Hatzalah-style: their schedule
+   is the real schedule): each one's own date and time; blank = standard. Clinical Readiness ('ride') sits after Module 2.
    One student's extension: students/{sid}.qzExt = { key: { due, was, note, at, by } }.
    The Student Portal reads all of this (Student Hub script, after Dec 16). Switching to Custom also changes the cohort's
    schedule doc heading to "Course Schedule" (the portal's Resources card follows the mode); Standard changes it back. */
 const QZ_KEYS = (() => { const out = []; Object.entries(TB_MODULES).forEach(([m, [a, b]]) => {
-  for (let n = a; n <= Math.min(b, 38); n++) { out.push(String(n).padStart(2, '0')); if (n === 12) out.push('pharm'); } out.push('exam-' + m); }); return out; })();
-const qzLabel = k => k === 'pharm' ? 'Pharmacology Quiz' : /^exam-/.test(k) ? 'Module ' + k.slice(5) + ' Exam' : 'Ch ' + Number(k) + ' Quiz';
+  for (let n = a; n <= Math.min(b, 38); n++) { out.push(String(n).padStart(2, '0')); if (n === 12) out.push('pharm'); } out.push('exam-' + m); if (m === '2') out.push('ride'); }); return out; })();
+const qzLabel = k => k === 'pharm' ? 'Pharmacology Quiz' : k === 'ride' ? 'Clinical Readiness Quiz' : /^exam-/.test(k) ? 'Module ' + k.slice(5) + ' Exam' : 'Ch ' + Number(k) + ' Quiz';
 const qzNow = () => { const n = new Date(); return isoOf(n) + 'T' + String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0'); };
 function qzStandard() { const a = cohortInfo().academyStart; if (!isIsoDate(a)) return ''; const d = parseIso(a); d.setDate(d.getDate() - 1); return isoOf(d) + 'T08:00'; }
 const qzDl = () => (S.cohortDoc && S.cohortDoc.qzDeadlines) || { mode: 'standard', due: {} };
@@ -1508,6 +1508,8 @@ function qzDueOf(k, sid) {
 }
 const qzWhen = v => { if (!v) return 'TBD'; const [day, t] = v.split('T'), [h, m] = (t || '23:59').split(':').map(Number);
   return parseIso(day).toLocaleDateString('en-US', { weekday: 'short', month: 'numeric', day: 'numeric' }) + ' · ' + ((h % 12) || 12) + (m ? ':' + String(m).padStart(2, '0') : '') + (h < 12 ? ' AM' : ' PM'); };
+const qzLong = v => { const [day, t] = v.split('T'), [h, m] = (t || '23:59').split(':').map(Number);
+  return parseIso(day).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + ' at ' + ((h % 12) || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' AM' : ' PM'); };
 function qzDlRow() {
   const d = qzDl(), std = qzStandard();
   let t;
@@ -1518,7 +1520,7 @@ function qzDlRow() {
 function qzDlModal() {
   const m = S.qzDlEd, std = qzStandard(), custom = m.mode === 'custom';
   const rows = Object.entries(TB_MODULES).map(([mod, [a, b]]) => {
-    const keys = QZ_KEYS.filter(k => k === 'exam-' + mod || (k === 'pharm' ? mod === '2' : /^\d+$/.test(k) && Number(k) >= a && Number(k) <= b));
+    const keys = QZ_KEYS.filter(k => k === 'exam-' + mod || (k === 'pharm' || k === 'ride' ? mod === '2' : /^\d+$/.test(k) && Number(k) >= a && Number(k) <= b));
     return `<h4 class="qzd-h">Module ${mod} <span class="muted small">Ch ${a}–${Math.min(b, 38)}</span></h4>` + keys.map(k => { const [dd, tt] = (m.due[k] || '').split('T');
       return `<div class="qzd-row ${/^exam/.test(k) ? 'exam' : ''}"><span class="qzd-l">${esc(qzLabel(k))}${/^\d+$/.test(k) ? ` <span class="muted small">${esc(TB_TITLES[Number(k)] || '')}</span>` : ''}</span>
         <input type="date" data-qzd="${k}" data-f="d" value="${dd || ''}" aria-label="${esc(qzLabel(k))} date"><input type="time" data-qzd="${k}" data-f="t" value="${tt || ''}" placeholder="11:59 PM" aria-label="${esc(qzLabel(k))} time">
@@ -1528,12 +1530,12 @@ function qzDlModal() {
     <div class="modal-head"><h2>Quiz &amp; Exam Deadlines</h2><button class="x big" data-act="qzdClose" aria-label="Close">×</button></div>
     <div class="modal-body pad-top" data-keep-scroll="qzd">
       <div class="seg wide">${[['standard', 'Standard'], ['custom', 'Custom']].map(([k, l]) => `<button class="${m.mode === k ? 'on' : ''}" data-act="qzdMode" data-v="${k}">${l}</button>`).join('')}</div>
-      ${custom ? `<p class="muted small">Each chapter quiz and module exam locks at its own time. Blank = the standard deadline (${esc(std ? qzWhen(std) : 'Academy Week start not set')}); a date with no time = 11:59 PM.</p>
+      ${custom ? `<p>Each quiz and exam gets its own deadline, and the schedule says “Course Schedule” instead of “Suggested Schedule” in the Student Portal.</p>
+        <p class="muted small">Blank = the standard deadline (${esc(std ? qzWhen(std) : 'Academy Week start not set')}); a date with no time = 11:59 PM.</p>
         <div class="qzd-tools"><button class="btn small" data-act="qzdFill" ${m.filling ? 'disabled' : ''}>${m.filling ? 'Reading the schedule…' : 'Fill from Suggested Schedule'}</button><button class="btn small" data-act="qzdClearAll">Clear all</button></div>
         ${m.note ? `<p class="qzd-note">${esc(m.note)}</p>` : ''}${rows}`
-      : `<p>Every chapter quiz, the Pharmacology Quiz and all 5 module exams lock <b>${std ? esc(qzWhen(std)) : 'TBD'}</b>: 24 hours before Academy Week starts.${std ? '' : ' (Set the Academy Week start in Course Details.)'}</p>
-        <p class="muted small">Pick Custom when this class follows its schedule for real (like Hatzalah): each quiz and exam gets its own deadline, and the schedule says “Course Schedule” instead of “Suggested Schedule” (the doc’s heading and the portal).</p>`}
-      <p class="muted small">The Clinical Readiness Quiz has no deadline: it stays open until they pass. To give one student more time, use Extend on their Coursework tab.</p>
+      : `<p>All coursework (quizzes and exams) locks <b>${std ? esc(qzLong(std)) : 'TBD'}</b>, 24 hours before Academy Week starts.${std ? '' : ' (Set the Academy Week start in Course Details.)'} Pick Custom when this class follows a strict schedule.</p>`}
+      <p class="muted small">To give one student more time, use Extend on their Coursework tab.</p>
     </div>
     <div class="modal-foot"><button class="btn" data-act="qzdClose">Cancel</button><button class="btn primary" data-act="qzdSave" ${m.busy ? 'disabled' : ''}>${m.busy ? 'Saving…' : 'Save'}</button></div></div></div>`;
 }
@@ -1560,9 +1562,10 @@ async function qzdFill() {
       for (const x of text.matchAll(/Module\s*(\d)\s*Exam/gi)) if (!got['exam-' + x[1]]) got['exam-' + x[1]] = due;
     });
     if (got['12'] && !got.pharm) got.pharm = got['12'];
+    if (got['exam-2'] && !got.ride) got.ride = got['exam-2']; // (Clinical Readiness isn't on the schedule: with the Module 2 Exam)
     Object.assign(m.due, got);
     const missing = QZ_KEYS.filter(k => !got[k]);
-    m.note = `Filled ${QZ_KEYS.length - missing.length} of ${QZ_KEYS.length} from the schedule (due 11:59 PM the day before that week’s meeting). ${missing.length ? 'Not on the schedule: ' + missing.map(qzLabel).join(', ') + ' (standard unless you add a date). ' : ''}Check them, then Save.`;
+    m.note = `Filled ${QZ_KEYS.length - missing.length} of ${QZ_KEYS.length} from the schedule (due 11:59 PM the day before that week’s meeting; Clinical Readiness with the Module 2 Exam). ${missing.length ? 'Not on the schedule: ' + missing.map(qzLabel).join(', ') + ' (standard unless you add a date). ' : ''}Check them, then Save.`;
   } catch (err) { m.note = 'Couldn’t read the schedule: ' + (err.message || err); }
   m.filling = false; render();
 }
@@ -2480,7 +2483,7 @@ const COURSE_FIELDS = [['firstDay', 'Orientation', 'date'], ['cpr', 'Full CPR co
   ['jbl', 'JBL course code', 'text'], ['meet', 'Google Meet link', 'text'], ['courseNos', 'VAOEMS Course No.', 'text']];
 function courseFields(prefix, form) {
   const dis = form.busy ? 'disabled' : '';
-  // (the course # box comes after Review sessions, the same order as the Course Details box)
+  // (the same order as the Course Details box: course #, orientation, review sessions, CPR, Academy Week, then links)
   const timeFor = { firstDay: ['orientTime', '11:00 AM'], cpr: ['cprTime', 'e.g. 10:00 AM – 2:00 PM'] };
   const tIn = k => { const [tk, ph] = timeFor[k]; return `<input id="${prefix + tk}" class="cf-time" data-draft="${prefix + tk}" value="${esc(S.drafts[prefix + tk] || '')}" placeholder="${ph}" aria-label="${k === 'cpr' ? 'CPR class time' : 'Orientation time'}" autocomplete="off" ${dis}>`; };
   const field = ([k, label, type]) => `<div class="cf-row"><span>${label}</span>${type === 'date' && timeFor[k]
@@ -2488,17 +2491,17 @@ function courseFields(prefix, form) {
       : type === 'date'
       ? `<div class="cf-date-time">${datePicker(prefix + k, { optional: true, title: label })}</div>`
       : `<input id="${prefix + k}" data-draft="${prefix + k}" value="${esc(S.drafts[prefix + k] || '')}" placeholder="${k === 'meet' ? 'meet.google.com/…' : k === 'courseNos' ? 'e.g. 242999 (late one: 242999 / 8375636)' : ''}" autocomplete="off" ${dis}>`}</div>`;
-  // Same order as the Course Details box: dates (with times), the Academy Week location (+ instructions, edit-only), then the rest.
   const one = k => field(COURSE_FIELDS.find(([x]) => x === k));
   return `<div class="course-fields">
-    ${['firstDay', 'cpr', 'academyStart'].map(one).join('')}
-    <div class="cf-row"><span>Academy Week location</span><input id="${prefix}awLocation" data-draft="${prefix}awLocation" value="${esc(S.drafts[prefix + 'awLocation'] || '')}" placeholder="Name and address" autocomplete="off" ${dis}></div>
-    <div class="cf-row cf-top"><span>Academy Week instructions</span><textarea id="${prefix}awInfo" class="cf-info" data-draft="${prefix}awInfo" rows="2" placeholder="How to get in on the first morning" ${dis}>${esc(S.drafts[prefix + 'awInfo'] || '')}</textarea></div>
-    ${['jbl', 'meet'].map(one).join('')}
+    ${one('courseNos')}
+    ${one('firstDay')}
     <div class="cf-row cf-top"><span>Review sessions</span><div class="rev-dates">
       ${datePicker(prefix + 'rev-new', { optional: true, empty: '+ add a date' })}
       ${form.reviews.map(iso => `<span class="name-chip">${shortDate(iso)}<button class="x" data-act="revDel" data-f="${prefix}" data-iso="${iso}" aria-label="Remove">×</button></span>`).join('')}</div></div>
-    ${one('courseNos')}
+    ${['cpr', 'academyStart'].map(one).join('')}
+    <div class="cf-row"><span>Academy Week location</span><input id="${prefix}awLocation" data-draft="${prefix}awLocation" value="${esc(S.drafts[prefix + 'awLocation'] || '')}" placeholder="Name and address" autocomplete="off" ${dis}></div>
+    <div class="cf-row cf-top"><span>Academy Week instructions</span><textarea id="${prefix}awInfo" class="cf-info" data-draft="${prefix}awInfo" rows="2" placeholder="How to get in on the first morning" ${dis}>${esc(S.drafts[prefix + 'awInfo'] || '')}</textarea></div>
+    ${['meet', 'jbl'].map(one).join('')}
   </div>`;
 }
 const courseForm = prefix => prefix === 'ie-' ? S.infoEdit : S.newCohort;
