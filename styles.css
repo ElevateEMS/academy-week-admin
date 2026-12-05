@@ -3410,3 +3410,10 @@ p.tw-owed.ok { color: var(--sage); font-weight: 500; }
   .tw-add-row .dp { grid-column: 1 / -1; }
   .tw-add-row .tm-sel { width: 100%; }
 }
+
+/* Admin header (Mac): the Links menu (admin.js adminHeaderLinks) */
+.hl-menu { min-width: 230px; top: 48px; }
+.hl-item { display: flex; align-items: center; gap: 12px; font: inherit; font-size: 15px; color: var(--ink); }
+.hl-ic { width: 22px; height: 22px; display: grid; place-items: center; flex: none; color: var(--taupe-dark); }
+.hl-ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.hl-ic img { width: 20px; height: 20px; }

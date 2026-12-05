@@ -4342,7 +4342,7 @@ document.addEventListener('keydown', e => {
     else if (S.ship) S.ship = null;
     else if (S.newCohort) { if (S.newCohort.busy) return; S.newCohort = null; } else if (S.infoEdit) { if (S.infoEdit.busy) return; S.infoEdit = null; clearCourseDrafts('ie-'); } else if (S.revPop) S.revPop = false; else if (S.qzDlEd) { if (S.qzDlEd.busy) return; S.qzDlEd = null; } else if (S.binderList) S.binderList = false; else if (S.bp) { if (S.bp.busy) return; bpClose(); return; }
     else if (S.skillsSheet) S.skillsSheet = false; else if (S.planClearAsk) S.planClearAsk = false; else if (S.planDelAsk != null) S.planDelAsk = null; else if (S.place) S.place = null; else if (S.match) S.match = null; else if (S.planOpen) S.planOpen = false;
-    else if (S.libOpen) { act('libClose'); return; } else if (S.schTplOpen) { act('schTplClose'); return; } else if (S.bagEd) S.bagEd = false; else if (S.bagOpen !== false) S.bagOpen = false; else if (S.binderOpen) S.binderOpen = null; else if (S.tplOpen) S.tplOpen = false; else if (S.shareOpen) S.shareOpen = false; else if (S.evalQr) S.evalQr = null; else if (S.fbOpen) S.fbOpen = null; else if (S.fbAdmin) S.fbAdmin = null; else if (S.open) S.open = null; else if (S.menuOpen) S.menuOpen = false; else if (S.cohortMenu) S.cohortMenu = false; else if (S.schMenu) S.schMenu = false; else return;
+    else if (S.libOpen) { act('libClose'); return; } else if (S.schTplOpen) { act('schTplClose'); return; } else if (S.bagEd) S.bagEd = false; else if (S.bagOpen !== false) S.bagOpen = false; else if (S.binderOpen) S.binderOpen = null; else if (S.tplOpen) S.tplOpen = false; else if (S.shareOpen) S.shareOpen = false; else if (S.evalQr) S.evalQr = null; else if (S.fbOpen) S.fbOpen = null; else if (S.fbAdmin) S.fbAdmin = null; else if (S.open) S.open = null; else if (S.menuOpen) S.menuOpen = false; else if (S.hlOpen) S.hlOpen = false; else if (S.cohortMenu) S.cohortMenu = false; else if (S.schMenu) S.schMenu = false; else return;
     render(); return;
   }
   if (e.key === 'Enter' && e.target.matches && e.target.matches('.bag-ed input:not([data-add]), .bag-ed textarea')) { e.preventDefault(); e.target.blur(); return; } // renaming a pocket/item
@@ -4363,6 +4363,7 @@ let downOn = null; // (where the last mouse press started: see the backdrop chec
 document.addEventListener('pointerdown', e => { downOn = e.target; }, true);
 document.addEventListener('click', e => {
   if (S.menuOpen && !e.target.closest('.menu-wrap')) { S.menuOpen = false; render(); }
+  if (S.hlOpen && !e.target.closest('.hl-wrap')) { S.hlOpen = false; render(); }
   if (S.schMenu && !e.target.closest('.sched-more')) { S.schMenu = false; render(); }
   if (S.cohortMenu && !e.target.closest('.cohort-nav')) { S.cohortMenu = false; render(); }
   if (S.statusMenu && !e.target.closest('.status-wrap')) { S.statusMenu = false; render(); }
@@ -4382,6 +4383,7 @@ async function act(a, el = {}, e) {
   const d = el.dataset || {};
   if (S.navOpen && el.closest && el.closest('.nav-panel') && a !== 'navClose') S.navOpen = false; // (picking anything in the ☰ menu closes it)
   if (S.phLinks && el.closest && el.closest('.ph-links')) S.phLinks = false; // (and in the Links pop-up)
+  if (S.hlOpen && a !== 'hlToggle') S.hlOpen = false; // (and in the Mac Links menu: admin.js adminHeaderLinks)
   const n = schedDay(); // (only the Schedule actions below use n)
   try {
     switch (a) {
@@ -4390,6 +4392,7 @@ async function act(a, el = {}, e) {
       case 'menu': S.menuOpen = !S.menuOpen; S.showOld = false; render(); break;
       case 'navOpen': S.navOpen = true; render(); break;
       case 'phLinksOpen': S.phLinks = true; render(); break;
+      case 'hlToggle': S.hlOpen = !S.hlOpen; S.menuOpen = false; render(); break;
       case 'phLinksClose': S.phLinks = false; render(); break;
       case 'infoFold': pref('infoFold', pref('infoFold') === 'open' ? 'folded' : 'open'); render(); break;
       case 'setSec': S.setSec = d.k || null; render(); window.scrollTo(0, 0); break;

@@ -145,9 +145,11 @@ const LINK_ICONS = {
 };
 const DEFAULT_LINK_ICON = { certkeeper: 'shield', finances: 'dollar', payroll: 'paycheck' };
 const linkIcon = l => LINK_ICONS[l.icon || DEFAULT_LINK_ICON[l.id]] || `<span class="ql-letter">${esc((l.name || '?').trim().charAt(0).toUpperCase())}</span>`;
+// One Links button (Mac): a menu under it with Quick Log and the quick links (the phone has the same list: the Links tile).
 function adminHeaderLinks() {
-  return `<button class="icon-btn" data-act="qlOpen" title="Quick Log: add an expense or income" aria-label="Quick Log: add an expense or income">${RECEIPT_ICON}</button>`
-    + adminLinks().map(l => `<button class="icon-btn ql-icon" data-act="adminOpen" data-id="${esc(l.id)}" title="${esc(l.name)}" aria-label="${esc(l.name)}">${linkIcon(l)}</button>`).join('')
+  const row = (act, label, icon, attrs = '') => `<button class="menu-item hl-item" data-act="${act}" ${attrs}><span class="hl-ic">${icon || ''}</span><span>${label}</span></button>`;
+  return `<div class="menu-wrap hl-wrap"><button class="icon-btn ${S.hlOpen ? 'on' : ''}" data-act="hlToggle" title="Links" aria-label="Links" aria-expanded="${!!S.hlOpen}">${PH_LINK_ICON}</button>
+      ${S.hlOpen ? `<div class="menu hl-menu" data-stop>${row('qlOpen', 'Quick Log', RECEIPT_ICON)}${adminLinks().map(l => row('adminOpen', esc(l.name), linkIcon(l), `data-id="${esc(l.id)}"`)).join('')}</div>` : ''}</div>`
     + '<span class="head-div ql-div" aria-hidden="true"></span>';
 }
 
