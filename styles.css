@@ -3385,6 +3385,22 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 .tw-day li .x { opacity: .5; }
 .tw-day li .x:hover { opacity: 1; }
 .tw-foot { margin: 12px 0 0; }
+/* Paid: under each person's week; "Not paid yet" at the top; Mark paid through… under the rows */
+.tw-paid { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 14px 10px; font-size: 13.5px; margin-top: -4px; }
+.tw-paid.ok { color: var(--sage); font-weight: 500; }
+.tw-paid.part b { color: #9a4f45; font-weight: 600; }
+.tw-paid-btns { display: inline-flex; align-items: center; gap: 6px; }
+.tw-paid .x { opacity: .5; }
+.tw-paid .x:hover { opacity: 1; }
+.tw-owed { all: unset; box-sizing: border-box; display: block; width: 100%; cursor: pointer; margin: 14px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--honey-soft); font-size: 14px; line-height: 1.5; }
+.tw-owed:hover { filter: brightness(.97); }
+.tw-owed > span:first-child { color: var(--muted); margin-right: 4px; }
+p.tw-owed { cursor: default; background: none; padding: 0; }
+p.tw-owed.ok { color: var(--sage); font-weight: 500; }
+.tw-thru-open { margin: 2px 0 0; font-size: 13.5px; }
+.tw-thru { background: var(--honey-soft); border-radius: 14px; padding: 12px 14px; margin: 4px 0 0; }
+.tw-thru p { margin: 0 0 8px; }
+.tw-thru-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid rgba(var(--ink-rgb), .08); font-size: 14px; flex-wrap: wrap; }
 .tw-rate { display: inline-flex; align-items: center; gap: 4px; font-size: 15px; }
 .tw-rate input { width: 70px; font: inherit; font-size: 15px; height: 36px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; background: var(--paper); color: var(--ink); outline: none; text-align: right; }
 .tw-rate input:focus { border-color: var(--taupe); }

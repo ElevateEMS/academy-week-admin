@@ -12,10 +12,13 @@
      added   { id: { mins, note, at, by } } time typed in with + Add time (Claude chat, calls, meetings). null = deleted.
    A minute counted by more than one of app / claude / timers counts once (shown as timer, then app, then Claude).
    timeClock/live { Bella: { start, note } | null, Nick: … }  a running timer (so every device shows it).
+   timePaid/<week start>_<who> { pays: { id: { mins, amount, at, by } } }  what's been paid for that week (null = removed).
+   Owed for a week = its time × the rate − what's been paid; weeks count from TW_FROM (the week of Oct 1, 2026).
    Pay rate: meta/settings.timeRate (Settings → Preferences → Pay Rate), $40/hr to start. Weeks run Sunday–Saturday. */
 
 const TW_IDLE = 5, TW_SAVE_MS = 5 * 60000, TW_RATE = 40, TW_LONG_H = 12;
 const TW_PEOPLE = ['Bella', 'Nick'];
+const TW_FROM = '2026-09-27'; // (the week of Oct 1, 2026: when they started counting)
 const STOPWATCH_ICON = '<svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M10 2.5h4M12 2.5v3.5M12 13.5V9.6M18.2 7.3l1.5-1.5"/></svg>';
 
 const twRate = () => { const r = Number(S.settings && S.settings.timeRate); return r > 0 ? r : TW_RATE; };
@@ -73,20 +76,25 @@ function twWatch() { // (called at sign-in, with the app's other watches)
   S.twLive = {}; S.twDocs = S.twDocs || {};
   const un = Store.watch('timeClock/live', d => { S.twLive = d || {}; render(); });
   twWatchMine();
-  return [un, () => { twMineUnsub.forEach(u => u()); twMineUnsub = []; twWeekUnsub.forEach(u => u()); twWeekUnsub = []; S.twMineWeek = null; }];
+  return [un, () => { twMineUnsub.forEach(u => u()); twMineUnsub = []; twUnwatchAll(); S.twMineWeek = null; }];
 }
 function twWatchMine() {
   twMineUnsub.forEach(u => u()); twMineUnsub = [];
   const wk = S.twMineWeek = twWeekStart(), who = meName();
   twMineUnsub = twWeekDays(wk).map(date => Store.watch(twDocPath(date, who), d => { S.twDocs[twDocPath(date, who)] = d; render(); }));
 }
-function twWatchWeek(wk) { // both people, while the pop-up is open
-  twWeekUnsub.forEach(u => u()); twWeekUnsub = [];
-  twWeekDays(wk).forEach(date => TW_PEOPLE.forEach(who => {
-    if (who === meName() && wk === S.twMineWeek) return; // (already watched)
-    twWeekUnsub.push(Store.watch(twDocPath(date, who), d => { S.twDocs[twDocPath(date, who)] = d; render(); }));
+// While the pop-up is open: every day and every paid mark (for "Not paid yet", which goes back to TW_FROM).
+function twWatchAll() {
+  twUnwatchAll();
+  twWeekUnsub.push(Store.watch('timeLog', list => {
+    const mine = new Set(twWeekDays(S.twMineWeek || twWeekStart()).map(d => twDocPath(d, meName())));
+    Object.keys(S.twDocs).forEach(k => { if (!mine.has(k)) delete S.twDocs[k]; }); // (deleted ones go)
+    list.forEach(({ id, ...d }) => { S.twDocs['timeLog/' + id] = d; });
+    S.twAllIn = true; render();
   }));
+  twWeekUnsub.push(Store.watch('timePaid', list => { S.twPaid = Object.fromEntries(list.map(({ id, ...d }) => [id, d])); render(); }));
 }
+function twUnwatchAll() { twWeekUnsub.forEach(u => u()); twWeekUnsub = []; S.twAllIn = false; }
 
 /* ---- Adding it up ---- */
 // One person's day: minutes from each place (a minute counts once) + added time, and the day's entries.
@@ -111,6 +119,22 @@ function twWeek(who, wk) {
   const sum = k => days.reduce((n, d) => n + d[k], 0);
   return { days, timer: sum('timer'), app: sum('app'), claude: sum('claude'), added: sum('added'), total: sum('total') };
 }
+// Paid for one person's week, and what's still owed (to the cent).
+const twCents = n => Math.round(n * 100) / 100;
+function twPay(who, wk) {
+  const pays = Object.entries(((S.twPaid || {})[wk + '_' + who] || {}).pays || {}).filter(([, p]) => p).map(([id, p]) => ({ id, ...p }));
+  const total = twWeek(who, wk).total, paid = twCents(pays.reduce((n, p) => n + Number(p.amount || 0), 0));
+  const paidMins = pays.reduce((n, p) => n + Number(p.mins || 0), 0), last = pays.sort((a, b) => b.at - a.at)[0];
+  return { total, earned: twCents(total / 60 * twRate()), paid, paidMins, last, owed: Math.max(0, twCents(total / 60 * twRate() - paid)), owedMins: Math.max(0, total - paidMins) };
+}
+// Every week from TW_FROM through `upTo` (default this week).
+function twWeeksFrom(upTo) {
+  const out = [], d = parseIso(TW_FROM), stop = upTo || twWeekStart();
+  while (isoOf(d) <= stop) { out.push(isoOf(d)); d.setDate(d.getDate() + 7); }
+  return out;
+}
+// A person's unpaid weeks (through `upTo`): [{ wk, owed, owedMins }].
+const twUnpaid = (who, upTo) => twWeeksFrom(upTo).map(wk => ({ wk, ...twPay(who, wk) })).filter(x => x.owed >= 0.01);
 
 /* ---- The Time button (header) and tile (phone, Admin page) ---- */
 function twBtnLabel() {
@@ -165,20 +189,61 @@ function twModal() {
     return `<div class="tw-person ${open ? 'open' : ''}"><button class="tw-p-row" data-act="twWho" data-who="${who}">
         <span class="tw-p-name">${who}${ol ? ` <span class="tw-p-live"><i class="tw-dot"></i>timer running${ol.note ? ' · ' + esc(ol.note) : ''}</span>` : ''}</span>
         <span class="tw-p-tot"><b>${twHm(w.total)}</b> <span>${twMoney(w.total / 60 * twRate())}</span></span>
-        <span class="tw-p-parts muted small">${parts || 'No time yet'}</span></button>${days}</div>`;
+        <span class="tw-p-parts muted small">${parts || 'No time yet'}</span></button>${twPaidLine(who, wk)}${days}</div>`;
   }).join('');
   return `<div class="overlay" data-act="twClose"><div class="modal small-modal tw-modal" data-stop>
     <div class="modal-head"><h2>Time Worked</h2><button class="x big" data-act="twClose" aria-label="Close">×</button></div>
     <div class="modal-body pad-top" data-keep-scroll="tw">
       ${top}${add}
+      ${twOwedLine()}
       <div class="tw-week"><button class="x" data-act="twWeekGo" data-dir="-1" aria-label="Previous week">‹</button>
         <b>${fmt(wk)} – ${fmt(end)}</b>${wk === twWeekStart() ? '<span class="muted small">this week</span>' : ''}
         <button class="x" data-act="twWeekGo" data-dir="1" aria-label="Next week" ${wk >= twWeekStart() ? 'disabled' : ''}>›</button></div>
       ${rows}
+      ${twThruBox()}
       <p class="muted small tw-foot">${twMoney(twRate())}/hr (Settings → Preferences). App time stops counting after ${TW_IDLE} minutes with no clicks or typing.</p>
     </div></div></div>`;
 }
 const twModals = () => S.tw ? twModal() : '';
+const twDate = ms => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+const twWeekName = wk => { const f = iso => parseIso(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); return f(wk) + ' – ' + f(twWeekDays(wk)[6]); };
+// Under a person's week: Paid ✓ / Paid $X · $Y more owed / Mark paid.
+function twPaidLine(who, wk) {
+  const p = twPay(who, wk);
+  if (!p.total && !p.paid) return '';
+  const undo = p.paid ? `<button class="x" data-act="twUnpay" data-who="${who}" data-wk="${wk}" title="Remove the paid mark" aria-label="Remove the paid mark">×</button>` : '';
+  if (p.paid && !p.owed) return `<div class="tw-paid ok"><span>✓ Paid ${twMoney(p.paid)}${p.last ? ' · ' + twDate(p.last.at) : ''}</span>${undo}</div>`;
+  const mark = `<button class="btn small" data-act="twPayWeek" data-who="${who}" data-wk="${wk}">Mark paid</button>`;
+  if (p.paid) return `<div class="tw-paid part"><span>Paid ${twMoney(p.paid)} · <b>${twMoney(p.owed)} more owed</b></span><span class="tw-paid-btns">${mark}${undo}</span></div>`;
+  return `<div class="tw-paid"><span class="muted small">Not paid yet</span>${mark}</div>`;
+}
+// Top of the pop-up: what's still owed, all weeks (tap → the oldest unpaid week).
+function twOwedLine() {
+  if (!S.twAllIn) return '<p class="tw-owed muted small">Adding up what’s owed…</p>';
+  const per = TW_PEOPLE.map(who => ({ who, list: twUnpaid(who) })).filter(x => x.list.length);
+  if (!per.length) return '<p class="tw-owed ok">✓ All paid up</p>';
+  const oldest = per.map(x => x.list[0].wk).sort()[0];
+  return `<button class="tw-owed" data-act="twGoWeek" data-wk="${oldest}"><span>Not paid yet:</span> ${per.map(x => `<b>${x.who} ${twMoney(twCents(x.list.reduce((n, w) => n + w.owed, 0)))}</b> <span class="muted small">(${x.list.length} week${x.list.length === 1 ? '' : 's'})</span>`).join(' · ')}</button>`;
+}
+// "Mark paid through this week": every unpaid week up to the one shown, with the totals to pay first.
+function twThruBox() {
+  const wk = S.tw.week;
+  if (!S.twAllIn) return '';
+  const per = TW_PEOPLE.map(who => { const l = twUnpaid(who, wk); return { who, weeks: l.length, mins: l.reduce((n, w) => n + w.owedMins, 0), owed: twCents(l.reduce((n, w) => n + w.owed, 0)) }; }).filter(x => x.weeks);
+  if (!per.length) return '';
+  if (!S.tw.thru) return `<button class="link tw-thru-open" data-act="twThruOpen">Mark paid through ${esc(twWeekName(wk).split(' – ')[1])}…</button>`;
+  return `<div class="tw-thru"><p><b>Mark paid through ${esc(twWeekName(wk).split(' – ')[1])}</b> <span class="muted small">every unpaid week from Oct 1 on</span></p>
+    ${per.map(x => `<div class="tw-thru-row"><span><b>${x.who}</b>: ${x.weeks} week${x.weeks === 1 ? '' : 's'} · ${twHm(x.mins)} · <b>${twMoney(x.owed)}</b></span><button class="btn small primary" data-act="twPayThru" data-who="${x.who}">Mark ${x.who} paid</button></div>`).join('')}
+    <div class="tw-run-btns"><button class="btn small" data-act="twThruClose">Cancel</button>${per.length > 1 ? `<button class="btn small primary" data-act="twPayThru" data-who="both">Mark both paid · ${twMoney(twCents(per.reduce((n, x) => n + x.owed, 0)))}</button>` : ''}</div></div>`;
+}
+// Saves what's owed now as paid, for these weeks of this person.
+async function twMarkPaid(who, weeks) {
+  const at = Date.now(), me = meName();
+  for (const wk of weeks) {
+    const p = twPay(who, wk); if (p.owed < 0.01) continue;
+    await Store.set('timePaid/' + wk + '_' + who, { who, week: wk, pays: { [Store.newId()]: { mins: p.owedMins, amount: p.owed, at, by: me } } });
+  }
+}
 
 // "2:15 PM", "2:15p", "2pm", "14:15" on the day of `base` (a Date). null: couldn't read it.
 function twParseTime(s, base) {
@@ -198,13 +263,33 @@ async function twAct(a, el = {}) {
     case 'twOpen': {
       const wk = twWeekStart(); S.tw = { week: wk, openWho: null }; S.menuOpen = false;
       const l = twLive(); if (l) { S.drafts['tw-start'] = twTime(l.start); delete S.drafts['tw-stop']; }
-      twWatchWeek(wk); render(); return true;
+      twWatchAll(); render(); return true;
     }
-    case 'twClose': S.tw = null; twWeekUnsub.forEach(u => u()); twWeekUnsub = []; render(); return true;
+    case 'twClose': S.tw = null; twUnwatchAll(); render(); return true;
     case 'twWeekGo': {
       const x = parseIso(S.tw.week); x.setDate(x.getDate() + 7 * Number(d.dir));
       const wk = isoOf(x); if (wk > twWeekStart()) return true;
-      S.tw.week = wk; twWatchWeek(wk); render(); return true;
+      S.tw.week = wk; S.tw.thru = false; render(); return true;
+    }
+    case 'twGoWeek': S.tw.week = d.wk; S.tw.thru = false; render(); return true;
+    case 'twPayWeek': {
+      const p = twPay(d.who, d.wk);
+      if (!confirm(`Mark ${d.who} paid for ${twWeekName(d.wk)}: ${twHm(p.owedMins)}, ${twMoney(p.owed)}?`)) return true;
+      await twMarkPaid(d.who, [d.wk]); toast(`${d.who}: ${twMoney(p.owed)} marked paid.`); return true;
+    }
+    case 'twUnpay': {
+      if (!confirm(`Remove the paid mark from ${d.who}’s week of ${twWeekName(d.wk)}? It will show as owed again.`)) return true;
+      await Store.del('timePaid/' + d.wk + '_' + d.who); return true;
+    }
+    case 'twThruOpen': S.tw.thru = true; render(); return true;
+    case 'twThruClose': S.tw.thru = false; render(); return true;
+    case 'twPayThru': {
+      const people = d.who === 'both' ? TW_PEOPLE : [d.who];
+      const sums = people.map(who => { const l = twUnpaid(who, S.tw.week); return { who, l, owed: twCents(l.reduce((n, w) => n + w.owed, 0)) }; }).filter(x => x.l.length);
+      if (!sums.length) return true;
+      if (!confirm('Mark paid through ' + twWeekName(S.tw.week).split(' – ')[1] + ':\n' + sums.map(x => `${x.who}: ${x.l.length} week${x.l.length === 1 ? '' : 's'}, ${twHm(x.l.reduce((n, w) => n + w.owedMins, 0))}, ${twMoney(x.owed)}`).join('\n') + '?')) return true;
+      for (const x of sums) await twMarkPaid(x.who, x.l.map(w => w.wk));
+      S.tw.thru = false; render(); toast(sums.map(x => `${x.who} ${twMoney(x.owed)}`).join(' and ') + ' marked paid.'); return true;
     }
     case 'twWho': S.tw.openWho = S.tw.openWho === d.who ? null : d.who; render(); return true;
     case 'twStart': {
@@ -253,7 +338,7 @@ async function twAct(a, el = {}) {
       await Store.set(twDocPath(date, who), { who, date, added: { [Store.newId()]: { mins, note, at: Date.now(), by: me } } });
       ['tw-add-h', 'tw-add-m', 'tw-add-note', 'tw-add-date'].forEach(k => delete S.drafts[k]);
       S.tw.adding = false;
-      if (twWeekStart(date) !== S.tw.week) { S.tw.week = twWeekStart(date); twWatchWeek(S.tw.week); }
+      if (twWeekStart(date) !== S.tw.week) S.tw.week = twWeekStart(date);
       S.tw.openWho = who; render(); toast('Added ' + twHm(mins) + ' for ' + who + '.'); return true;
     }
     case 'twDel': {
