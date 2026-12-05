@@ -582,6 +582,7 @@ Store.onUser(async user => {
   unwatchGlobal.push(Store.watch('privatePsych', list => { S.privPsych = Object.fromEntries(list.map(d => [d.id, d])); render(); })); // private psychomotor exams (Bulletin)
   unwatchGlobal.push(Store.watch('inquiryReplies', list => { S.inqTpls = Object.fromEntries(list.map(d => [d.id, d])); render(); }));
   unwatchGlobal.push(...adminWatch());
+  unwatchGlobal.push(...twWatch()); // Time Worked (timeclock.js): running timers + your week
   render();
   if (Sheets.flushOutbox) setTimeout(() => Sheets.flushOutbox(), 1500); // anything saved while offline last time
   // The last cohort used opens straight away (while the cohort list loads alongside it).
@@ -855,8 +856,10 @@ function shell() {
     <div class="page-title">${pageTitle()}</div>
     <nav class="icons">
       ${(S.view === 'admin' ? adminHeaderLinks() : S.view === 'staff' ? staffTabs() : (aw ? icon('schedule', 'Schedule') + icon('day', 'Day') + icon('week', 'The Week') : ''))
-        // Admin, Staff and Test Bank pages: the Test Bank and Staff buttons. (A cohort's pages: Students is in the middle switch.)
-        + (['admin', 'staff', 'testbank'].includes(S.view) ? named('testbank', 'Test Bank', 'Test Bank: quiz and exam questions, with the right answers') + named('staff', 'Staff', 'Staff: pay, timesheets, the staff list') : '')}
+        // Admin, Staff and Test Bank pages: Time (timeclock.js), Test Bank and Staff. (A cohort's pages: Students is in the
+        // middle switch; Time shows there only while your timer runs.)
+        + (['admin', 'staff', 'testbank'].includes(S.view) ? twButton() + named('testbank', 'Test Bank', 'Test Bank: quiz and exam questions, with the right answers') + named('staff', 'Staff', 'Staff: pay, timesheets, the staff list')
+          : twLive() ? twButton() : '')}
       <button class="icon-btn nav-burger" data-act="navOpen" aria-label="Menu">${ICONS.burger}</button>
       <div class="menu-wrap">
         <button class="icon-btn ${S.menuOpen || S.view === 'settings' ? 'on' : ''}" data-act="menu" title="Settings" aria-label="Settings">${ICONS.settings}</button>
@@ -899,6 +902,7 @@ function shell() {
   ${S.dueEd ? dueModal() : ''}
   ${adminModals()}
   ${staffModals()}
+  ${twModals()}
   ${S.packet ? packetModal() : ''}
   ${S.bp ? bpModal() : ''}
   ${S.roster ? rosterModal() : ''}
@@ -3774,6 +3778,8 @@ function settingsView() {
       tile('Checked Items', 'Whether lists start out showing what’s checked off.',
         `<div class="seg">${[[false, 'Show'], [true, 'Hide']].map(([v, l]) =>
           `<button class="${!!(S.settings && S.settings.hideCheckedDefault) === v ? 'on' : ''}" data-act="hideDefault" data-v="${v ? 1 : 0}">${l}</button>`).join('')}</div>`),
+      tile('Pay Rate', 'For Time Worked (the Time button): what you and Nick pay yourselves per hour.',
+        `<span class="tw-rate">$<input data-change="twRate" value="${twRate()}" inputmode="decimal" aria-label="Pay rate per hour">/hr</span>`),
       tile('Page Layout', 'Put every box you’ve dragged back where it started.', `<button class="btn small" data-act="resetLayout">Reset layout</button>`),
       tile('FAQ - How it works', 'Answers to how things work, like Pay as, paper W-9s and when PDFs save.', open('faqOpen'), 'off-phone'), // (phones: its own row in the list)
     ])}
@@ -4263,6 +4269,7 @@ document.addEventListener('focusout', e => {
 document.addEventListener('change', async e => {
   const t = e.target;
   if (t.dataset.change === 'cohort') { S.menuOpen = false; S.navOpen = false; selectCohort(t.value); return; }
+  if (t.dataset.change === 'twRate') { twSaveRate(t.value); return; } // Settings → Preferences → Pay Rate (timeclock.js)
   if (t.dataset.change === 'cellSel') { setCells(t.dataset.sid, { [t.dataset.l]: t.value }); return; } // a roster dropdown (Students page)
   if (['candField', 'candScen', 'candEval'].includes(t.dataset.change)) { // an Additional Psychomotor Exam Candidate's info
     const r = candRow(t.dataset.row); if (!r) return;
@@ -5204,7 +5211,7 @@ async function act(a, el = {}, e) {
         break;
       }
       default:
-        if (!(await scenAct(a, el, e)) && !(await emailAct(a, el, e)) && !(await adminAct(a, el, e)) && !(await tbAct(a, el)) && !(await staffAct(a, el)) && !(await packetAct(a, el)) && !(await bpAct(a, el)) && !(await shipAct(a, el)) && !(await dueAct(a, el)) && !(await rosterAct(a, el))) console.warn('Unknown action', a);
+        if (!(await scenAct(a, el, e)) && !(await emailAct(a, el, e)) && !(await adminAct(a, el, e)) && !(await tbAct(a, el)) && !(await staffAct(a, el)) && !(await twAct(a, el)) && !(await packetAct(a, el)) && !(await bpAct(a, el)) && !(await shipAct(a, el)) && !(await dueAct(a, el)) && !(await rosterAct(a, el))) console.warn('Unknown action', a);
         break;
       case 'resetLayout':
         await Store.set('meta/settings', { layout: null, prepLayout: null, finalLayout: null, courseLayout: null, courseDoneLayout: null });

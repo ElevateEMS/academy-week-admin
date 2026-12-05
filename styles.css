@@ -2408,6 +2408,7 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 .top .icon-btn.named:hover { background: #c95f1f; border-color: #c95f1f; color: #fff; }
 .top .icon-btn.named, :root[data-theme] .top .icon-btn.named { height: 34px; border-radius: 10px; padding: 0 12px 0 9px; }
 .top .icon-btn.named svg { width: 19px; height: 19px; }
+.top .icon-btn.named { white-space: nowrap; } /* (Test Bank stays on one line next to the Time button) */
 /* The page you're on: a thin white line just inside the edge (no extra size). */
 .top .icon-btn.named.on, :root[data-theme] .top .icon-btn.named.on { background: #e0702a; color: #fff; border-color: #e0702a; box-shadow: inset 0 0 0 2px #fff; }
 
@@ -3310,3 +3311,86 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 .qzx-btns { display: flex; gap: 8px; justify-content: flex-end; }
 .qzd-row .x, .qzx-list .x { opacity: .55; }
 .qzd-row .x:hover, .qzx-list .x:hover { opacity: 1; }
+
+/* ---------- Time Worked (timeclock.js) ---------- */
+/* The Time button: blush (your hours this week); rose with a pulsing dot while your timer runs (on every page). */
+.top .tw-btn, :root[data-theme] .top .tw-btn { width: auto; height: 34px; border-radius: 10px; padding: 0 10px 0 8px; display: inline-flex; align-items: center; gap: 5px;
+  background: var(--blush-soft); border: 1px solid var(--blush-line); color: var(--ink); font-size: 14px; white-space: nowrap; }
+.top .tw-btn:hover { background: var(--blush); }
+.top .tw-btn svg { width: 18px; height: 18px; }
+.tw-btn-l { display: inline-flex; align-items: center; gap: 5px; }
+.tw-btn-l b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.tw-btn-note { max-width: 130px; overflow: hidden; text-overflow: ellipsis; opacity: .9; }
+@media (max-width: 1439px) { .tw-btn-note { display: none; } } /* (narrower Macs: just ● 0:42, so the header stays one row) */
+.top .tw-btn.tw-run, :root[data-theme] .top .tw-btn.tw-run { background: var(--rose); border-color: var(--rose); color: #fff; }
+.top .tw-btn.tw-run:hover { background: #a5675f; }
+.tw-btn.tw-run #twRunClock { font-weight: 600; font-variant-numeric: tabular-nums; }
+.tw-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; animation: tw-pulse 1.6s ease-in-out infinite; }
+@keyframes tw-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .tw-dot { animation: none; } }
+/* Phone: the Admin page's Time tile (blush; rose while running), and the running pill in the header on every page. */
+.ph-nav-btn[data-act="twOpen"] .ph-nav-ic { background: var(--blush-soft); border-color: var(--blush-line); color: var(--ink); }
+.ph-nav-btn[data-act="twOpen"][data-run] .ph-nav-ic { background: var(--rose); border-color: var(--rose); color: #fff; }
+@media (max-width: 600px) {
+  .top .icons > .tw-btn.tw-run { display: inline-flex !important; height: 32px; padding: 0 10px 0 8px; }
+  .top .icons:has(> .tw-btn.tw-run) { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; } /* (pill beside the ☰, not above it) */
+  .top .icons > .tw-btn.tw-run svg, .tw-btn-note { display: none; }
+}
+
+/* The pop-up */
+.tw-modal { width: min(560px, 100%); }
+.tw-start { display: flex; gap: 8px; margin: 4px 0 10px; }
+.tw-start input, .tw-add > input, .tw-times input { flex: 1; min-width: 0; font: inherit; font-size: 14px; height: 38px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; background: var(--paper); color: var(--ink); outline: none; }
+.tw-start input:focus, .tw-add > input:focus, .tw-times input:focus { border-color: var(--taupe); }
+.tw-start .btn, .tw-modal .tw-stop-btn { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.tw-start .btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.tw-running { background: var(--rose-soft); border: 1px solid rgba(185, 122, 114, .35); border-radius: 14px; padding: 12px 14px; margin: 4px 0 10px; }
+.tw-run-head { display: flex; align-items: center; gap: 10px; color: var(--rose); }
+.tw-run-head b { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
+.tw-run-head span { color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tw-times { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0 6px; }
+.tw-times label { display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); letter-spacing: .02em; }
+.tw-times input { width: 100%; flex: none; }
+.tw-warn { margin: 8px 0 0; font-size: 13px; color: #9a4f45; }
+.tw-run-btns { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 8px; }
+.tw-run-btns .link { margin-right: auto; }
+.tw-add-open { margin: 0 0 6px; }
+.tw-add { display: grid; gap: 8px; background: var(--blush-soft); border-radius: 14px; padding: 12px; margin: 0 0 8px; }
+.tw-add .seg { justify-self: start; }
+.tw-add-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
+.tw-add-row .date-btn { height: 34px; box-sizing: border-box; padding: 0 10px; min-width: 0; }
+.tw-add-row .tm-sel { width: 92px; }
+.tw-week { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 16px 0 8px; }
+.tw-week b { font-family: var(--serif); font-size: 19px; font-weight: 600; }
+.tw-week .x { font-size: 22px; }
+.tw-week .x:disabled { opacity: .25; cursor: default; }
+.tw-person { border: 1px solid var(--line); border-radius: 14px; margin: 0 0 8px; background: var(--paper); overflow: hidden; }
+.tw-p-row { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 12px 14px; }
+.tw-p-row:hover { background: var(--blush-soft); }
+.tw-p-name { font-weight: 600; font-size: 16px; min-width: 0; }
+.tw-p-live { display: inline-flex; align-items: center; gap: 5px; font-weight: 400; font-size: 12.5px; color: var(--rose); margin-left: 6px; }
+.tw-p-live .tw-dot { width: 6px; height: 6px; }
+.tw-p-tot { text-align: right; white-space: nowrap; }
+.tw-p-tot b { font-size: 16px; }
+.tw-p-tot span { margin-left: 6px; color: var(--sage); font-weight: 600; }
+.tw-p-parts { grid-column: 1 / -1; }
+.tw-days { border-top: 1px solid var(--line-soft); padding: 4px 14px 10px; }
+.tw-day { padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
+.tw-day:last-child { border-bottom: 0; }
+.tw-day.none { color: var(--muted); padding: 5px 0; }
+.tw-day-h { display: flex; justify-content: space-between; font-size: 14px; }
+.tw-day p { margin: 2px 0 0; }
+.tw-day ul { list-style: none; margin: 4px 0 0; padding: 0; }
+.tw-day li { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13.5px; padding: 2px 0; }
+.tw-day li .x { opacity: .5; }
+.tw-day li .x:hover { opacity: 1; }
+.tw-foot { margin: 12px 0 0; }
+.tw-rate { display: inline-flex; align-items: center; gap: 4px; font-size: 15px; }
+.tw-rate input { width: 70px; font: inherit; font-size: 15px; height: 36px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; background: var(--paper); color: var(--ink); outline: none; text-align: right; }
+.tw-rate input:focus { border-color: var(--taupe); }
+@media (max-width: 600px) {
+  .tw-start { flex-direction: column; }
+  .tw-add-row { grid-template-columns: 1fr 1fr; }
+  .tw-add-row .dp { grid-column: 1 / -1; }
+  .tw-add-row .tm-sel { width: 100%; }
+}

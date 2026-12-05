@@ -29,7 +29,7 @@ const fullUrl = u => { u = String(u || '').trim(); return !u || /^https?:\/\//i.
 // (Key Dates came off the page Oct 26, 2026: adminDatesBox is kept but not shown; dates you added stay saved.)
 function adminView() {
   const b = (act, label, icon, attrs = '') => `<button class="ph-nav-btn" data-act="${act}" ${attrs}><span class="ph-nav-ic">${icon}</span><span>${label}</span></button>`;
-  return `<div class="admin-ph-nav on-phone-flex">${b('view', 'Test Bank', ICONS.testbank, 'data-v="testbank"')}${b('view', 'Staff', ICONS.staff, 'data-v="staff"')}${b('phLinksOpen', 'Links', LINK_ICONS.link || PH_LINK_ICON)}</div>
+  return `<div class="admin-ph-nav on-phone-flex">${b('twOpen', 'Time', STOPWATCH_ICON, twLive() ? 'data-run="1"' : '')}${b('view', 'Test Bank', ICONS.testbank, 'data-v="testbank"')}${b('view', 'Staff', ICONS.staff, 'data-v="staff"')}${b('phLinksOpen', 'Links', LINK_ICONS.link || PH_LINK_ICON)}</div>
   <div class="board admin-board">
     <div class="board-col">${adminInfoBox()}${adminChangesBox()}</div>
     <div class="board-col">${adminInquiryBox()}${adminPartnersBox()}</div>
