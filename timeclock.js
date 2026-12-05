@@ -156,13 +156,14 @@ function twModal() {
   if (l) {
     const long = Date.now() - l.start > TW_LONG_H * 3600000;
     top = `<div class="tw-running">
-      <div class="tw-run-head"><i class="tw-dot"></i><b>${twClock(Date.now() - l.start)}</b><span>${l.note ? esc(l.note) : 'Timer running'}</span></div>
+      <div class="tw-run-head"><i class="tw-dot"></i><b>${twClock(Date.now() - l.start)}</b><span>${l.note ? esc(l.note) : 'Timer running'}</span>
+        <button class="trash-btn tw-trash" data-act="twCancel" title="Discard this timer" aria-label="Discard this timer">${ICONS.trash}</button></div>
       ${long ? `<p class="tw-warn">This timer has been running over ${TW_LONG_H} hours. If you forgot to stop it, put in when you stopped.</p>` : ''}
-      <div class="tw-times"><label>Started <span class="muted small">${esc(parseIso(isoOf(new Date(l.start))).toLocaleDateString('en-US', { weekday: 'short', month: 'numeric', day: 'numeric' }))}</span>
+      <div class="tw-times"><label><span>Started · ${esc(new Date(l.start).toLocaleDateString('en-US', { weekday: 'short', month: 'numeric', day: 'numeric' }))}</span>
           <input id="tw-start" data-draft="tw-start" value="${esc(S.drafts['tw-start'] ?? twTime(l.start))}" autocomplete="off"></label>
-        <label>Stopped <input id="tw-stop" data-draft="tw-stop" value="${esc(S.drafts['tw-stop'] || '')}" placeholder="Now" autocomplete="off"></label></div>
+        <label><span>Stopped</span><input id="tw-stop" data-draft="tw-stop" value="${esc(S.drafts['tw-stop'] || '')}" placeholder="Now" autocomplete="off"></label></div>
       ${m.err ? `<p class="tw-warn">${esc(m.err)}</p>` : ''}
-      <div class="tw-run-btns"><button class="link" data-act="twCancel">Discard timer</button><button class="btn primary tw-stop-btn" data-act="twStop">Stop</button></div>
+      <div class="tw-run-btns"><button class="btn primary tw-stop-btn" data-act="twStop">Stop</button></div>
     </div>`;
   } else {
     top = `<div class="tw-start"><input id="tw-note" data-draft="tw-note" value="${esc(S.drafts['tw-note'] || '')}" placeholder="What are you working on? (optional)" autocomplete="off">
@@ -175,7 +176,7 @@ function twModal() {
         <select class="tm-sel" data-draft="tw-add-m" aria-label="Minutes">${Array.from({ length: 12 }, (_, i) => i * 5).map(n => `<option value="${n}" ${String(S.drafts['tw-add-m'] || '0') === String(n) ? 'selected' : ''}>${n} min</option>`).join('')}</select></div>
       <input id="tw-add-note" data-draft="tw-add-note" value="${esc(S.drafts['tw-add-note'] || '')}" placeholder="What was it? (e.g. Brainstormed in Claude chat)" autocomplete="off">
       <div class="tw-run-btns"><button class="btn small" data-act="twAddClose">Cancel</button><button class="btn small primary" data-act="twAddSave">Add</button></div></div>`
-    : `<button class="btn small tw-add-open" data-act="twAddOpen">+ Add time</button>`;
+    : '';
   const rows = TW_PEOPLE.map(who => {
     const w = twWeek(who, wk), open = m.openWho === who, ol = who !== me && twLive(who);
     const parts = [['App', w.app], ['Claude', w.claude], ['Timer', w.timer], ['Added', w.added]].filter(([, n]) => n).map(([k, n]) => `${k} ${twHm(n)}`).join(' · ');
@@ -192,20 +193,35 @@ function twModal() {
         <span class="tw-p-parts muted small">${parts || 'No time yet'}</span></button>${twPaidLine(who, wk)}${days}</div>`;
   }).join('');
   return `<div class="overlay" data-act="twClose"><div class="modal small-modal tw-modal" data-stop>
-    <div class="modal-head"><h2>Time Worked</h2><button class="x big" data-act="twClose" aria-label="Close">×</button></div>
+    <div class="modal-head"><h2>Time Worked</h2><span class="rv-head-acts"><button class="x big tw-plus" data-act="twAddOpen" title="Add time (Claude chat, calls, meetings…)" aria-label="Add time">+</button><button class="x big" data-act="twClose" aria-label="Close">×</button></span></div>
     <div class="modal-body pad-top" data-keep-scroll="tw">
       ${top}${add}
       ${twOwedLine()}
-      <div class="tw-week"><button class="x" data-act="twWeekGo" data-dir="-1" aria-label="Previous week">‹</button>
-        <b>${fmt(wk)} – ${fmt(end)}</b>${wk === twWeekStart() ? '<span class="muted small">this week</span>' : ''}
-        <button class="x" data-act="twWeekGo" data-dir="1" aria-label="Next week" ${wk >= twWeekStart() ? 'disabled' : ''}>›</button></div>
-      ${rows}
+      <div class="seg wide tw-mode">${[['week', 'Week'], ['all', 'All weeks']].map(([k, l]) => `<button class="${(m.mode || 'week') === k ? 'on' : ''}" data-act="twMode" data-v="${k}">${l}</button>`).join('')}</div>
+      ${m.mode === 'all' ? twAllWeeks() : `<div class="tw-week"><button class="tw-arrow" data-act="twWeekGo" data-dir="-1" aria-label="Previous week" ${wk <= TW_FROM ? 'disabled' : ''}>‹</button>
+        <span class="tw-week-t"><b>${fmt(wk)} – ${fmt(end)}</b>${wk === twWeekStart() ? '<span class="muted small">this week</span>' : ''}</span>
+        <button class="tw-arrow" data-act="twWeekGo" data-dir="1" aria-label="Next week" ${wk >= twWeekStart() ? 'disabled' : ''}>›</button></div>
+      ${rows}`}
       ${twThruBox()}
-      <p class="muted small tw-foot">${twMoney(twRate())}/hr (Settings → Preferences). App time stops counting after ${TW_IDLE} minutes with no clicks or typing.</p>
     </div></div></div>`;
 }
 const twModals = () => S.tw ? twModal() : '';
 const twDate = ms => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+// "All weeks": every week from Oct 1 to now, newest first (tap one → Week), with totals since Oct 1.
+function twAllWeeks() {
+  if (!S.twAllIn) return '<p class="muted small">Adding up…</p>';
+  const weeks = twWeeksFrom().reverse();
+  const tot = TW_PEOPLE.map(who => { const mins = weeks.reduce((n, wk) => n + twWeek(who, wk).total, 0); return { who, mins }; }).filter(x => x.mins);
+  const status = p => p.paid && !p.owed ? '<span class="tw-st ok">✓ Paid</span>' : p.paid ? `<span class="tw-st part">${twMoney(p.owed)} more owed</span>` : '<span class="tw-st">Not paid</span>';
+  return `<div class="tw-all-tot">${tot.length ? tot.map(x => `<span><b>${x.who}</b> ${twHm(x.mins)} · ${twMoney(twCents(x.mins / 60 * twRate()))}</span>`).join('') : '<span class="muted">No time yet.</span>'}<span class="muted small">since Oct 1</span></div>
+    <div class="tw-all">${weeks.map(wk => {
+      const ps = TW_PEOPLE.map(who => ({ who, ...twPay(who, wk) })).filter(p => p.total || p.paid);
+      return `<button class="tw-all-row ${ps.length ? '' : 'none'}" data-act="twGoWeek" data-wk="${wk}"><span class="tw-all-wk">${esc(twSpanName(wk, wk))}${wk === twWeekStart() ? ' <span class="muted small">this week</span>' : ''}</span>
+        ${ps.length ? ps.map(p => `<span class="tw-all-p"><span>${p.who} <b>${twHm(p.total)}</b> ${twMoney(p.earned)}</span>${status(p)}</span>`).join('') : '<span class="tw-all-p muted small">No time</span>'}</button>`;
+    }).join('')}</div>`;
+}
+// "Oct 1 – Dec 5": from the start of week `from` (never before Oct 1) to the end of week `to`.
+const twSpanName = (from, to) => { const f = iso => parseIso(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); return f(from < '2026-10-01' ? '2026-10-01' : from) + ' – ' + f(twWeekDays(to)[6]); };
 const twWeekName = wk => { const f = iso => parseIso(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); return f(wk) + ' – ' + f(twWeekDays(wk)[6]); };
 // Under a person's week: Paid ✓ / Paid $X · $Y more owed / Mark paid.
 function twPaidLine(who, wk) {
@@ -213,7 +229,7 @@ function twPaidLine(who, wk) {
   if (!p.total && !p.paid) return '';
   const undo = p.paid ? `<button class="x" data-act="twUnpay" data-who="${who}" data-wk="${wk}" title="Remove the paid mark" aria-label="Remove the paid mark">×</button>` : '';
   if (p.paid && !p.owed) return `<div class="tw-paid ok"><span>✓ Paid ${twMoney(p.paid)}${p.last ? ' · ' + twDate(p.last.at) : ''}</span>${undo}</div>`;
-  const mark = `<button class="btn small" data-act="twPayWeek" data-who="${who}" data-wk="${wk}">Mark paid</button>`;
+  const mark = `<button class="btn small" data-act="twPayWeek" data-who="${who}" data-wk="${wk}">Mark week paid</button>`;
   if (p.paid) return `<div class="tw-paid part"><span>Paid ${twMoney(p.paid)} · <b>${twMoney(p.owed)} more owed</b></span><span class="tw-paid-btns">${mark}${undo}</span></div>`;
   return `<div class="tw-paid"><span class="muted small">Not paid yet</span>${mark}</div>`;
 }
@@ -225,14 +241,21 @@ function twOwedLine() {
   const oldest = per.map(x => x.list[0].wk).sort()[0];
   return `<button class="tw-owed" data-act="twGoWeek" data-wk="${oldest}"><span>Not paid yet:</span> ${per.map(x => `<b>${x.who} ${twMoney(twCents(x.list.reduce((n, w) => n + w.owed, 0)))}</b> <span class="muted small">(${x.list.length} week${x.list.length === 1 ? '' : 's'})</span>`).join(' · ')}</button>`;
 }
-// "Mark paid through this week": every unpaid week up to the one shown, with the totals to pay first.
+// "Mark paid for Oct 1 – Dec 5": every unpaid week from the oldest one through the week shown (All weeks: this week),
+// with the totals to pay first.
+const twThruWeek = () => S.tw.mode === 'all' ? twWeekStart() : S.tw.week;
+function twThruSpan() {
+  const wk = twThruWeek(), first = TW_PEOPLE.map(who => (twUnpaid(who, wk)[0] || {}).wk).filter(Boolean).sort()[0];
+  return first ? twSpanName(first, wk) : '';
+}
 function twThruBox() {
-  const wk = S.tw.week;
+  const wk = twThruWeek();
   if (!S.twAllIn) return '';
   const per = TW_PEOPLE.map(who => { const l = twUnpaid(who, wk); return { who, weeks: l.length, mins: l.reduce((n, w) => n + w.owedMins, 0), owed: twCents(l.reduce((n, w) => n + w.owed, 0)) }; }).filter(x => x.weeks);
   if (!per.length) return '';
-  if (!S.tw.thru) return `<button class="link tw-thru-open" data-act="twThruOpen">Mark paid through ${esc(twWeekName(wk).split(' – ')[1])}…</button>`;
-  return `<div class="tw-thru"><p><b>Mark paid through ${esc(twWeekName(wk).split(' – ')[1])}</b> <span class="muted small">every unpaid week from Oct 1 on</span></p>
+  const span = esc(twThruSpan());
+  if (!S.tw.thru) return `<button class="link tw-thru-open" data-act="twThruOpen">Mark paid for ${span}…</button>`;
+  return `<div class="tw-thru"><p><b>Mark paid for ${span}</b> <span class="muted small">every unpaid week in it</span></p>
     ${per.map(x => `<div class="tw-thru-row"><span><b>${x.who}</b>: ${x.weeks} week${x.weeks === 1 ? '' : 's'} · ${twHm(x.mins)} · <b>${twMoney(x.owed)}</b></span><button class="btn small primary" data-act="twPayThru" data-who="${x.who}">Mark ${x.who} paid</button></div>`).join('')}
     <div class="tw-run-btns"><button class="btn small" data-act="twThruClose">Cancel</button>${per.length > 1 ? `<button class="btn small primary" data-act="twPayThru" data-who="both">Mark both paid · ${twMoney(twCents(per.reduce((n, x) => n + x.owed, 0)))}</button>` : ''}</div></div>`;
 }
@@ -268,10 +291,11 @@ async function twAct(a, el = {}) {
     case 'twClose': S.tw = null; twUnwatchAll(); render(); return true;
     case 'twWeekGo': {
       const x = parseIso(S.tw.week); x.setDate(x.getDate() + 7 * Number(d.dir));
-      const wk = isoOf(x); if (wk > twWeekStart()) return true;
+      const wk = isoOf(x); if (wk > twWeekStart() || wk < TW_FROM) return true;
       S.tw.week = wk; S.tw.thru = false; render(); return true;
     }
-    case 'twGoWeek': S.tw.week = d.wk; S.tw.thru = false; render(); return true;
+    case 'twGoWeek': S.tw.week = d.wk; S.tw.mode = 'week'; S.tw.thru = false; render(); return true;
+    case 'twMode': S.tw.mode = d.v; S.tw.thru = false; render(); return true;
     case 'twPayWeek': {
       const p = twPay(d.who, d.wk);
       if (!confirm(`Mark ${d.who} paid for ${twWeekName(d.wk)}: ${twHm(p.owedMins)}, ${twMoney(p.owed)}?`)) return true;
@@ -285,9 +309,9 @@ async function twAct(a, el = {}) {
     case 'twThruClose': S.tw.thru = false; render(); return true;
     case 'twPayThru': {
       const people = d.who === 'both' ? TW_PEOPLE : [d.who];
-      const sums = people.map(who => { const l = twUnpaid(who, S.tw.week); return { who, l, owed: twCents(l.reduce((n, w) => n + w.owed, 0)) }; }).filter(x => x.l.length);
+      const sums = people.map(who => { const l = twUnpaid(who, twThruWeek()); return { who, l, owed: twCents(l.reduce((n, w) => n + w.owed, 0)) }; }).filter(x => x.l.length);
       if (!sums.length) return true;
-      if (!confirm('Mark paid through ' + twWeekName(S.tw.week).split(' – ')[1] + ':\n' + sums.map(x => `${x.who}: ${x.l.length} week${x.l.length === 1 ? '' : 's'}, ${twHm(x.l.reduce((n, w) => n + w.owedMins, 0))}, ${twMoney(x.owed)}`).join('\n') + '?')) return true;
+      if (!confirm('Mark paid for ' + twThruSpan() + ':\n' + sums.map(x => `${x.who}: ${x.l.length} week${x.l.length === 1 ? '' : 's'}, ${twHm(x.l.reduce((n, w) => n + w.owedMins, 0))}, ${twMoney(x.owed)}`).join('\n') + '?')) return true;
       for (const x of sums) await twMarkPaid(x.who, x.l.map(w => w.wk));
       S.tw.thru = false; render(); toast(sums.map(x => `${x.who} ${twMoney(x.owed)}`).join(' and ') + ' marked paid.'); return true;
     }
