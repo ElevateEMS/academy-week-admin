@@ -1924,9 +1924,11 @@ function dayHeading(n) {
   const name = d.iso ? parseIso(d.iso).toLocaleDateString('en-US', { weekday: 'long' }) : '';
   return { heading: `Day ${n}${name ? ' - ' + name : ''}`, date: d.iso ? shortDate(d.iso) : '' };
 }
+// Day 5 is the psychomotor exam: no squads, and it prints on one page (schedule.js).
+const EXAM_DAY = 5;
 function printDay(n) {
   const d = schedFor(n);
-  return { n, ...dayHeading(n), ...d, squads: squadsFor(n), // blank rows don't print
+  return { n, ...dayHeading(n), ...d, squads: n === EXAM_DAY ? { count: 0, s: {} } : squadsFor(n), // blank rows don't print; no squads on the exam day
     blocks: d.blocks.filter(b => (b.time || '').trim() || (b.activity || '').trim()),
     stations: d.stations.filter(st => (st.topic || '').trim() || (st.content || '').trim()) };
 }
@@ -1994,12 +1996,12 @@ function scheduleView() {
     <section class="box ${phFolded('schBlocksFold') ? 'ph-folded' : ''}"><div class="box-head static"><h2>${phFoldBtn('schBlocksFold', 'Class Schedule')}</h2><button class="add-plus" data-act="schAdd" data-list="blocks" title="Add a time" aria-label="Add a time">+</button></div>
       <div class="sched-rows">${blockRows || '<p class="empty">No times yet.</p>'}</div>
     </section>
-    <section class="box ${phFolded('schSquadsFold') ? 'ph-folded' : ''}"><div class="box-head static"><h2>${phFoldBtn('schSquadsFold', 'Squads')}</h2>
+    ${n === EXAM_DAY ? '' : `<section class="box ${phFolded('schSquadsFold') ? 'ph-folded' : ''}"><div class="box-head static"><h2>${phFoldBtn('schSquadsFold', 'Squads')}</h2>
         <label class="squad-count">Squads <select data-change="squadCount">${[0, 2, 3, 4, 5, 6].map(c => `<option value="${c}" ${sq.count === c ? 'selected' : ''}>${c || 'none'}</option>`).join('')}</select></label></div>
       ${sq.from && sq.from !== n ? `<p class="muted small">Same squads as Day ${sq.from}. Changing them here changes Day ${n} and the days after it.</p>` : sq.count ? '<p class="muted small">These carry forward to the following days until you change them.</p>' : ''}
       ${sq.count ? `<div class="squads ${sq.count % 2 ? '' : 'even'}" style="--cols:${sq.count === 2 ? 2 : sq.count / 2}">${Array.from({ length: sq.count }, (_, i) => i + 1).map(s => `<div class="squad"><h3>Squad ${s}</h3>${team(s, 'A')}${team(s, 'B')}</div>`).join('')}</div>
         <p class="muted small">${free.length ? free.length + ' student' + (free.length === 1 ? '' : 's') + ' not in a squad yet.' : 'Everyone is in a squad.'}</p>` : '<p class="empty">Pick how many squads to set them up.</p>'}
-    </section>
+    </section>`}
     </div>
     <div class="sched-col">
     <section class="box ${phFolded('schStationsFold') ? 'ph-folded' : ''}"><div class="box-head static"><h2>${phFoldBtn('schStationsFold', 'Station Content')}</h2><button class="add-plus" data-act="schAdd" data-list="stations" title="Add a station" aria-label="Add a station">+</button></div>

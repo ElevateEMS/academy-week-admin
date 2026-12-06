@@ -52,6 +52,7 @@ const Sched = (() => {
 
   function pages(d, { qr = false } = {}) {
     const blocks = d.blocks || [], stations = d.stations || [];
+    const exam = d.n === 5; // Day 5, the psychomotor exam: one page (schedule, then instructor notes), no squads or notes for tomorrow
     const hasIns = stations.some(s => String(s.instructor || '').trim()); // (an Instructor column only when a station has one)
     return `
     <section class="p-page">
@@ -63,13 +64,13 @@ const Sched = (() => {
       <table class="p-table p-stations ${hasIns ? 'has-ins' : ''}"><thead><tr><th>Topic</th>${hasIns ? '<th>Instructor</th>' : ''}<th>Content &amp; Instructor Notes</th></tr></thead>
         <tbody>${stations.map(s => `<tr><td>${esc(s.topic)}</td>${hasIns ? `<td class="p-ins">${esc(s.instructor || '')}</td>` : ''}<td>${contentHtml(s.content)}${linksHtml(s.links)}</td></tr>`).join('')}</tbody></table>` : ''}
       ${d.stationNote ? `<p class="p-note">${esc(d.stationNote)}</p>` : ''}
-    </section>
-    <section class="p-page">
+    ${exam ? '' : `</section>
+    <section class="p-page">`}
       <h2>Instructor Notes/Reminders</h2>
       ${notesHtml(d.notes)}
-      ${squadsHtml(d.squads)}
+      ${exam ? '' : `${squadsHtml(d.squads)}
       <h2 class="p-tomorrow">Notes for tomorrow:</h2>
-      <div class="p-lines">${'<span></span>'.repeat(8)}</div>
+      <div class="p-lines">${'<span></span>'.repeat(8)}</div>`}
     </section>`;
   }
 
