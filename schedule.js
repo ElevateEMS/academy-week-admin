@@ -4,7 +4,7 @@
    Used by the app's Print button and by view.html (the instructors' QR link).
 
    A day looks like:
-   { n, heading: 'Day 1 - Saturday', date: '12/12', blocks: [{time, activity}], stations: [{topic, content}],
+   { n, heading: 'Day 1 - Saturday', date: '12/12', blocks: [{time, activity}], stations: [{topic, instructor, content}],
      stationNote, notes, squads: { count, s: { 1: { A: [names], B: [names] } } } } */
 const Sched = (() => {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -52,6 +52,7 @@ const Sched = (() => {
 
   function pages(d, { qr = false } = {}) {
     const blocks = d.blocks || [], stations = d.stations || [];
+    const hasIns = stations.some(s => String(s.instructor || '').trim()); // (an Instructor column only when a station has one)
     return `
     <section class="p-page">
       <header class="p-head"><h1>${esc(d.heading)}</h1>${d.date ? `<span class="p-date">${esc(d.date)}</span>` : ''}${qr ? '<div class="p-qr" aria-label="Scan for the live schedule"></div>' : ''}</header>
@@ -59,8 +60,8 @@ const Sched = (() => {
       <table class="p-table p-blocks"><thead><tr><th>Time</th><th>Activity</th></tr></thead>
         <tbody>${blocks.map(b => `<tr class="${/lunch/i.test(b.activity) ? 'p-lunch' : ''}"><td>${esc(b.time)}</td><td>${esc(b.activity)}</td></tr>`).join('')}</tbody></table>
       ${stations.length ? `<h2>Station Content</h2>
-      <table class="p-table p-stations"><thead><tr><th>Topic</th><th>Content &amp; Instructor Notes</th></tr></thead>
-        <tbody>${stations.map(s => `<tr><td>${esc(s.topic)}</td><td>${contentHtml(s.content)}${linksHtml(s.links)}</td></tr>`).join('')}</tbody></table>` : ''}
+      <table class="p-table p-stations ${hasIns ? 'has-ins' : ''}"><thead><tr><th>Topic</th>${hasIns ? '<th>Instructor</th>' : ''}<th>Content &amp; Instructor Notes</th></tr></thead>
+        <tbody>${stations.map(s => `<tr><td>${esc(s.topic)}</td>${hasIns ? `<td class="p-ins">${esc(s.instructor || '')}</td>` : ''}<td>${contentHtml(s.content)}${linksHtml(s.links)}</td></tr>`).join('')}</tbody></table>` : ''}
       ${d.stationNote ? `<p class="p-note">${esc(d.stationNote)}</p>` : ''}
     </section>
     <section class="p-page">

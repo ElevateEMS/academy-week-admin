@@ -69,6 +69,8 @@ const FAQ = [
       'New inquiries are checked every hour. <b>Make reply draft</b> writes a reply into your Gmail Drafts (gbrown@), where you review and send it yourself.'],
   ]],
   ['Course & Academy Week', [
+    ['How do I put an instructor on a station?',
+      'Academy Week page → that day’s <b>Schedule</b> → <b>Station Content</b>: the <b>Instructor</b> box beside each station’s topic lists everyone in an Instructor or EC slot on Scheduling that day (or pick <b>Type a name…</b>). One name per station. The printout and instructor link then show an <b>Instructor</b> column between Topic and Content; a day with no instructors picked prints as before. It only puts the name on the schedule: Scheduling and pay don’t change, and the Schedule Template never keeps names.'],
     ['How do I share a cohort with a partner, or message them about it?',
       'Course Details → <b>Partners</b>. Not shared yet: tap <b>Not shared</b> to pick a partner and how much they see. Once shared, each partner has a line: the <b>speech bubbles</b> open your messages with them about this cohort, and their <b>name</b> opens what they see (change the level or Stop sharing). Tap the word <b>Partners</b> on the left to share with another partner. When they send something new, a red <b>new message</b> line shows under their name until you open it.'],
     ['What do I do when someone enrolls?',

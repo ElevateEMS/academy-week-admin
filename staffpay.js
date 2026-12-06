@@ -860,6 +860,21 @@ function prepStaffingBody() {
   }).join('');
   return `<ul class="prep-staff">${rows}</ul>`;
 }
+// Everyone in an Instructor or EC slot on Scheduling one day (draft picks on top): the station Instructor
+// pickers on that day's Schedule. Empty in sample mode or before staffing loads.
+function dayInstructors(iso) {
+  const key = S.cohortKey;
+  if (!staffReady() || !key || !iso) return [];
+  S.stf = S.stf || {};
+  if (!S.stf[key]) { const copy = keepCopy('stf-' + key); if (copy) S.stf[key] = copy; }
+  if (!stfFresh[key] && !stfLoading[key] && !S.stfErr) setTimeout(() => loadStaffing(key), 0);
+  const co = S.stf[key];
+  if (!co || co.missing || !co.sections) return [];
+  const days = (co.days || []).filter(d => d.date), i = days.findIndex(d => d.date === iso);
+  if (i < 0) return [];
+  const names = daySlots(co, i, 'Instructor', dayPlan(co, days[i]).need.Instructor || 0).filter(x => filled(x.value)).map(x => x.value);
+  return names.filter((v, k) => names.findIndex(w => sameStaff(w, v)) === k);
+}
 function stfSchedModal() {
   const co = S.stf && S.stf[S.cohortKey];
   return `<div class="overlay" data-act="stfSchedClose"><div class="modal stf-sched-modal" data-stop>

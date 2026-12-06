@@ -1931,6 +1931,17 @@ function printDay(n) {
     stations: d.stations.filter(st => (st.topic || '').trim() || (st.content || '').trim()) };
 }
 
+// A station's instructor (one name): anyone in an Instructor or EC slot on Scheduling that day, or "Type a name…".
+// It only puts their name on the schedule (printout, instructor link); Scheduling and pay don't change.
+function stationInsPick(id, i, cur, names) {
+  cur = cur || '';
+  if (S.schInsType === id) return `<input id="${id}" class="st-ins st-ins-type" data-draft="${id}" data-sch="stations" data-i="${i}" data-f="instructor" value="${esc(S.drafts[id] ?? cur)}" placeholder="Instructor’s name">`;
+  const list = cur && !names.some(x => sameStaff(x, cur)) ? [...names, cur] : names;
+  return `<select class="st-ins ${cur ? '' : 'empty'}" data-sch="stations" data-i="${i}" data-f="instructor" aria-label="Station instructor" title="Instructor at this station">
+    <option value="">${cur ? '— none' : 'Instructor'}</option>${list.map(x => `<option value="${esc(x)}" ${sameStaff(x, cur) ? 'selected' : ''}>${esc(x)}</option>`).join('')}
+    <option value="__type">Type a name…</option></select>`;
+}
+
 async function saveSched(n, patch) {
   await Store.set(P('schedule/' + n), { ...schedFor(n), ...patch });
   publishSoon();
@@ -1951,9 +1962,11 @@ function scheduleView() {
       <span class="row-tools"><button class="x" data-act="schMove" data-list="blocks" data-i="${i}" data-dir="-1" title="Move up">↑</button><button class="x" data-act="schMove" data-list="blocks" data-i="${i}" data-dir="1" title="Move down">↓</button><button class="x" data-act="schDel" data-list="blocks" data-i="${i}" title="Remove">×</button></span>
     </div>`).join('');
 
+  const insNames = dayInstructors(dayDate(n));
   const stationRows = d.stations.map((st, i) => `<div class="sched-station">
       <div class="sched-station-top">
         <input id="${k('st', i)}" data-draft="${k('st', i)}" data-sch="stations" data-i="${i}" data-f="topic" value="${dv(k('st', i), st.topic)}" placeholder="Station topic">
+        ${stationInsPick(k('in', i), i, st.instructor, insNames)}
         <span class="row-tools"><button class="x" data-act="schMove" data-list="stations" data-i="${i}" data-dir="-1" title="Move up">↑</button><button class="x" data-act="schMove" data-list="stations" data-i="${i}" data-dir="1" title="Move down">↓</button><button class="x" data-act="schDel" data-list="stations" data-i="${i}" title="Remove">×</button></span>
       </div>
       <textarea id="${k('sc', i)}" data-draft="${k('sc', i)}" data-sch="stations" data-i="${i}" data-f="content" data-grow rows="2" placeholder="Content & instructor notes">${dv(k('sc', i), st.content)}</textarea>
@@ -2028,7 +2041,7 @@ async function publish() {
   const lib = libById();
   weekDays().forEach(d => {
     const day = printDay(d.n);
-    day.stations = day.stations.map(st => ({ topic: st.topic, content: st.content,
+    day.stations = day.stations.map(st => ({ topic: st.topic, instructor: st.instructor || '', content: st.content,
       links: (st.scen || []).filter(id => lib[id]).map(id => ({ name: lib[id].name, url: lib[id].url })) }));
     days[d.n] = { ...day, iso: d.iso || '' };
   });
@@ -3977,7 +3990,7 @@ const unindentDashes = text => String(text || '').split('\n').map(l => l.replace
 
 function schChange(t) {
   const n = schedDay(), d = schedFor(n), f = t.dataset.sch;
-  const val = f === 'notes' ? unindentDashes(t.value) : t.value;
+  const val = f === 'notes' ? unindentDashes(t.value) : t.dataset.f === 'instructor' ? t.value.trim() : t.value;
   const done = () => { delete S.drafts[t.dataset.draft]; };
   if (f === 'notes' || f === 'stationNote') return saveSched(n, { [f]: val }).then(done);
   const list = d[f].map(x => ({ ...x }));
@@ -4288,6 +4301,11 @@ document.addEventListener('change', async e => {
   }
   if (t.dataset.change === 'psychSel') { setPsych(/^p:/.test(t.dataset.row) ? t.dataset.row : Number(t.dataset.row), { [t.dataset.k]: t.value }); return; } // the Psychomotor Exam tab
   if (/^(plan|libEvery|addonNeed|addonMinus)/.test(t.dataset.change || '')) { try { await scenChange(t); } catch (err) { toast(err.message); } return; }
+  if (t.dataset.sch && t.dataset.f === 'instructor') { // a station's instructor: a pick, or "Type a name…" (a box in its place)
+    const id = 'sch-' + schedDay() + '-in-' + t.dataset.i;
+    if (t.value === '__type') { S.schInsType = id; render(); setTimeout(() => { const el = document.getElementById(id); if (el) el.focus(); }, 60); return; } // (after the redraw)
+    S.schInsType = null; await schChange(t); render(); return;
+  }
   if (t.dataset.sch) { schChange(t); return; }
   if (t.dataset.bagname != null || t.dataset.bagitem != null) { try { await bagRename(t); } catch (err) { toast(err.message); } return; }
   if (t.dataset.add === 'bagitem') { bagAddItem(Number(t.dataset.p)).catch(err => toast(err.message)); return; }
