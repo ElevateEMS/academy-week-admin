@@ -1924,7 +1924,7 @@ function dayHeading(n) {
   const name = d.iso ? parseIso(d.iso).toLocaleDateString('en-US', { weekday: 'long' }) : '';
   return { heading: `Day ${n}${name ? ' - ' + name : ''}`, date: d.iso ? shortDate(d.iso) : '' };
 }
-// Day 5 is the psychomotor exam: no squads, and it prints on one page (schedule.js).
+// Day 5 is the psychomotor exam: no squads or Station Content, and it prints on one page (schedule.js).
 const EXAM_DAY = 5;
 function printDay(n) {
   const d = schedFor(n);
@@ -2004,11 +2004,11 @@ function scheduleView() {
     </section>`}
     </div>
     <div class="sched-col">
-    <section class="box ${phFolded('schStationsFold') ? 'ph-folded' : ''}"><div class="box-head static"><h2>${phFoldBtn('schStationsFold', 'Station Content')}</h2><button class="add-plus" data-act="schAdd" data-list="stations" title="Add a station" aria-label="Add a station">+</button></div>
+    ${n === EXAM_DAY ? '' : `<section class="box ${phFolded('schStationsFold') ? 'ph-folded' : ''}"><div class="box-head static"><h2>${phFoldBtn('schStationsFold', 'Station Content')}</h2><button class="add-plus" data-act="schAdd" data-list="stations" title="Add a station" aria-label="Add a station">+</button></div>
       ${stationRows || '<p class="empty">No stations this day.</p>'}
       <label class="field sched-foot">Note under the stations
         <input id="${k('sn')}" data-draft="${k('sn')}" data-sch="stationNote" value="${dv(k('sn'), d.stationNote)}" placeholder="e.g. Stations with two topics: split into 30 minute segments."></label>
-    </section>
+    </section>`}
     <section class="box"><div class="box-head static"><h2>Instructor Notes/Reminders</h2></div>
       <textarea id="${k('notes')}" class="sched-notes" data-draft="${k('notes')}" data-sch="notes" data-grow rows="8">${dv(k('notes'), indentDashes(d.notes))}</textarea>
     </section>
