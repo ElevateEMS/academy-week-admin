@@ -605,6 +605,9 @@ textarea.lined::placeholder { color: var(--taupe-dark); font-style: italic; opac
   -webkit-appearance: none; appearance: none; cursor: pointer;
   background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%237d6558' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 11px center; }
 .squads { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin: 8px 0; }
+/* An even number of squads: half on each row (4 = 2 + 2, 6 = 3 + 3); a narrow screen still stacks them. */
+.squads.even { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
+@media (max-width: 600px) { .squads.even { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); } }
 .squad { background: var(--blush-soft); border-radius: 12px; padding: 8px 10px 10px; }
 .squad h3 { margin: 0 0 4px; font-size: 18px; }
 .team { padding: 4px 0; }
