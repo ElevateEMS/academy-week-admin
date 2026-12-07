@@ -1127,6 +1127,10 @@ mark.em-fill { background: #f1dca6; border-radius: 3px; padding: 0 2px; color: i
 .em-pick span { font-size: 12.5px; color: var(--muted); }
 .em-pick.on { background: var(--blush); border-color: var(--taupe); }
 .em-pick.off b { color: var(--muted); text-decoration: line-through; }
+.em-tpl-order { display: grid; gap: inherit; }
+.em-tpl-order.dragging { cursor: grabbing; user-select: none; -webkit-user-select: none; }
+.em-tpl-order > .em-pick { -webkit-touch-callout: none; }
+.em-tpl-order > .em-pick.moving { border-color: var(--taupe-dark); box-shadow: 0 4px 14px rgba(0,0,0,.12); opacity: .92; }
 .em-pick-tools { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; margin: 12px 0 6px; }
 .em-pick-tools p { margin: 0; }
 .em-pick-tools .link { white-space: nowrap; }

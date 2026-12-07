@@ -45,6 +45,8 @@ const FAQ = [
       'Open the form’s QR (the QR button on its to-do) → <b>Download QR</b>. It saves a projector-sized picture to put in Drive or your slides. The link never changes for a cohort, so one download lasts the week.'],
   ]],
   ['Emails', [
+    ['How do I change the order of my email templates?',
+      'Settings → <b>Email Templates</b>: drag a template up or down the list and let go (on a phone or iPad, press and hold first). The order saves right away and is used everywhere, including emails due on the same day in a cohort’s Emails box. Inquiry replies stay at the bottom.'],
     ['When does the "book codes left" warning show?',
       'When you’d have 1 or 0 unused codes left once every student who’s waiting gets one (bought the book, no code yet, Book code email not sent). The Emails box and the Morning Email use the same rule. Add codes in <b>Settings → Book Codes</b>.'],
     ['What does the "Emails start" date mean?',

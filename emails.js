@@ -22,6 +22,9 @@ function emailTemplates({ all = false } = {}) {
   const saved = S.emailTpls || {};
   const list = DEFAULTS.emailTemplates.map(t => ({ ...t, ...(saved[t.id] || {}), id: t.id, isDefault: true }));
   Object.values(saved).forEach(t => { if (!list.some(x => x.id === t.id)) list.push({ ...t }); });
+  // Your order (dragged in Email Templates: meta/settings.emailTplOrder); any template not in it keeps its place after them.
+  const ord = (S.settings && S.settings.emailTplOrder) || [], pos = (t, i) => { const k = ord.indexOf(t.id); return k < 0 ? 1e4 + i : k; };
+  list.forEach((t, i) => { t._pos = pos(t, i); }); list.sort((a, b) => a._pos - b._pos); list.forEach(t => { delete t._pos; });
   return list.map(t => ({ ...t, when: { from: 'manual', days: 0, ...(t.when || {}) } })).filter(t => all || !t.off);
 }
 const tplById = id => emailTemplates({ all: true }).find(t => t.id === id);
@@ -678,7 +681,7 @@ function emailTplModal() {
   return `<div class="overlay" data-act="emtClose"><div class="modal em-tpl ${ed.view === 'edit' ? 'editing' : ''}" data-stop>
     <div class="modal-head"><h2>Email Templates</h2><button class="x big" data-act="emtClose" aria-label="Close">×</button></div>
     <div class="em-tpl-grid">
-      <div class="em-tpl-list">${list.map(t => `<button class="em-pick ${ed.sel === t.id ? 'on' : ''} ${t.off ? 'off' : ''}" data-act="emtSel" data-id="${t.id}"><b>${esc(t.name)}</b><span>${esc(whenFull(t.when))}</span></button>`).join('')}
+      <div class="em-tpl-list"><div class="em-tpl-order">${list.map(t => `<button class="em-pick ${ed.sel === t.id ? 'on' : ''} ${t.off ? 'off' : ''}" data-act="emtSel" data-id="${t.id}"><b>${esc(t.name)}</b><span>${esc(whenFull(t.when))}</span></button>`).join('')}</div>
         <button class="link em-new" data-act="emtNew">+ New template</button>
         <p class="mini-head em-inq-head">Inquiry replies</p>
         ${Object.entries(INQ_KINDS).map(([k, l]) => `<button class="em-pick ${ed.sel === 'inq:' + k ? 'on' : ''}" data-act="emtSel" data-id="inq:${k}"><b>${l}</b><span>reply draft${(S.inqTpls || {})[k] ? ' · edited' : ''}</span></button>`).join('')}</div>
@@ -1016,3 +1019,49 @@ function emailModals() {
   return (S.emailStu ? emStuEditModal() : '') + (S.emailPick ? emailPickModal() : '') + (S.emailDraft ? emailDraftModal() : '')
     + (S.emailTplEd ? emailTplModal() : '') + (S.bookCodesOpen ? bookCodesModal() : '');
 }
+
+/* ---------- Email Templates: drag a template up or down the list (no handle) ----------
+   Mouse: press and move a few pixels (a plain click still opens it). Finger: press and hold, then drag (so the list
+   still scrolls). The order saves to meta/settings.emailTplOrder and is the order everywhere (same-day emails too). */
+(() => {
+  let drag = null, eat = false;
+  const finish = async () => {
+    const d = drag; drag = null;
+    clearTimeout(d.timer);
+    document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
+    document.removeEventListener('touchmove', noScroll);
+    if (!d.on) return;
+    d.btn.classList.remove('moving'); d.list.classList.remove('dragging');
+    eat = true; setTimeout(() => { eat = false; }, 0); // (the click that ends a drag doesn't open the template)
+    const ids = [...d.list.querySelectorAll('[data-id]')].map(b => b.dataset.id);
+    S.dragging = null;
+    if (ids.join() === d.was.join()) { render(); return; }
+    S.settings = { ...(S.settings || {}), emailTplOrder: ids }; render();
+    try { await Store.set('meta/settings', { emailTplOrder: ids }); } catch (err) { toast('Couldn’t save the order: ' + err.message); }
+  };
+  const start = () => { drag.on = true; S.dragging = { type: 'emtpl' }; drag.btn.classList.add('moving'); drag.list.classList.add('dragging'); };
+  const move = ev => {
+    if (!drag) return;
+    if (!drag.on) {
+      const far = Math.abs(ev.clientX - drag.x) + Math.abs(ev.clientY - drag.y) > 6;
+      if (!far) return;
+      if (drag.touch) { finish(); return; } // (moved before the hold: that's a scroll)
+      start();
+    }
+    const list = drag.list, btn = drag.btn;
+    const after = [...list.children].find(c => c !== btn && ev.clientY < c.getBoundingClientRect().top + c.offsetHeight / 2);
+    if (after) { if (after !== btn.nextSibling) list.insertBefore(btn, after); } else if (list.lastElementChild !== btn) list.appendChild(btn);
+  };
+  const up = () => { if (drag) finish(); };
+  const noScroll = ev => { if (drag && drag.on) ev.preventDefault(); };
+  document.addEventListener('pointerdown', e => {
+    const btn = e.target.closest && e.target.closest('.em-tpl-order > .em-pick');
+    if (!btn || drag || e.button > 0) return;
+    const list = btn.parentElement, touch = e.pointerType !== 'mouse';
+    drag = { btn, list, touch, x: e.clientX, y: e.clientY, on: false, was: [...list.querySelectorAll('[data-id]')].map(b => b.dataset.id) };
+    if (touch) drag.timer = setTimeout(() => { if (drag && !drag.on) start(); }, 350);
+    document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+    document.addEventListener('touchmove', noScroll, { passive: false });
+  });
+  document.addEventListener('click', e => { if (eat) { e.stopPropagation(); e.preventDefault(); eat = false; } }, true);
+})();
