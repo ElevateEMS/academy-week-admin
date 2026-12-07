@@ -681,7 +681,7 @@ function emailTplModal() {
   return `<div class="overlay" data-act="emtClose"><div class="modal em-tpl ${ed.view === 'edit' ? 'editing' : ''}" data-stop>
     <div class="modal-head"><h2>Email Templates</h2><button class="x big" data-act="emtClose" aria-label="Close">×</button></div>
     <div class="em-tpl-grid">
-      <div class="em-tpl-list"><div class="em-tpl-order">${list.map(t => `<button class="em-pick ${ed.sel === t.id ? 'on' : ''} ${t.off ? 'off' : ''}" data-act="emtSel" data-id="${t.id}"><b>${esc(t.name)}</b><span>${esc(whenFull(t.when))}</span></button>`).join('')}</div>
+      <div class="em-tpl-list" data-keep-scroll="emTplList"><div class="em-tpl-order">${list.map(t => `<button class="em-pick ${ed.sel === t.id ? 'on' : ''} ${t.off ? 'off' : ''}" data-act="emtSel" data-id="${t.id}"><b>${esc(t.name)}</b><span>${esc(whenFull(t.when))}</span></button>`).join('')}</div>
         <button class="link em-new" data-act="emtNew">+ New template</button>
         <p class="mini-head em-inq-head">Inquiry replies</p>
         ${Object.entries(INQ_KINDS).map(([k, l]) => `<button class="em-pick ${ed.sel === 'inq:' + k ? 'on' : ''}" data-act="emtSel" data-id="inq:${k}"><b>${l}</b><span>reply draft${(S.inqTpls || {})[k] ? ' · edited' : ''}</span></button>`).join('')}</div>
