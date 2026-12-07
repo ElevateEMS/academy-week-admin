@@ -2620,6 +2620,9 @@ table.roster thead [data-tip]:hover::after { content: attr(data-tip); position: 
 .cand-where p { margin: 2px 0 8px; }
 .cand-hint { background: var(--honey-soft); border-radius: 8px; padding: 6px 10px; font-size: 13.5px; }
 .cand-move { max-width: 340px; margin-bottom: 6px; }
+.cand-where h3 .copy-btn, .cand-f > span .copy-btn { vertical-align: middle; }
+.cand-move-modal .cand-move { max-width: none; }
+.cand-move-modal .cand-hint { margin: 0 0 12px; }
 .cand-move select { border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; background: var(--paper); font: inherit; font-size: 14px; }
 .psy-station.unset { background: var(--paper); color: var(--muted); }
 

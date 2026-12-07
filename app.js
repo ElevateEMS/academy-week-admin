@@ -2868,6 +2868,13 @@ function recordAttempt(r, k, v) {
 }
 // The "What to do" card: the state's steps for this tester (VAOEMS: through the OEMS Portal; NREMT: email NREMT),
 // who's sending (their EC number goes on the PDF), and for NREMT the email to copy into the sender's own email.
+// Test time choices: every half hour 6:00 AM–9:00 PM, plus whatever time they already have (Tally's own wording).
+function candTimeOpts(cur) {
+  const lab = m => ((Math.floor(m / 60) % 12) || 12) + ':' + String(m % 60).padStart(2, '0') + (m < 720 ? ' AM' : ' PM');
+  const list = Array.from({ length: 31 }, (_, i) => lab(360 + i * 30)), norm = v => String(v || '').replace(/\s+/g, ' ').trim().toUpperCase();
+  if (cur && !list.some(x => norm(x) === norm(cur))) list.unshift(cur);
+  return `<option value="">–</option>` + list.map(x => `<option value="${esc(x)}" ${cur && norm(x) === norm(cur) ? 'selected' : ''}>${esc(x)}</option>`).join('');
+}
 function candTodo(r, c) {
   const nre = candRoute(c) === 'nremt', who = candSender(c), date = c.testDate ? monthDay(c.testDate) + ', ' + c.testDate.slice(0, 4) : '';
   const copy = (v, what) => `<button class="copy-btn" data-act="copyText" data-text="${esc(v)}" data-what="${what}" title="Copy ${what.toLowerCase()}" aria-label="Copy">${COPY_ICON}</button>`;
@@ -2898,7 +2905,7 @@ function candTodo(r, c) {
       <ol>${steps.map(x => `<li>${x}</li>`).join('')}</ol>${pick}${mail}</div>`;
 }
 function candSections(r) {
-  const c = candOf(r), sc = c.scen || {}, field = (k, label, ph = '', type = 'text') => `<label class="cand-f"><span>${label}</span>
+  const c = candOf(r), sc = c.scen || {}, field = (k, label, ph = '', type = 'text') => `<label class="cand-f"><span>${label}${(k === 'email' || k === 'phone') && c[k] ? ' ' + copy(c[k], label) : ''}</span>
  <input id="cand-${k}-${r.row}" type="${type}" data-change="candField" data-k="${k}" data-row="${r.row}" value="${esc(c[k] || '')}" placeholder="${esc(ph)}" autocomplete="off"></label>`;
   const copy = (v, what) => v ? `<button class="copy-btn" data-act="copyText" data-text="${esc(v)}" data-what="${what}" title="Copy ${what.toLowerCase()}" aria-label="Copy">${COPY_ICON}</button>` : '';
   const up = (kind, label) => `<label class="btn tiny cand-up">${S.candBusy === kind + r.row ? 'Uploading…' : label}<input type="file" class="cand-file" data-kind="${kind}" data-row="${r.row}" accept="application/pdf,image/*,.doc,.docx" hidden></label>`;
@@ -2914,21 +2921,27 @@ function candSections(r) {
   const examDay = k => { const x = (S.kdCohorts || []).find(y => y.key === k); return x && isIsoDate(x.academyStart) ? addDays(x.academyStart, 4) : ''; };
   const days = (S.kdCohorts || []).filter(x => !isTestCohort(x.key) && isIsoDate(x.academyStart)).map(x => ({ key: x.key, day: examDay(x.key) })).filter(x => x.day >= todayIso() || x.key === S.cohortKey);
   const typed = c.typedDate, closest = typed && r.priv ? days.slice().sort((a, b) => Math.abs(parseIso(a.day) - parseIso(typed)) - Math.abs(parseIso(b.day) - parseIso(typed)))[0] : null;
-  const where = `<div class="cand-card cand-where"><h3>Exam</h3>
+  const where = `<div class="cand-card cand-where"><h3>Exam <button class="copy-btn" data-act="candMoveOpen" data-row="${r.row}" title="Move them to another exam" aria-label="Move them to another exam">${ICONS.pencil}</button></h3>
       <p>${r.priv ? '<b>Private exam</b>' : `<b>${esc(cname())} Academy Week</b>${examDay(S.cohortKey) ? ' · ' + esc(monthDay(examDay(S.cohortKey))) : ''}`}${typed ? ` <span class="muted small">· they typed ${esc(monthDay(typed))}${c.examType ? ' (' + esc(c.examType) + ')' : ''}</span>` : ''}</p>
+      ${r.priv && c.export ? `<button class="link small" data-act="candArchive" data-row="${r.row}">Done: take them off the Bulletin</button>` : ''}</div>`;
+  // The pencil by Exam: a small pop-up to move them (another Academy Week's exam, or a private one).
+  const moveBox = S.candMoveOpen === r.row ? `<div class="overlay" data-act="candMoveClose"><div class="modal confirm cand-move-modal" data-stop>
+      <div class="modal-head"><h2>Move ${esc(shortName(r.name))}</h2><button class="x big" data-act="candMoveClose" aria-label="Close">×</button></div>
+      <div class="modal-body">
       ${closest && /academy/i.test(c.examType || '') ? `<p class="cand-hint">Closest Academy Week exam: <b>${esc(closest.key)} · ${esc(monthDay(closest.day))}</b> <button class="btn tiny" data-act="candMove" data-row="${r.row}" data-to="${esc(closest.key)}">Move there</button></p>` : ''}
       <label class="cand-f cand-move"><span>Move to</span><select data-change="candMoveSel" data-row="${r.row}"><option value="">Pick…</option>
         ${days.filter(x => r.priv || x.key !== S.cohortKey).map(x => `<option value="${esc(x.key)}">${esc(x.key)} Academy Week · ${esc(monthDay(x.day))}</option>`).join('')}
         ${r.priv ? '' : '<option value="__private">A private exam</option>'}</select></label>
-      ${r.priv && c.export ? `<button class="link small" data-act="candArchive" data-row="${r.row}">Done: take them off the Bulletin</button>` : ''}</div>`;
-  return where + `<div class="cand-card"><h3>Candidate</h3>
+      </div></div></div>` : '';
+  return where + moveBox + `<div class="cand-card"><h3>Candidate</h3>
       <div class="cand-grid">${field('email', 'Email', 'name@example.com', 'email')}${field('phone', 'Phone', '(555) 555-5555', 'tel')}
         ${field('vaoems', 'VAOEMS # or NREMT #', 'VAOEMS # or “NREMT 1234567”')}${field('nremtId', 'NREMT ID #', 'EMS ID # from their NREMT portal')}
-        ${field('testDate', 'Test date', '', 'date')}${field('testTime', 'Test time', 'e.g. 9:00 AM')}
+        <div class="cand-f"><span>Test date</span>${(S.drafts['cand-td-' + r.row] = c.testDate || '', datePicker('cand-td-' + r.row, { optional: true, empty: 'Pick a date', title: 'Test date' }))}</div>
+        <label class="cand-f"><span>Test time</span><select id="cand-testTime-${r.row}" data-change="candField" data-k="testTime" data-row="${r.row}">${candTimeOpts(c.testTime)}</select></label>
         <label class="cand-f cand-full"><span>Reason</span><select id="cand-reason-${r.row}" data-change="candField" data-k="reason" data-row="${r.row}">
           <option value="">Why they’re testing…</option>${[...PSY_REASONS, ...(c.reason && !PSY_REASONS.some(x => x.toLowerCase() === String(c.reason).toLowerCase()) ? [c.reason] : [])]
             .map(x => `<option value="${esc(x)}" ${x.toLowerCase() === String(c.reason || '').toLowerCase() ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label></div>
-      <p class="cand-copies">${c.email ? `${esc(c.email)} ${copy(c.email, 'Email')}` : ''}${c.phone ? ` · ${esc(c.phone)} ${copy(c.phone, 'Phone')}` : ''}</p></div>
+</div>
     ${candTodo(r, c)}
     <div class="cand-card"><h3>VAOEMS scenarios</h3>
       <div class="cand-grid">${['med', 'trauma'].map(st => `<label class="cand-f"><span>${PSY_LABEL[st]}</span><input id="cand-scen-${st}-${r.row}" data-change="candScen" data-k="${st}" data-row="${r.row}" value="${esc(sc[st] || '')}" placeholder="Scenario name or number" autocomplete="off"></label>`).join('')}</div>
@@ -4346,7 +4359,7 @@ document.addEventListener('change', async e => {
     return;
   }
   if (t.classList && t.classList.contains('cand-file') && t.files && t.files[0]) { candUpload(t); return; }
-  if (t.dataset.change === 'candMoveSel' && t.value) { candMove(candRow(t.dataset.row), t.value); return; }
+  if (t.dataset.change === 'candMoveSel' && t.value) { S.candMoveOpen = null; candMove(candRow(t.dataset.row), t.value); return; }
   if (t.dataset.change === 'psyStation') { Store.set('cohorts/' + S.cohortKey, { [stationKey(t.dataset.st)]: { [t.dataset.row]: Number(t.value) } }).then(render); return; }
   if (t.dataset.change === 'psychSel' && t.dataset.n) { // a station's row in the pop-up: that's their station
     const row = Number(t.dataset.row), st = t.dataset.k.startsWith('med') ? 'med' : 'trauma', n = Number(t.dataset.n);
@@ -4397,6 +4410,7 @@ document.addEventListener('keydown', e => {
     if (S.guardianAsk) { guardianClose(); return; }
     if (S.watchAsk) { S.watchAsk = null; render(); return; }
     if (S.stationAsk) { S.stationAsk = null; render(); return; }
+    if (S.candMoveOpen != null) { S.candMoveOpen = null; render(); return; }
     if (S.stationsEd) { S.stationsEd = null; render(); return; }
     if (S.psychEd) { S.psychEd = null; render(); return; }
     if (S.cellEd && !S.emailStu) { cellEdClose(); return; }
@@ -4499,7 +4513,7 @@ async function act(a, el = {}, e) {
       case 'peAddToggle': S.peAddOpen = !S.peAddOpen; if (!S.peAddOpen) delete S.drafts['pe-add']; render(); if (S.peAddOpen) setTimeout(() => { const i = document.getElementById('pe-add'); if (i) i.focus(); }); break;
       case 'peNoteEd': S.peNoteEd = Number(d.row); render(); setTimeout(() => { const i = document.getElementById('psy-notes-' + d.row); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }); break;
       case 'peNoteSave': { const k = 'psy-notes-' + d.row; S.peNoteEd = null; if (S.drafts[k] !== undefined) await setPsych(Number(d.row), { notes: String(S.drafts[k]).trim() }); delete S.drafts[k]; render(); break; }
-      case 'candMove': await candMove(candRow(d.row), d.to); break;
+      case 'candMove': S.candMoveOpen = null; await candMove(candRow(d.row), d.to); break;
       case 'candArchive': { const r = candRow(d.row); if (r) { await Store.set(candPath(r), { archived: true }); S.psychEd = null; toast(shortName(r.name) + ' is off the Bulletin (their folder stays in Drive).'); render(); } break; }
       case 'candFileX': { const r = candRow(d.row); if (!r) break; const files = ((candOf(r).scen || {}).files || []).filter((_, i) => i !== Number(d.i));
         await Store.set(candPath(r), { scen: { files } }); toast('Taken off the list (the file stays in their Drive folder).'); break; }
@@ -4522,6 +4536,8 @@ async function act(a, el = {}, e) {
       case 'psychNoteSave': { const k = 'psy-notes-' + d.row; if (S.drafts[k] !== undefined) await setPsych(/^p:/.test(d.row) ? d.row : Number(d.row), { notes: String(S.drafts[k]).trim() }); delete S.drafts[k]; render(); toast('Note saved to the Psychomotor Exam tab.'); break; }
       case 'stationsOpen': S.stationsEd = { med: stationCount('med'), trauma: stationCount('trauma') }; render(); break;
       case 'stationsClose': S.stationsEd = null; render(); break;
+      case 'candMoveOpen': S.candMoveOpen = isNaN(d.row) ? d.row : Number(d.row); render(); break;
+      case 'candMoveClose': S.candMoveOpen = null; render(); break;
       case 'stationsStep': { const e = S.stationsEd; if (e) { e[d.st] = Math.min(PSY_MAX, Math.max(1, e[d.st] + Number(d.by))); render(); } break; }
       case 'stationsSave': {
         const e = S.stationsEd; if (!e) break;
@@ -5012,9 +5028,12 @@ async function act(a, el = {}, e) {
         if (m) { const f = courseForm(m[1]); if (f && !f.reviews.includes(d.iso)) f.reviews = [...f.reviews, d.iso].sort(); }
         else S.drafts[d.k] = d.iso;
         if (/^qzd-d-/.test(d.k)) qzdDate(d.k.slice(6), d.iso);
+        if (/^cand-td-/.test(d.k)) { const r = candRow(d.k.slice(8)); if (r) await Store.set(candPath(r), { testDate: d.iso }); }
         render(); break;
       }
-      case 'dpClear': delete S.drafts[d.k]; S.datePick = null; if (/^qzd-d-/.test(d.k)) qzdDate(d.k.slice(6), ''); render(); break;
+      case 'dpClear': { delete S.drafts[d.k]; S.datePick = null; if (/^qzd-d-/.test(d.k)) qzdDate(d.k.slice(6), '');
+        if (/^cand-td-/.test(d.k)) { const r = candRow(d.k.slice(8)); if (r) await Store.set(candPath(r), { testDate: '' }); }
+        render(); break; }
       case 'revDel': { const f = courseForm(d.f); if (f) f.reviews = f.reviews.filter(x => x !== d.iso); render(); break; }
       case 'infoEditOpen': {
         const i = cohortInfo(), orig = {};
