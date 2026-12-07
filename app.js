@@ -720,6 +720,14 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 
 /* ---------- Render ---------- */
 let raf = 0;
+// A column header's hover label opens toward whichever side has room inside its table box (none gets cut off).
+document.addEventListener('mouseover', e => {
+  const el = e.target.closest && e.target.closest('table.roster thead [data-tip]');
+  if (!el) return;
+  const b = (el.closest('.table-box') || document.body).getBoundingClientRect(), r = el.getBoundingClientRect(), mid = r.left + r.width / 2;
+  const half = 135, dx = Math.min(0, b.right - 6 - (mid + half)) || Math.max(0, b.left + 6 - (mid - half)); // (label up to 260px wide)
+  el.style.setProperty('--tip-dx', Math.round(dx) + 'px');
+});
 function render() {
   if (raf) return;
   raf = setTimeout(() => { // (not requestAnimationFrame: that pauses in background tabs)
@@ -746,6 +754,8 @@ function render() {
     // Header icons: the app's own hover label (data-tip, styles.css) instead of the browser's slow tooltip,
     // which a redraw would cancel.
     document.querySelectorAll('header.top [title]').forEach(el => { el.dataset.tip = el.title; el.removeAttribute('title'); });
+    // Roster / In-Person column headers too: the window's own tooltip cuts long descriptions short (these wrap).
+    document.querySelectorAll('table.roster thead [title]').forEach(el => { el.dataset.tip = el.title; el.removeAttribute('title'); });
     scrolls.forEach(([k, top, left]) => { const el = document.querySelector(`[data-keep-scroll="${k}"]`); if (el) { el.scrollTop = top; el.scrollLeft = left; } });
     tabsIntoView();
     if (id && !liveNote) { // (a sticky note goes straight back below: focusing its fresh copy first would save that older copy)

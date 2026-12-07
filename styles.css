@@ -2379,7 +2379,16 @@ span.cohort-step { cursor: default; display: inline-grid; place-items: center; }
 
 /* Columns only as wide as they need, with the same space on each side, so the gaps between them are even. */
 .roster.roster-main td.c, .roster.roster-main th.c { padding-left: 5px; padding-right: 5px; }
-.roster-main th[title] { cursor: help; }
+.roster-main th[title], .roster-main th[data-tip] { cursor: help; }
+/* Column header descriptions (app.js moves each title into data-tip): the whole text, wrapped, under the header. */
+table.roster thead [data-tip] { position: relative; }
+table.roster thead th:hover, table.roster thead th:focus-within { z-index: 30; }
+table.roster thead [data-tip]:hover::after { content: attr(data-tip); position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(calc(-50% + var(--tip-dx, 0px)));
+  width: max-content; max-width: 260px; white-space: normal; text-align: left; background: var(--ink); color: #fff; font-family: Jost, system-ui, sans-serif; font-size: 12.5px;
+  font-weight: 500; line-height: 1.35; letter-spacing: 0; text-transform: none; padding: 6px 10px; border-radius: 7px; pointer-events: none; z-index: 60;
+  box-shadow: 0 4px 14px rgba(var(--shadow-rgb), .18); animation: tipIn .12s ease-out .25s both; }
+
+@media (hover: none) { table.roster thead [data-tip]:hover::after { display: none; } }
 /* The little mark after a name (late enrollee, make-up orientation, needs an orientation date). */
 .name-mark { all: unset; cursor: pointer; display: inline-grid; place-items: center; width: 22px; height: 22px; margin-left: 4px; vertical-align: -5px; border-radius: 6px; color: var(--taupe-dark); }
 .name-mark:hover { background: var(--blush-soft); }
