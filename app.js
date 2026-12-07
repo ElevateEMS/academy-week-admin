@@ -2299,11 +2299,11 @@ function exportTabs() {
     return [i + 1, s.name, s.out ? outLabel(s) : 'Attending', s.skill === 'behind' ? 'Behind' : 'On track', (s.behind || []).join(', '), yn(c.U),
       r.med || '', r.medRe || '', r.row ? String(retestsOf(r, 'med')) : '', r.trauma || '', r.traumaRe || '', r.row ? String(retestsOf(r, 'trauma')) : '', c.V || '', r.notes || '', yn(c.W)]; });
   const extras = psychRows().filter(r => !all.some(s => psychRowOf(s) === r));
-  const candHead = ['', 'Additional Psychomotor Exam Candidate', 'Email', 'Phone', 'VAOEMS #', 'Reason', 'Test date', 'Medical attempts', 'Trauma attempts', 'Notes'];
+  const candHead = ['', 'Additional Psychomotor Exam Candidate', 'Email', 'Phone', 'VAOEMS / NREMT #', 'NREMT ID #', 'Reason', 'Test date', 'Test time', 'Medical attempts', 'Trauma attempts', 'Notes'];
   const tries = (c, st) => Object.entries((c.attempts || {})[st] || {}).sort(([a], [b]) => a - b)
     .map(([n, a]) => '#' + n + ' ' + (a.result || '') + (a.evaluator ? ' (' + a.evaluator + ')' : '') + (a.date ? ' ' + shortDate(a.date) : '')).join('\n');
   const candRows = extras.map((r, i) => { const c = candOf(r);
-    return [i + 1, r.name, c.email || '', c.phone || '', c.vaoems || '', c.reason || '', c.testDate ? shortDate(c.testDate) : '',
+    return [i + 1, r.name, c.email || '', c.phone || '', c.vaoems || '', c.nremtId || '', c.reason || '', c.testDate ? shortDate(c.testDate) : '', c.testTime || '',
       tries(c, 'med') || [r.med, r.medRe].filter(Boolean).join(' → '), tries(c, 'trauma') || [r.trauma, r.traumaRe].filter(Boolean).join(' → '), r.notes || '']; });
   const aw = [awHead, ...awRows, ...(candRows.length ? [[], candHead, ...candRows] : [])];
 
@@ -2825,10 +2825,18 @@ function psychExtras() {
 }
 // The pop-up: Medical, Retest, Trauma, Retest, Notes (S.psychEd = { row } or { sid }).
 /* ---------- Additional Psychomotor Exam Candidates: their info (cohorts/{key}/psychCands/{slug(name)}) ----------
-   { email, phone, reason, vaoems, testDate, letter: { id, url, name }, scen: { med, trauma, files: [{ id, url, name }] },
+   { email, phone, reason, vaoems, nremtId, testDate, testTime, sendAs ('Nick'|'Bella'), scen: { med, trauma, files: [{ id, url, name }] },
+     (letter: { id, url, name } on older ones: eligibility letters aren't used since Dec 2026)
      attempts: { med: { 1: { result, date, evaluator }, 2: …, 3: … }, trauma: … }, folderUrl, export: { at, pdfUrl, folderUrl } }
    Files go to "Admin - <cohort>/Psychomotor Exam - <Name>" (Sheets.psychFile). Attempt 1 = the first try; 2 and 3 = the
    retests (their result is the Retest box, which a later retest writes over, so each result is kept here as it's set). */
+// Why they're testing (the Tally form's dropdown). NREMT Re-Entry sends results to NREMT; the rest go through the OEMS
+// Portal (a Psychomotor Competency Verification course). No reason yet: an NREMT # means NREMT.
+const PSY_REASONS = ['VA-EMT Re-entry', 'Challenge', 'Legal Recognition and Reciprocity', 'NREMT Re-Entry'];
+const candRoute = c => c.reason ? (/nremt/i.test(c.reason) ? 'nremt' : 'vaoems') : /nremt/i.test(c.vaoems || '') ? 'nremt' : 'vaoems';
+// Who's sending the results (their EMS EC number goes on the PDF and the NREMT email).
+const EC_PEOPLE = { Bella: { name: 'Gabriella Brown', ec: '201600639' }, Nick: { name: 'Nick Brown', ec: '201600733' } };
+const candSender = c => EC_PEOPLE[c.sendAs] || EC_PEOPLE.Bella;
 const candPath = r => r.priv ? 'privatePsych/' + r.id : 'cohorts/' + S.cohortKey + '/psychCands/' + slug(r.name);
 const candOf = r => (r.priv ? (S.privPsych || {})[r.id] : (S.psychCands || {})[slug(r.name)]) || {};
 const evaluatorNames = () => {
@@ -2858,6 +2866,37 @@ function recordAttempt(r, k, v) {
   const st = k.startsWith('med') ? 'med' : 'trauma', n = k.endsWith('Re') ? retestsOf(r, st) + 1 : 1;
   Store.set(candPath(r), { attempts: { [st]: { [n]: { result: v, date: todayIso() } } } });
 }
+// The "What to do" card: the state's steps for this tester (VAOEMS: through the OEMS Portal; NREMT: email NREMT),
+// who's sending (their EC number goes on the PDF), and for NREMT the email to copy into the sender's own email.
+function candTodo(r, c) {
+  const nre = candRoute(c) === 'nremt', who = candSender(c), date = c.testDate ? monthDay(c.testDate) + ', ' + c.testDate.slice(0, 4) : '';
+  const copy = (v, what) => `<button class="copy-btn" data-act="copyText" data-text="${esc(v)}" data-what="${what}" title="Copy ${what.toLowerCase()}" aria-label="Copy">${COPY_ICON}</button>`;
+  const pick = `<label class="cand-f cand-send"><span>Sending as <span class="muted">(their EC # goes on the PDF)</span></span><select data-change="candField" data-k="sendAs" data-row="${r.row}">
+      ${Object.entries(EC_PEOPLE).map(([k, p]) => `<option value="${k}" ${candSender(c) === p ? 'selected' : ''}>${p.name.split(' ')[0]} · EC ${p.ec}</option>`).join('')}</select></label>`;
+  const steps = nre ? [
+      'Test day: record each station’s result and evaluator under <b>Attempts</b>.',
+      '<b>Export for NREMT</b> (the PDF has their NREMT / EMS ID # and the EC # below).',
+      `Email the PDF to <b>exams@nremt.org</b> from the email on ${who.name.split(' ')[0] === 'Nick' ? 'Nick’s' : 'your'} NREMT account, with their NREMT or EMS ID # and the EC #: copy the parts below.`]
+    : [`Before the exam: <b>OEMS Portal → Course Request</b>: announce an <b>EMT Psychomotor Competency Verification</b> session${date ? ' for ' + esc(date) : ''} (your medical director verifies it). One session covers every VAOEMS tester that day.`,
+      'Enroll them like an EMT course: issue the <b>PIN</b> and send it to them (only eligible candidates can enroll).',
+      'Test day: record each station’s result and evaluator under <b>Attempts</b>.',
+      'After: <b>Export for VAOEMS</b>, then upload the PDF to that course in the OEMS Portal and <b>submit results</b>.',
+      'OEMS releases them to test NREMT.'];
+  let mail = '';
+  if (nre) {
+    const id = c.nremtId || String(c.vaoems || '').replace(/^\s*nremt\s*#?\s*/i, '');
+    const res = ['med', 'trauma'].map(st => { const v = r[st + 'Re'] || r[st]; return PSY_LABEL[st] + ': ' + (v || '–'); }).join(', ');
+    const subject = 'Psychomotor Exam Results – ' + shortName(r.name);
+    const body = `Hello,\n\nAttached are the BLS psychomotor exam results for ${shortName(r.name)}.\n\nCandidate: ${shortName(r.name)}\nNREMT / EMS ID #: ${id || '[their number]'}\n`
+      + `Test date: ${date || '[date]'}\nResults: ${res}\nEducation Coordinator: ${who.name}, EMS EC # ${who.ec}\n\nThank you,\n${who.name}\nElevate EMS, LLC`;
+    mail = `<div class="cand-mail"><p><span class="muted small">To</span> exams@nremt.org ${copy('exams@nremt.org', 'Address')}</p>
+      <p><span class="muted small">Subject</span> ${esc(subject)} ${copy(subject, 'Subject')}</p>
+      <p><span class="muted small">Email</span> ${copy(body, 'Email')}</p><pre class="cand-mail-body">${esc(body)}</pre>
+      <p class="muted small">${c.export ? `Attach the <a href="${esc(c.export.pdfUrl)}" target="_blank" rel="noopener" data-chrome>results PDF ↗</a>.` : 'Export for NREMT first, then attach the PDF.'}</p></div>`;
+  }
+  return `<div class="cand-card cand-todo"><h3>What to do <span class="muted small">${nre ? 'NREMT' : 'VAOEMS (OEMS Portal)'}${c.reason ? '' : ' · pick their reason to be sure'}</span></h3>
+      <ol>${steps.map(x => `<li>${x}</li>`).join('')}</ol>${pick}${mail}</div>`;
+}
 function candSections(r) {
   const c = candOf(r), sc = c.scen || {}, field = (k, label, ph = '', type = 'text') => `<label class="cand-f"><span>${label}</span>
  <input id="cand-${k}-${r.row}" type="${type}" data-change="candField" data-k="${k}" data-row="${r.row}" value="${esc(c[k] || '')}" placeholder="${esc(ph)}" autocomplete="off"></label>`;
@@ -2884,10 +2923,13 @@ function candSections(r) {
       ${r.priv && c.export ? `<button class="link small" data-act="candArchive" data-row="${r.row}">Done: take them off the Bulletin</button>` : ''}</div>`;
   return where + `<div class="cand-card"><h3>Candidate</h3>
       <div class="cand-grid">${field('email', 'Email', 'name@example.com', 'email')}${field('phone', 'Phone', '(555) 555-5555', 'tel')}
-        ${field('vaoems', 'VAOEMS #', 'or “NREMT 1234567”')}${field('testDate', 'Test date', '', 'date')}${field('reason', 'Reason', 'Why they’re testing')}</div>
+        ${field('vaoems', 'VAOEMS # or NREMT #', 'VAOEMS # or “NREMT 1234567”')}${field('nremtId', 'NREMT ID #', 'EMS ID # from their NREMT portal')}
+        ${field('testDate', 'Test date', '', 'date')}${field('testTime', 'Test time', 'e.g. 9:00 AM')}
+        <label class="cand-f cand-full"><span>Reason</span><select id="cand-reason-${r.row}" data-change="candField" data-k="reason" data-row="${r.row}">
+          <option value="">Why they’re testing…</option>${[...PSY_REASONS, ...(c.reason && !PSY_REASONS.some(x => x.toLowerCase() === String(c.reason).toLowerCase()) ? [c.reason] : [])]
+            .map(x => `<option value="${esc(x)}" ${x.toLowerCase() === String(c.reason || '').toLowerCase() ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label></div>
       <p class="cand-copies">${c.email ? `${esc(c.email)} ${copy(c.email, 'Email')}` : ''}${c.phone ? ` · ${esc(c.phone)} ${copy(c.phone, 'Phone')}` : ''}</p></div>
-    <div class="cand-card"><h3>Eligibility letter</h3>
-      <p>${c.letter ? `<a href="${esc(c.letter.url)}" target="_blank" rel="noopener" data-chrome>Open letter ↗</a> <span class="muted small">${esc(c.letter.name)}</span>` : '<span class="muted">Not in yet.</span>'} ${up('letter', c.letter ? 'Replace' : 'Upload')}</p></div>
+    ${candTodo(r, c)}
     <div class="cand-card"><h3>VAOEMS scenarios</h3>
       <div class="cand-grid">${['med', 'trauma'].map(st => `<label class="cand-f"><span>${PSY_LABEL[st]}</span><input id="cand-scen-${st}-${r.row}" data-change="candScen" data-k="${st}" data-row="${r.row}" value="${esc(sc[st] || '')}" placeholder="Scenario name or number" autocomplete="off"></label>`).join('')}</div>
       <ul class="cand-files">${(sc.files || []).map((f, i) => `<li><a href="${esc(f.url)}" target="_blank" rel="noopener" data-chrome>${esc(f.name)} ↗</a> <button class="x" data-act="candFileX" data-row="${r.row}" data-i="${i}" aria-label="Remove from the list">×</button></li>`).join('')}</ul>
@@ -2895,7 +2937,7 @@ function candSections(r) {
     + `<datalist id="cand-evals">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>`
     + `<!--results-->`
     + `<div class="cand-card"><h3>Attempts <span class="muted small">for VAOEMS</span></h3><table class="cand-tries"><thead><tr><th>Station</th><th>Attempt</th><th>Result</th><th>Evaluator</th><th>Date</th></tr></thead><tbody>${tries('med')}${tries('trauma')}</tbody></table></div>
-    <div class="cand-export"><button class="btn primary small" data-act="candExport" data-row="${r.row}" ${S.candBusy === 'export' + r.row ? 'disabled' : ''}>${S.candBusy === 'export' + r.row ? 'Making the PDF…' : 'Export for VAOEMS'}</button>
+    <div class="cand-export"><button class="btn primary small" data-act="candExport" data-row="${r.row}" ${S.candBusy === 'export' + r.row ? 'disabled' : ''}>${S.candBusy === 'export' + r.row ? 'Making the PDF…' : candRoute(c) === 'nremt' ? 'Export for NREMT' : 'Export for VAOEMS'}</button>
       ${c.export ? `<span class="muted small">Made ${esc(monthDay(c.export.at))} · <a href="${esc(c.export.pdfUrl)}" target="_blank" rel="noopener" data-chrome>Results PDF ↗</a> · <a href="${esc(c.export.folderUrl)}" target="_blank" rel="noopener" data-chrome>Their folder ↗</a></span>` : '<span class="muted small">Saves the results PDF in their Drive folder, next to their letter and scenarios.</span>'}</div>`;
 }
 // Move a tester: to another cohort's exam (key) or a private exam ("__private"). Their Drive folder and sheet row move
@@ -4469,8 +4511,8 @@ async function act(a, el = {}, e) {
           if (/^(pass|fail)$/i.test(res || '')) att.push({ station: PSY_LABEL[st], attempt: i, result: res, evaluator: a.evaluator || '', date: a.date ? monthDay(a.date) + ', ' + a.date.slice(0, 4) : '' }); } });
         S.candBusy = 'export' + r.row; render();
         try {
-          const out = await Sheets.psychExport(r.priv ? '' : S.cohortKey, r.name, { name: r.name, email: c.email || '', phone: c.phone || '', vaoems: c.vaoems || '', reason: c.reason || '',
-            testDate: c.testDate ? monthDay(c.testDate) + ', ' + c.testDate.slice(0, 4) : '', cohort: r.priv ? '' : S.cohortKey, scenarios: { med: sc.med || '', trauma: sc.trauma || '', files: (sc.files || []).map(f => f.name) }, attempts: att });
+          const out = await Sheets.psychExport(r.priv ? '' : S.cohortKey, r.name, { name: r.name, email: c.email || '', phone: c.phone || '', vaoems: c.vaoems || '', nremtId: c.nremtId || '', reason: c.reason || '',
+            testDate: c.testDate ? monthDay(c.testDate) + ', ' + c.testDate.slice(0, 4) : '', testTime: c.testTime || '', route: candRoute(c), ec: candSender(c), cohort: r.priv ? '' : S.cohortKey, scenarios: { med: sc.med || '', trauma: sc.trauma || '', files: (sc.files || []).map(f => f.name) }, attempts: att });
           await Store.set(candPath(r), { export: { at: todayIso(), pdfUrl: out.pdfUrl, folderUrl: out.folderUrl }, folderUrl: out.folderUrl });
           toast('Results PDF saved in their Drive folder.');
         } catch (e) { toast(e.message); }

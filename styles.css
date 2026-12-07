@@ -2588,7 +2588,14 @@ table.roster thead [data-tip]:hover::after { content: attr(data-tip); position: 
 .cand-card h3 { font-size: 17px; margin: 10px 0 8px; }
 .cand-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; }
 .cand-f { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--muted); }
-.cand-f input { border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; background: var(--paper); font: inherit; font-size: 14px; color: var(--ink); }
+.cand-f input, .cand-f select { border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; background: var(--paper); font: inherit; font-size: 14px; color: var(--ink); }
+.cand-f.cand-full { grid-column: 1 / -1; }
+.cand-todo ol { margin: 0 0 10px; padding-left: 20px; font-size: 14px; line-height: 1.45; }
+.cand-todo li { margin: 0 0 5px; }
+.cand-send { max-width: 320px; margin: 4px 0 2px; }
+.cand-mail { border-top: 1px solid var(--line-soft); margin-top: 10px; padding-top: 8px; font-size: 14px; }
+.cand-mail p { margin: 4px 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cand-mail-body { white-space: pre-wrap; font: inherit; font-size: 13px; background: var(--blush-soft); border-radius: 8px; padding: 8px 10px; margin: 4px 0 6px; }
 .cand-copies { margin: 8px 0 0; font-size: 13px; }
 .cand-copies:empty { display: none; }
 .cand-up { cursor: pointer; margin-left: 6px; }

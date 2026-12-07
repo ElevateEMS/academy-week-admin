@@ -365,7 +365,7 @@ function privPsychCard() {
   const res = c => ['med', 'trauma'].map(st => { const v = c[st + 'Re'] || c[st]; return v ? PSY_LABEL[st] + ' ' + v : ''; }).filter(Boolean).join(' · ');
   return `<div class="td-card priv-psych"><div class="td-head"><h3>Private Psychomotor Exams</h3></div>
     <ul class="priv-list">${list.map(c => `<li><button class="name-link" data-act="psychOpen" data-row="p:${esc(c.id)}">${esc(c.name || c.id)}</button>
-      <span class="muted small">${c.testDate ? esc(monthDay(c.testDate)) : 'no date'} · ${c.letter ? 'letter ✓' : '<span class="warn-text">no letter</span>'}${res(c) ? ' · ' + esc(res(c)) : ''}${c.export ? ' · exported ✓' : ''}</span></li>`).join('')}</ul></div>`;
+      <span class="muted small">${c.testDate ? esc(monthDay(c.testDate)) : 'no date'}${c.testTime ? ' · ' + esc(c.testTime) : ''}${c.reason ? ' · ' + esc(c.reason) : ''}${res(c) ? ' · ' + esc(res(c)) : ''}${c.export ? ' · exported ✓' : ''}</span></li>`).join('')}</ul></div>`;
 }
 function adminTodoCard() {
   const soon = addDays(todayIso(), TD_SOON), open = S.adminTodos.filter(t => !t.done);
