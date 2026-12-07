@@ -728,6 +728,14 @@ document.addEventListener('mouseover', e => {
   const half = 135, dx = Math.min(0, b.right - 6 - (mid + half)) || Math.max(0, b.left + 6 - (mid - half)); // (label up to 260px wide)
   el.style.setProperty('--tip-dx', Math.round(dx) + 'px');
 });
+// What you last clicked or changed on the page stays put on screen through a redraw, even when something above it grows or
+// shrinks (like the "Now testing" bar appearing): found again afterwards by its tag, id and data- attributes.
+let pageAnchor = null;
+const anchorOf = t => { let el = t && t.closest ? t.closest('#app [id], #app [data-act], #app [data-change], #app [data-row], #app [data-k], #app [data-sid]') : null;
+  return el && !el.closest('.overlay') ? el : null; };
+const anchorKey = el => el.tagName + '|' + [...el.attributes].filter(a => a.name === 'id' || a.name.startsWith('data-')).map(a => a.name + '=' + a.value).sort().join('&');
+['pointerdown', 'focusin', 'change'].forEach(ev => document.addEventListener(ev, e => { const el = anchorOf(e.target); if (el) pageAnchor = { key: anchorKey(el), tag: el.tagName, id: el.id }; }, true));
+function anchorFind(a) { if (a.id) return document.getElementById(a.id); return [...document.querySelectorAll('#app ' + a.tag)].find(el => anchorKey(el) === a.key && !el.closest('.overlay')) || null; }
 const MODAL_BODIES = '.overlay .modal-body:not([data-keep-scroll])';
 const modalKey = el => { const m = el.closest('.modal'); return (m ? m.className : '') + '|' + (m ? [...m.querySelectorAll('.modal-body')].indexOf(el) : 0); };
 function render() {
@@ -744,6 +752,7 @@ function render() {
     // Text boxes (Notes, sticky notes) and the boxes around them keep how far they were scrolled.
     const tScrolls = [...document.querySelectorAll('textarea[id]')].filter(el => el.scrollTop).map(el => [el.id, el.scrollTop]);
     // Any open pop-up keeps how far it was scrolled too (the ones without their own data-keep-scroll).
+    const anc = pageAnchor && anchorFind(pageAnchor), ancTop = anc ? anc.getBoundingClientRect().top : null;
     const mScrolls = [...document.querySelectorAll(MODAL_BODIES)].filter(el => el.scrollTop).map(el => [modalKey(el), el.scrollTop]);
     const bScrolls = [...document.querySelectorAll('.box[data-box-id], section.box')].filter(el => el.scrollTop)
       .map(el => [el.dataset.boxId || el.className, el.scrollTop]);
@@ -777,6 +786,7 @@ function render() {
     }
     // (after the cursor is put back: focusing a text box scrolls it to the top)
     tScrolls.forEach(([id, top]) => { const el = document.getElementById(id); if (el) el.scrollTop = top; });
+    if (ancTop != null) { const now = anchorFind(pageAnchor); if (now) { const dy = now.getBoundingClientRect().top - ancTop; if (Math.abs(dy) > 1) window.scrollBy(0, dy); } }
     mScrolls.forEach(([k, top]) => { const el = [...document.querySelectorAll(MODAL_BODIES)].find(b => modalKey(b) === k); if (el) el.scrollTop = top; });
     bScrolls.forEach(([k, top]) => { const el = [...document.querySelectorAll('.box[data-box-id], section.box')].find(b => (b.dataset.boxId || b.className) === k); if (el) el.scrollTop = top; });
     if (S.editFocus) { // just clicked an item's words: cursor at the end
