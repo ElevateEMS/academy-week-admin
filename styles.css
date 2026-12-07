@@ -2467,6 +2467,9 @@ table.roster thead [data-tip]:hover::after { content: attr(data-tip); position: 
 .psych-extras:not(.open) .pe-head { margin-bottom: 0; }
 .pe-plus { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); background: var(--paper); color: var(--taupe-dark); font-size: 18px; line-height: 1; cursor: pointer; display: grid; place-items: center; padding: 0 0 2px; }
 .pe-plus:hover { border-color: var(--taupe-dark); }
+/* (no circle: just the plus) */
+.pe-plus { border: 0; background: none; border-radius: 8px; font-size: 22px; }
+.pe-plus:hover { background: var(--blush-soft); }
 .pe-none { margin: 4px 0 2px; }
 .pe-note { all: unset; cursor: text; display: block; min-width: 140px; padding: 3px 6px; border-radius: 6px; font-size: 13px; color: var(--muted); }
 .pe-note:hover { background: var(--bg); color: var(--ink); }
