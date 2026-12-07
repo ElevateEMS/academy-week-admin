@@ -728,6 +728,8 @@ document.addEventListener('mouseover', e => {
   const half = 135, dx = Math.min(0, b.right - 6 - (mid + half)) || Math.max(0, b.left + 6 - (mid - half)); // (label up to 260px wide)
   el.style.setProperty('--tip-dx', Math.round(dx) + 'px');
 });
+const MODAL_BODIES = '.overlay .modal-body:not([data-keep-scroll])';
+const modalKey = el => { const m = el.closest('.modal'); return (m ? m.className : '') + '|' + (m ? [...m.querySelectorAll('.modal-body')].indexOf(el) : 0); };
 function render() {
   if (raf) return;
   raf = setTimeout(() => { // (not requestAnimationFrame: that pauses in background tabs)
@@ -741,6 +743,8 @@ function render() {
     const scrolls = [...document.querySelectorAll('[data-keep-scroll]')].map(el => [el.dataset.keepScroll, el.scrollTop, el.scrollLeft]); // (up-down and sideways)
     // Text boxes (Notes, sticky notes) and the boxes around them keep how far they were scrolled.
     const tScrolls = [...document.querySelectorAll('textarea[id]')].filter(el => el.scrollTop).map(el => [el.id, el.scrollTop]);
+    // Any open pop-up keeps how far it was scrolled too (the ones without their own data-keep-scroll).
+    const mScrolls = [...document.querySelectorAll(MODAL_BODIES)].filter(el => el.scrollTop).map(el => [modalKey(el), el.scrollTop]);
     const bScrolls = [...document.querySelectorAll('.box[data-box-id], section.box')].filter(el => el.scrollTop)
       .map(el => [el.dataset.boxId || el.className, el.scrollTop]);
     // A sticky note you're typing in is kept as it is (not redrawn), so the cursor and formatting stay put.
@@ -773,6 +777,7 @@ function render() {
     }
     // (after the cursor is put back: focusing a text box scrolls it to the top)
     tScrolls.forEach(([id, top]) => { const el = document.getElementById(id); if (el) el.scrollTop = top; });
+    mScrolls.forEach(([k, top]) => { const el = [...document.querySelectorAll(MODAL_BODIES)].find(b => modalKey(b) === k); if (el) el.scrollTop = top; });
     bScrolls.forEach(([k, top]) => { const el = [...document.querySelectorAll('.box[data-box-id], section.box')].find(b => (b.dataset.boxId || b.className) === k); if (el) el.scrollTop = top; });
     if (S.editFocus) { // just clicked an item's words: cursor at the end
       S.editFocus = false;
@@ -923,6 +928,7 @@ function shell() {
   ${S.guardianAsk ? guardianModal() : ''}
   ${S.cellEd && !S.emailStu && !S.guardianAsk ? cellEdModal() : ''}
   ${S.psychEd && (S.sheet || /^p:/.test(String(S.psychEd.row))) ? psychEdModal() : ''}
+  ${S.candTodo != null ? candTodoModal() : ''}
   ${S.stationAsk && S.sheet ? stationAskModal() : ''}
   ${S.stationsEd ? stationsModal() : ''}
   ${S.watchAsk && S.sheet ? watchAskModal() : ''}
@@ -2819,8 +2825,9 @@ function psychExtras() {
   const open = S.peOpen ?? (todayIso() === psychDayIso());
   return `<section class="box psych-extras ${open ? 'open' : ''}"><div class="pe-head"><button class="pe-toggle" data-act="peToggle" aria-expanded="${open}"><h3>Additional Psychomotor Exam Candidates</h3><span class="muted small">${extras.length}</span></button><button class="pe-plus" data-act="peAddToggle" title="Add a candidate" aria-label="Add a candidate">+</button></div>
     ${S.peAddOpen ? `<div class="pe-add"><input id="pe-add" data-draft="pe-add" placeholder="Last, First" value="${esc(S.drafts['pe-add'] || '')}" autocomplete="off"><button class="btn small primary" data-act="psychAdd">Add</button><button class="link" data-act="peAddToggle">Cancel</button></div>` : ''}
-    ${!open ? '' : extras.length ? `<table class="pe-table"><colgroup><col style="width:22%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col></colgroup><thead><tr><th>Name</th><th>Medical</th><th>Retest</th><th>Trauma</th><th>Retest</th><th>Notes</th></tr></thead><tbody>${extras.map(r => `<tr>
-      <td><button class="name-link" data-act="psychOpen" data-row="${r.row}">${esc(r.name)}</button></td>${['med', 'medRe', 'trauma', 'traumaRe'].map(k => `<td>${sel(r, k)}</td>`).join('')}
+    ${!open ? '' : extras.length ? `<table class="pe-table"><colgroup><col style="width:20%"><col style="width:12%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col></colgroup><thead><tr><th>Name</th><th>Reason</th><th>Medical</th><th>Retest</th><th>Trauma</th><th>Retest</th><th>Notes</th></tr></thead><tbody>${extras.map(r => `<tr>
+      <td><button class="name-link" data-act="psychOpen" data-row="${r.row}">${esc(r.name)}</button></td>
+      <td>${(c => `<button class="pe-reason ${c.reason ? '' : 'none'}" data-act="candTodoOpen" data-row="${r.row}" title="${c.reason ? esc(c.reason) + ': what to do' : 'What to do'}">${c.reason ? esc(reasonShort(c.reason)) : '–'}</button>`)(candOf(r))}</td>${['med', 'medRe', 'trauma', 'traumaRe'].map(k => `<td>${sel(r, k)}</td>`).join('')}
       <td>${note(r)}</td></tr>`).join('')}</tbody></table>` : `<p class="muted small pe-none">None yet.</p>`}</section>`;
 }
 // The pop-up: Medical, Retest, Trauma, Retest, Notes (S.psychEd = { row } or { sid }).
@@ -2833,6 +2840,7 @@ function psychExtras() {
 // Why they're testing (the Tally form's dropdown). NREMT Re-Entry sends results to NREMT; the rest go through the OEMS
 // Portal (a Psychomotor Competency Verification course). No reason yet: an NREMT # means NREMT.
 const PSY_REASONS = ['VA-EMT Re-entry', 'Challenge', 'Legal Recognition and Reciprocity', 'NREMT Re-Entry'];
+const reasonShort = v => /nremt/i.test(v) ? 'NREMT Re-Entry' : /va.?emt|re-?entry/i.test(v) ? 'VA Re-entry' : /legal/i.test(v) ? 'Legal Rec.' : /challenge/i.test(v) ? 'Challenge' : v;
 const candRoute = c => c.reason ? (/nremt/i.test(c.reason) ? 'nremt' : 'vaoems') : /nremt/i.test(c.vaoems || '') ? 'nremt' : 'vaoems';
 // Who's sending the results (their EMS EC number goes on the PDF and the NREMT email).
 const EC_PEOPLE = { Bella: { name: 'Gabriella Brown', ec: '201600639' }, Nick: { name: 'Nick Brown', ec: '201600733' } };
@@ -2992,6 +3000,13 @@ async function candUpload(input) {
     toast(kind === 'letter' ? 'Eligibility letter saved.' : 'Scenario file saved.');
   } catch (e) { toast(e.message); }
   S.candBusy = null; render();
+}
+// The Reason in the candidates table: a small pop-up with just their "What to do" card.
+function candTodoModal() {
+  const r = candRow(S.candTodo); if (!r) return '';
+  return `<div class="overlay" data-act="candTodoClose"><div class="modal cand-todo-modal" data-stop>
+    <div class="modal-head"><h2>${esc(shortName(r.name))} <span class="muted small">${esc(candOf(r).reason || 'no reason picked yet')}</span></h2><button class="x big" data-act="candTodoClose" aria-label="Close">×</button></div>
+    <div class="modal-body">${candTodo(r, candOf(r))}</div></div></div>`;
 }
 function psychEdModal() {
   const ed = S.psychEd; if (!ed) return '';
@@ -4411,6 +4426,7 @@ document.addEventListener('keydown', e => {
     if (S.watchAsk) { S.watchAsk = null; render(); return; }
     if (S.stationAsk) { S.stationAsk = null; render(); return; }
     if (S.candMoveOpen != null) { S.candMoveOpen = null; render(); return; }
+    if (S.candTodo != null) { S.candTodo = null; render(); return; }
     if (S.stationsEd) { S.stationsEd = null; render(); return; }
     if (S.psychEd) { S.psychEd = null; render(); return; }
     if (S.cellEd && !S.emailStu) { cellEdClose(); return; }
@@ -4538,6 +4554,8 @@ async function act(a, el = {}, e) {
       case 'stationsClose': S.stationsEd = null; render(); break;
       case 'candMoveOpen': S.candMoveOpen = isNaN(d.row) ? d.row : Number(d.row); render(); break;
       case 'candMoveClose': S.candMoveOpen = null; render(); break;
+      case 'candTodoOpen': S.candTodo = isNaN(d.row) ? d.row : Number(d.row); render(); break;
+      case 'candTodoClose': S.candTodo = null; render(); break;
       case 'stationsStep': { const e = S.stationsEd; if (e) { e[d.st] = Math.min(PSY_MAX, Math.max(1, e[d.st] + Number(d.by))); render(); } break; }
       case 'stationsSave': {
         const e = S.stationsEd; if (!e) break;

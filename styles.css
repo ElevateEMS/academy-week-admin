@@ -2610,6 +2610,12 @@ table.roster thead [data-tip]:hover::after { content: attr(data-tip); position: 
 /* (the candidates table: fixed columns, so typing a note doesn't push anything over) */
 .pe-table { table-layout: fixed; }
 .pe-table td { overflow: hidden; }
+.pe-reason { all: unset; cursor: pointer; font-size: 13px; padding: 2px 8px; border-radius: 999px; background: var(--blush-soft); color: var(--ink); white-space: nowrap; }
+.pe-reason:hover { background: var(--blush); }
+.pe-reason.none { background: none; color: var(--muted); }
+.cand-todo-modal { max-width: 640px; }
+.cand-todo-modal .cand-card { margin: 0; border: 0; padding: 0; }
+.cand-todo-modal .cand-todo h3 { display: none; }
 .pe-note-in { min-width: 0; width: 100%; }
 .pe-note { min-width: 0; width: 100%; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Bulletin: Private Psychomotor Exams (white, under To Do; only while someone's there). */
