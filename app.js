@@ -3125,11 +3125,12 @@ const courseAssignments = () => { const a = PORTAL_ASSIGNMENTS.filter(([L]) => L
    pwReview { status: 'approved'|'revisions'|'rejected', note, at, by } — set here; the student sees it (with the note)
      on their Patient Contacts card. */
 // Clinical clearance (before clinical shifts): every one of these done = Cleared. Same rule on the Roster, the student
-// page, exports, and the partner site (Partner script). Only the CPR card counts for CPR (not a class sign-up).
+// page, exports, and the partner site (Partner script). CPR and the background check aren't part of it (not needed
+// to start clinicals; they keep their own columns).
 // Cohorts whose roster has the "Review Session Assessment" column (AE; Spring 2027 on) also need it: attend a review
 // session and demonstrate a patient assessment (you mark it: Review Sessions pop-up or their Clearance pop-up).
 const reviewReq = () => !!(S.sheet && S.sheet.reviewAssess);
-const clearItems = () => [['I', 'CPR card'], ['K', 'Background check'], ['L', 'Clinical Agreement'], ['N', 'Vital Signs Practice'],
+const clearItems = () => [['L', 'Clinical Agreement'], ['N', 'Vital Signs Practice'],
   ...(reviewReq() ? [['AE', 'Review session (assessment)']] : []), ['O', 'Clinical Readiness attestation']];
 const clearDone = s => { const c = cellsOf(s); return clearItems().filter(([L]) => c[L]).length; };
 const isCleared = s => clearDone(s) === clearItems().length;
@@ -3316,7 +3317,7 @@ function enrollCell(s, k) {
 // What each heading is for (shown when you point at it).
 const ROSTER_TIPS = {
   paper: 'First Class Paperwork, Orientation Roster and Clinical Agreement',
-  cpr: 'CPR card uploaded, or their CPR class sign-up', fp: 'Background check: FieldPrint fingerprinting scheduled', ride: 'Cleared = CPR card, background check, Clinical Agreement, Vital Signs Practice and the Clinical Readiness attestation all done', pc: 'Patient contacts: 10 to finish, 5 to attend Academy Week',
+  cpr: 'CPR card uploaded, or their CPR class sign-up', fp: 'Background check: FieldPrint fingerprinting scheduled', ride: 'Cleared = Clinical Agreement, Vital Signs Practice and the Clinical Readiness attestation all done (plus the review session assessment from Spring 2027 on)', pc: 'Patient contacts: 10 to finish, 5 to attend Academy Week',
   assign: 'The Student Hub’s 10 assignments', comp: 'Their Academy Week Readiness & Compliance Attestation: confirms they’ve completed everything needed to attend Academy Week', grade: 'Coursework from JBL, then the course grade with the final exam',
   awU: 'All skills signed off', awV: 'Psychomotor exam result', awW: 'Last class signatures', dispo: 'VAOEMS and NREMT dispositions', nremt: 'NREMT exam attempts', aw: 'Academy Week',
 };
