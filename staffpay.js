@@ -170,8 +170,9 @@ function staffListBox(a) {
 const weekRange = (a, b) => { const x = parseIso(a), y = parseIso(b), m = d => d.toLocaleDateString('en-US', { month: 'short' });
   return m(x) + ' ' + x.getDate() + '–' + (m(y) !== m(x) ? m(y) + ' ' + y.getDate() : y.getDate()); };
 const EST_HRS = 8; // (the Staff script's estimate for a day without times: EST_HOURS_PER_DAY)
+const nextWeek = a => [...((a && a.weeks) || [])].sort((x, y) => x.start < y.start ? -1 : 1)[0];
 function weekPayBox(a, owed) {
-  const w = [...(a.weeks || [])].sort((x, y) => x.start < y.start ? -1 : 1)[0];
+  const w = nextWeek(a);
   const co = w && S.staffCo && S.staffCo[w.cohort];
   if (w && !staffFresh['co:' + w.cohort] && !staffLoading['co:' + w.cohort]) setTimeout(() => loadStaffCohort(w.cohort), 0);
   const others = owed.filter(o => !w || o.cohort !== w.cohort);
@@ -183,7 +184,7 @@ function weekPayBox(a, owed) {
   else {
     const t = co.today || todayIso(), rates = co.rates || {};
     const rows = co.people.filter(p => !(p.volunteer || p.maxRole === 'Volunteer')) // (never paid: they're on Scheduling)
-      .filter(p => p.matched || p.days.length || (p.others || []).length).map(p => {
+      .filter(p => p.matched || p.days.length || (p.others || []).length || p.hourly).map(p => {
       const sched = p.days.filter(d => d.n > 0 && d.date), dates = [...new Set(sched.map(d => d.date).concat((p.others || []).map(o => o.date)))].filter(Boolean).sort();
       const first = dates[0], last = dates[dates.length - 1], n = dates.length;
       // What it comes to: days with times as they are, the rest about 8 hours at their Pay as rate, plus extra pay and flat slots.
@@ -192,7 +193,7 @@ function weekPayBox(a, owed) {
         + (p.hourly ? p.hourly.total : 0); // (hourly work: the shifts logged so far)
       const vol = p.volunteer || p.maxRole === 'Volunteer';
       let status, due = false;
-      if (!n) status = 'Not on the schedule';
+      if (!n) status = p.hourly ? 'Hourly · ' + (p.hourly.signed ? 'signed ✓' : p.hourly.hours + ' hrs logged') : 'Not on the schedule';
       else if (t < first) status = `Scheduled ${n} day${n === 1 ? '' : 's'}`;
       else if (t > last) { if (vol) status = 'Done'; else if (p.paid && !p.unpaid) status = 'Paid ✓'; else { status = 'Payment due · since ' + shortDay(last); due = true; } }
       else if (t === last) { status = vol ? 'Last day today' : (p.paid && !p.unpaid ? 'Paid ✓' : 'Last day today · payment due'); due = !vol && !(p.paid && !p.unpaid); }
@@ -221,7 +222,7 @@ function showStaffQr() {
 
 /* ---------- Add / edit a person ---------- */
 function staffEdModal() {
-  const e = S.staffEd, v = k => esc(S.drafts['se-' + k] ?? '');
+  const e = S.staffEd, v = k => esc(S.drafts['se-' + k] ?? ''), wk = nextWeek(S.staffAll);
   const f = (k, label, type = 'text', ph = '') => `<label class="field">${label}<input id="se-${k}" type="${type}" data-draft="se-${k}" value="${v(k)}" placeholder="${ph}" autocomplete="off"></label>`;
   return `<div class="overlay" data-act="staffEdClose"><div class="modal small-modal" data-stop>
     <div class="modal-head"><h2>${e.orig ? esc(e.orig) : 'Add someone'}</h2><button class="x big" data-act="staffEdClose" aria-label="Close">×</button></div>
@@ -249,14 +250,15 @@ function staffEdModal() {
       ${e.orig && e.account ? `<p class="small"><button class="link" data-act="staffResetPw">Reset their Staff Portal password</button></p>` : ''}
       ${e.err ? `<div class="alert">${esc(e.err)}</div>` : ''}
     </div>
-    <div class="modal-foot"><button class="btn primary" data-act="staffEdSave" ${e.busy ? 'disabled' : ''}>${e.busy ? 'Saving…' : 'Save'}</button></div>
+    <div class="modal-foot">${e.orig && S.drafts['se-role'] !== 'Volunteer' && wk ? `<button class="link se-hourly" data-act="staffEdHourly" title="Opens their Pay window for ${esc(wk.cohort)} Academy Week">Set up hourly work</button>` : ''}
+      <button class="btn primary" data-act="staffEdSave" ${e.busy ? 'disabled' : ''}>${e.busy ? 'Saving…' : 'Save'}</button></div>
   </div></div>`;
 }
 
 /* ---------- Pay window ---------- */
 function payModal() {
   const P = S.pay, co = S.staffCo && S.staffCo[P.cohort];
-  const p = co && co.people.find(x => x.name === P.name || x.staffName === P.name);
+  const p = co && (co.people.find(x => x.name === P.name || x.staffName === P.name) || payStub(P.name));
   const head = `<div class="modal-head"><h2>${esc(p ? p.name : P.name)}</h2><button class="x big" data-act="payClose" aria-label="Close">×</button></div>`;
   if (!co || !p) return `<div class="overlay" data-act="payClose"><div class="modal pay-modal" data-stop>${head}
     <div class="modal-body pad-top">${S.staffCoErr && !co ? `<div class="alert">${esc(S.staffCoErr)}</div>`
@@ -651,6 +653,15 @@ async function staffAct(a, el = {}) {
     case 'staffEdW9Paper': S.staffEd.w9Paper = !S.staffEd.w9Paper; render(); return true;
     case 'staffAway': S.staffShowAway = !S.staffShowAway; render(); return true;
     case 'staffEdClose': if (S.staffEd && !S.staffEd.busy) { S.staffEd = null; render(); } return true;
+    case 'staffEdHourly': { // (their Pay window for the next Academy Week, open to the hourly setup if there's none yet)
+      const wk = nextWeek(S.staffAll), name = S.staffEd && S.staffEd.orig;
+      if (!wk || !name || S.staffEd.busy) return true;
+      S.staffEd = null;
+      await staffAct('payOpen', { dataset: { name, cohort: wk.cohort } });
+      const p = S.pay && S.pay.name === name && S.staffCo[wk.cohort] && payPerson();
+      if (p && !p.hourly && !S.pay.hjob) await payHourlyAct('payHjobOpen', {});
+      return true;
+    }
     case 'staffEdSave': {
       const e = S.staffEd, g = k => String(S.drafts['se-' + k] || '').trim();
       if (!g('name')) { e.err = 'Type their name.'; render(); return true; }
@@ -702,7 +713,13 @@ async function staffAct(a, el = {}) {
 }
 function payPerson() {
   const co = S.staffCo[S.pay.cohort];
-  return co.people.find(x => x.name === S.pay.name || x.staffName === S.pay.name);
+  return co.people.find(x => x.name === S.pay.name || x.staffName === S.pay.name) || payStub(S.pay.name);
+}
+// Someone in the Staff Directory with nothing for this cohort yet: an empty Pay window, so hourly work can be set up for them.
+function payStub(name) {
+  const d = ((S.staffAll && S.staffAll.people) || []).find(x => x.name === name);
+  return d ? { name: d.name, staffName: d.name, matched: true, maxRole: d.role || '', phone: d.phone || '', email: d.email || '', account: !!d.account,
+    days: [], flats: [], others: [], missing: [], unsigned: [], checks: [], total: 0, unpaid: 0, paid: false, hourly: null } : null;
 }
 
 /* ---------- "Finalize staffing" (Course To-Do, 6 weeks before Academy Week) ----------
