@@ -802,6 +802,9 @@ const anchorKey = el => el.tagName + '|' + [...el.attributes].filter(a => a.name
 ['pointerdown', 'focusin', 'change'].forEach(ev => document.addEventListener(ev, e => { const el = anchorOf(e.target); if (el) pageAnchor = { key: anchorKey(el), tag: el.tagName, id: el.id }; }, true));
 function anchorFind(a) { if (a.id) return document.getElementById(a.id); return [...document.querySelectorAll('#app ' + a.tag)].find(el => anchorKey(el) === a.key && !el.closest('.overlay')) || null; }
 const MODAL_BODIES = '.overlay .modal-body:not([data-keep-scroll])';
+// Boxes and whole columns that scroll inside a one-screen-tall page (Course, Staff & Pay, Admin): kept through a redraw.
+const SCROLL_BOXES = '.box[data-box-id], section.box, .board > .board-col';
+const boxKey = el => el.dataset.boxId || (el.classList.contains('board-col') ? 'col' + [...el.parentNode.children].indexOf(el) : el.className);
 const modalKey = el => { const m = el.closest('.modal'); return (m ? m.className : '') + '|' + (m ? [...m.querySelectorAll('.modal-body')].indexOf(el) : 0); };
 function render() {
   if (raf) return;
@@ -819,8 +822,7 @@ function render() {
     // Any open pop-up keeps how far it was scrolled too (the ones without their own data-keep-scroll).
     const anc = pageAnchor && anchorFind(pageAnchor), ancTop = anc ? anc.getBoundingClientRect().top : null;
     const mScrolls = [...document.querySelectorAll(MODAL_BODIES)].filter(el => el.scrollTop).map(el => [modalKey(el), el.scrollTop]);
-    const bScrolls = [...document.querySelectorAll('.box[data-box-id], section.box')].filter(el => el.scrollTop)
-      .map(el => [el.dataset.boxId || el.className, el.scrollTop]);
+    const bScrolls = [...document.querySelectorAll(SCROLL_BOXES)].filter(el => el.scrollTop).map(el => [boxKey(el), el.scrollTop]);
     // A sticky note you're typing in is kept as it is (not redrawn), so the cursor and formatting stay put.
     const liveNote = a && a.matches && a.matches('.sticky-ed[data-anote]') ? a : null;
     // Its cursor as plain node + offset (a Range object would be moved out of the note when the page around it is replaced).
@@ -829,6 +831,7 @@ function render() {
     $('#app').innerHTML = S.user ? (window.CALLS_ONLY ? callsShell() : window.QUICKLOG_ONLY ? qlShell() : shell()) : S.authKnown ? signInView() : bootShell();
     S.rendering = false;
     if (typeof syncAdminPanel === 'function') syncAdminPanel(); // (the link panel: outside #app, admin.js)
+    fitBoard(); // (sized before scrolls are put back: a one-screen-tall page's boxes only scroll once it has its height)
     // Header icons: the app's own hover label (data-tip, styles.css) instead of the browser's slow tooltip,
     // which a redraw would cancel.
     document.querySelectorAll('header.top [title]').forEach(el => { el.dataset.tip = el.title; el.removeAttribute('title'); });
@@ -853,7 +856,7 @@ function render() {
     tScrolls.forEach(([id, top]) => { const el = document.getElementById(id); if (el) el.scrollTop = top; });
     if (ancTop != null) { const now = anchorFind(pageAnchor); if (now) { const dy = now.getBoundingClientRect().top - ancTop; if (Math.abs(dy) > 1) window.scrollBy(0, dy); } }
     mScrolls.forEach(([k, top]) => { const el = [...document.querySelectorAll(MODAL_BODIES)].find(b => modalKey(b) === k); if (el) el.scrollTop = top; });
-    bScrolls.forEach(([k, top]) => { const el = [...document.querySelectorAll('.box[data-box-id], section.box')].find(b => (b.dataset.boxId || b.className) === k); if (el) el.scrollTop = top; });
+    bScrolls.forEach(([k, top]) => { const el = [...document.querySelectorAll(SCROLL_BOXES)].find(b => boxKey(b) === k); if (el) el.scrollTop = top; });
     if (S.editFocus) { // just clicked an item's words: cursor at the end
       S.editFocus = false;
       const el = document.querySelector('[data-edit]');
