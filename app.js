@@ -369,6 +369,39 @@ async function seedCertPrep() {
       order: binder ? orderOf(binder) + 1 : Math.max(0, ...prep.map(orderOf)) + 1000, created: Date.now(), repeat: true }, false);
   } catch (e) { console.warn('Certificates to-do not added:', e.message); }
 }
+// Dec 8, 2026: "Print class paperwork" (printer icon: paperwork.js) and "Print daily schedules" (prints every day) on the
+// Prep to-dos: added to the template once, and once to each cohort that already has its to-dos (after "Print certificates").
+let paperTplTried = false, paperTried = null;
+async function seedPaperPrep() {
+  const st = S.settings, items = [PAPER_ITEM, SCHED_PRINT_ITEM];
+  if (st && st.checklist && !st.paperPrep && !paperTplTried) {
+    paperTplTried = true;
+    try {
+      if (await Store.claim('meta/settings', 'paperPrep')) {
+        const prep = [...((st.checklist.days || {})[PREP] || [])], add = items.filter(x => !prep.some(l => tplText(l).toLowerCase() === x.toLowerCase()));
+        if (add.length) {
+          const at = prep.findIndex(l => isCertItem(tplText(l)));
+          prep.splice(at >= 0 ? at + 1 : prep.length, 0, ...add);
+          await Store.quiet.set('meta/settings', { checklist: { ...st.checklist, days: { ...(st.checklist.days || {}), [PREP]: prep } } });
+        }
+      }
+    } catch (e) { console.warn('Paperwork to-dos not added to the template:', e.message); }
+  }
+  const key = S.cohortKey, doc = S.cohortDoc;
+  if (!doc || !S.todosLoaded || !doc.repeatsAdded || doc.paperPrep || paperTried === key) return;
+  paperTried = key;
+  try {
+    if (!(await Store.claim('cohorts/' + key, 'paperPrep')) || key !== S.cohortKey) return;
+    const prep = S.todos.filter(t => (t.day ?? 1) === PREP && (t.kind || 'todo') === 'todo');
+    const after = prep.find(t => isCertItem(String(t.text || ''))) || prep.find(t => /prepare student binders/i.test(String(t.text || '')));
+    let order = after ? orderOf(after) + 0.1 : Math.max(0, ...prep.map(orderOf)) + 1000;
+    for (const text of items) {
+      if (prep.some(t => String(t.text || '').trim().toLowerCase() === text.toLowerCase())) continue;
+      await Store.quiet.set(P('todos/' + repeatId(PREP, text)), { text, done: false, day: PREP, kind: 'todo', order, created: Date.now(), repeat: true }, false);
+      order += after ? 0.1 : 1000;
+    }
+  } catch (e) { console.warn('Paperwork to-dos not added:', e.message); }
+}
 async function seedBinderPrep() {
   const st = S.settings;
   if (st && !st.binderPrep2 && !binderTplTried) {
@@ -828,7 +861,7 @@ function render() {
     }
     fitBoard();
     syncDue(); // template to-dos' due dates follow Course Details
-    syncRosters(); syncOrientTodos(); seedVaoems(); seedBinderPrep(); seedCertPrep(); seedEmailExtras(); seedStaffingTodo(); // orientation roster to-dos (roster.js); the VAOEMS item on older cohorts' Setup Checklists
+    syncRosters(); syncOrientTodos(); seedVaoems(); seedBinderPrep(); seedCertPrep(); seedPaperPrep(); seedEmailExtras(); seedStaffingTodo(); // orientation roster to-dos (roster.js); the VAOEMS item on older cohorts' Setup Checklists
     document.querySelectorAll('textarea[data-notes]').forEach(t => { const b = document.querySelector(`[data-back="${t.id}"]`); if (b) b.scrollTop = t.scrollTop; });
     document.querySelectorAll('textarea[data-grow]').forEach(grow);
     if (S.shareOpen) showShareQr();
@@ -962,6 +995,7 @@ function shell() {
   ${twModals()}
   ${S.packet ? packetModal() : ''}
   ${S.cert ? certModal() : ''}
+  ${S.paper ? paperModal() : ''}
   ${S.bp ? bpModal() : ''}
   ${S.roster ? rosterModal() : ''}
   ${S.resetAsk ? resetModal() : ''}
@@ -1269,6 +1303,8 @@ function itemList(n, kind, { compact = false, more = false } = {}) {
       if (kind === 'todo' && isBinderItem(t.text)) open = `<button class="btn tiny" data-act="binderOpen" data-id="${t.id}">Print · ${attending().length}</button>`;
       if (kind === 'todo' && evalKindOf(t.text)) open = `<span class="ship-btns"><button class="eye" data-act="evalQr" data-k="${evalKindOf(t.text)}" title="${EVAL_TITLES[evalKindOf(t.text)]} QR code" aria-label="${EVAL_TITLES[evalKindOf(t.text)]} QR code">${QR_ICON}</button></span>`;
       if (kind === 'todo' && (t.day ?? 1) === PREP && isCertItem(t.text)) open = `<span class="ship-btns"><button class="eye" data-act="certOpen" title="Print certificates (${attending().length} student${attending().length === 1 ? '' : 's'})" aria-label="Print certificates">${PRINTER}</button></span>`;
+      if (kind === 'todo' && (t.day ?? 1) === PREP && isPaperItem(t.text)) open = `<span class="ship-btns"><button class="eye" data-act="paperOpen" title="Print class paperwork" aria-label="Print class paperwork">${PRINTER}</button></span>`;
+      if (kind === 'todo' && (t.day ?? 1) === PREP && isSchedPrintItem(t.text)) open = `<span class="ship-btns"><button class="eye" data-act="schedPrintAll" title="Print every day's schedule" aria-label="Print daily schedules">${PRINTER}</button></span>`;
       if (kind === 'todo' && isBinderList(t.text)) open = `<span class="ship-btns">`
         + `<button class="eye" data-act="bpOpen" data-id="${t.id}" title="Print binder packets (${attending().length} student${attending().length === 1 ? '' : 's'})" aria-label="Print binder packets">${PRINTER}</button></span>`;
       // Ship student shirts: Print Packet and Shipping File as icons (names on hover), so it all fits on one row.
@@ -4472,6 +4508,7 @@ document.addEventListener('keydown', e => {
     if (S.watchAsk) { S.watchAsk = null; render(); return; }
     if (S.stationAsk) { S.stationAsk = null; render(); return; }
     if (S.cert && !S.cert.busy) { certClose(); return; }
+    if (S.paper && !S.paper.busy) { paperClose(); return; }
     if (S.candMoveOpen != null) { S.candMoveOpen = null; render(); return; }
     if (S.candTodo != null) { S.candTodo = null; render(); return; }
     if (S.stationsEd) { S.stationsEd = null; render(); return; }
@@ -5371,7 +5408,7 @@ async function act(a, el = {}, e) {
         break;
       }
       default:
-        if (!(await scenAct(a, el, e)) && !(await emailAct(a, el, e)) && !(await adminAct(a, el, e)) && !(await tbAct(a, el)) && !(await staffAct(a, el)) && !(await twAct(a, el)) && !(await packetAct(a, el)) && !(await certAct(a, el)) && !(await bpAct(a, el)) && !(await shipAct(a, el)) && !(await dueAct(a, el)) && !(await rosterAct(a, el))) console.warn('Unknown action', a);
+        if (!(await scenAct(a, el, e)) && !(await emailAct(a, el, e)) && !(await adminAct(a, el, e)) && !(await tbAct(a, el)) && !(await staffAct(a, el)) && !(await twAct(a, el)) && !(await packetAct(a, el)) && !(await certAct(a, el)) && !(await paperAct(a, el)) && !(await bpAct(a, el)) && !(await shipAct(a, el)) && !(await dueAct(a, el)) && !(await rosterAct(a, el))) console.warn('Unknown action', a);
         break;
       case 'resetLayout':
         await Store.set('meta/settings', { layout: null, prepLayout: null, finalLayout: null, courseLayout: null, courseDoneLayout: null });

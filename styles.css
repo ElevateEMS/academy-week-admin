@@ -1747,6 +1747,8 @@ html:has(.ql-wrap), html:has(.calls-wrap) { touch-action: pan-x pan-y; }
 .bp-note { margin: 0 22px 8px; font-size: 13px; color: var(--taupe-dark); }
 .bp-modal .mini-head { margin-top: 14px; }
 .bp-modal .packet-list { margin: 4px 0 4px; }
+.paper-modal .pk-name .muted { margin-left: 6px; }
+.paper-remind { margin: 14px 0 2px; padding: 8px 10px; border-radius: 8px; background: var(--blush-soft); font-size: 13px; }
 /* v233: binder packet copy counts (Templates → Prep, and the Print window) */
 .pk-rows { display: grid; gap: 2px; margin-top: 4px; color: var(--ink); font-size: 14px; }
 .pk-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px dotted var(--line); }

@@ -8,7 +8,8 @@ const PAGES = ['./', 'index.html', 'calls.html', 'quicklog.html'];
 // Files the app loads by itself (not listed in the pages): the logos and the PDFs for the print packets.
 const EXTRA = ['logo.png', 'logo-light.png', 'logo-full.png', 'logo-laptop.png', 'skills-tracking.pdf', 'skills-tracking-1.png', 'skills-tracking-2.png', 'clinical-training-record.pdf', 'patient-contact-form.pdf',
   'skills-assessment.pdf', 'skills-airway.pdf', 'skills-bleeding.pdf', 'skills-spinal.pdf', 'skills-splinting.pdf', 'skills-traction.pdf',
-  'skills-scenario-eval.pdf', 'vitals-academy-week.pdf', 'orientation-roster-1.pdf', 'orientation-roster-2.pdf'];
+  'skills-scenario-eval.pdf', 'vitals-academy-week.pdf', 'orientation-roster-1.pdf', 'orientation-roster-2.pdf',
+  'aw-roster.pdf', 'mcim-roster.pdf', 'mcim-student.pdf', 'pharm-key.pdf', 'peer-eval.pdf', 'student-feedback.pdf', 'last-class-signatures.pdf', 'w9.pdf', 'academic-counseling.pdf'];
 const CDN = /^https:\/\/(www\.gstatic\.com|fonts\.googleapis\.com|fonts\.gstatic\.com|cdnjs\.cloudflare\.com)\//;
 
 // On install: the pages, plus every script, stylesheet and icon they load.
