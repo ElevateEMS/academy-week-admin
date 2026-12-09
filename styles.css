@@ -3549,7 +3549,7 @@ p.tw-owed { display: block; background: none; padding: 0; }
 .pay-banner .btn.small { flex: 0 0 auto; }
 
 /* v632: Staff hours (Scheduling): each day's hours under its heading, and someone's own hours in their slot's pop-up */
-.stf-day .stf-hours { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 6px; font-size: 13px; color: var(--muted); text-decoration: none; }
+.stf-day .stf-hours { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 2px auto 6px; font-size: 13px; color: var(--muted); text-decoration: none; text-align: center; }
 .stf-day .stf-hours svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; opacity: .7; }
 .stf-day .stf-hours:hover { color: var(--ink); }
 .stf-slot .own-hrs { font-style: normal; white-space: nowrap; }
