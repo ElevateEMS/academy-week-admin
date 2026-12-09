@@ -2134,6 +2134,17 @@ header.top .icons > [data-tip]:last-child:hover::after, header.top .icons > .men
 .fb-card:hover { border-color: var(--taupe); }
 /* The Bulletin fills its column, so the feedback card sits at the very bottom of it (below however many stickies). */
 .admin-board .admin-notes { flex: 1 1 auto; display: flex; flex-direction: column; }
+/* The left and middle columns keep one screen's height (--admin-h, app.js fitBoard) instead of stretching to the
+   Bulletin when its To Do list opens; their boxes scroll inside if they ever run long. */
+@media (min-width: 601px) {
+  .admin-board { align-items: start; }
+  .admin-board.admin-fit > .board-col:not(:last-child) { height: var(--admin-h); }
+  .admin-board.admin-fit > .board-col:last-child { min-height: var(--admin-h); }
+  .admin-board.admin-fit .admin-info, .admin-board.admin-fit .admin-changes { min-height: 0; overflow-y: auto; }
+  /* (a narrower window: each box just as tall as what's in it) */
+  .admin-board:not(.admin-fit) .admin-info, .admin-board:not(.admin-fit) .admin-changes,
+  .admin-board:not(.admin-fit) .admin-inq, .admin-board:not(.admin-fit) .admin-partners { flex: 0 0 auto; }
+}
 .admin-board .admin-notes > .fb-card { margin-top: auto; }
 .admin-notes > .fb-card { background: #f6ebc8; border: 2px solid #fff; } /* (sticky yellow, outlined in white like the To Do card) */
 .admin-notes > .fb-card:hover { border-color: var(--taupe); }

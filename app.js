@@ -4335,6 +4335,8 @@ function fitBoard() {
   // The Course page stays one screen tall: each column stops at the bottom of the window and its boxes scroll inside.
   const fit = !!fill && innerWidth > 1100 && (board.classList.contains('course-board') || board.classList.contains('staff-board')); // (Staff page too)
   board.classList.toggle('fit', fit); board.style.height = fit ? fill : '';
+  // Admin page: the left and middle columns stay one screen tall; only the Bulletin grows (an opened To Do list).
+  if (board.classList.contains('admin-board')) { board.classList.toggle('admin-fit', !!fill); if (fill) board.style.setProperty('--admin-h', fill); else board.style.removeProperty('--admin-h'); }
   // (Prep: Shopping matches Scenarios' height: prepEven above; Staffing and Packing fill the rest.)
 }
 addEventListener('resize', fitBoard);
