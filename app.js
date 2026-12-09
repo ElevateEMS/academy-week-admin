@@ -1269,12 +1269,36 @@ document.addEventListener('click', e => {
 }, true);
 async function saveEdit(el) {
   const [kind, ...rest] = el.dataset.edit.split(':'), id = rest.join(':');
-  const text = el.value.trim(), old = hlItem(kind, id).text;
+  const item = hlItem(kind, id), text = el.value.trim(), old = item.text;
   delete S.drafts[el.id]; S.editItem = null;
   if (text && text !== old) {
-    await Store.set(itemPath(kind, id), { text });
+    await Store.set(itemPath(kind, id), item.hl.length ? { text, hl: carryHl(old, text, item.hl) } : { text });
   }
   render();
+}
+// Highlights are kept as the highlighted words, so an edit to those words used to drop the highlight. After an edit,
+// each one follows the text: outside the change it stays as it was; overlapping the change it stretches or shrinks to
+// cover the new wording; if its words were deleted outright, it goes.
+function carryHl(old, text, phrases) {
+  // Letter by letter: which old letters survive the edit, and where they land (longest common subsequence).
+  const n = old.length, m = text.length, map = new Array(n).fill(-1);
+  if (n * m <= 250000) {
+    const L = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = old[i] === text[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    for (let i = 0, j = 0; i < n && j < m;) { if (old[i] === text[j]) { map[i++] = j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++; }
+  } else { // (very long text: just the unchanged start and end)
+    let p = 0; while (p < n && p < m && old[p] === text[p]) p++;
+    let s = 0; while (s < n - p && s < m - p && old[n - 1 - s] === text[m - 1 - s]) s++;
+    for (let i = 0; i < p; i++) map[i] = i; for (let k = 1; k <= s; k++) map[n - k] = m - k;
+  }
+  const out = [];
+  hlRanges(old, phrases).forEach(([a, b]) => {
+    const kept = []; for (let i = a; i < b; i++) if (map[i] >= 0) kept.push(map[i]);
+    if (!kept.length) return; // (its words were deleted)
+    const ph = text.slice(kept[0], kept[kept.length - 1] + 1).trim();
+    if (ph && !out.includes(ph)) out.push(ph);
+  });
+  return out;
 }
 addEventListener('scroll', hlHide, true);
 addEventListener('scroll', e => { const t = e.target; if (t && t.dataset && t.dataset.notes) { const b = document.querySelector(`[data-back="${t.id}"]`); if (b) b.scrollTop = t.scrollTop; } }, true);
