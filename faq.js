@@ -3,6 +3,8 @@
    Answers are HTML (b, i only). */
 const FAQ = [
   ['Staff & Pay', [
+    ['How do I pay someone by the hour for extra work (like Academy Week prep)?',
+      'Staff → <b>Academy Week Pay</b> → their name → <b>+ Set up hourly work</b>: what it’s for, your hourly rate, and the days they can log. They get an <b>Hourly work</b> card on their Staff Portal: they log each shift (date, start, end, what they did) and, when they’re done, tap <b>Finalize &amp; sign</b> once, which locks their shifts. You see every shift in their pay window (you can add, change or delete one), and it’s paid with the rest of their pay, on their timesheet PDF and the Payroll tab, and counted toward the yearly limits. <b>Reopen</b> unlocks their shifts so they can fix them and sign again.'],
     ['How do I pay someone differently from their Staffing slot for one day ("Pay as")?',
       'Staff → <b>Academy Week Pay</b> → tap their name. On a day without times yet, change that day’s role (for example an EC working an Assistant slot, set to <b>EC &amp; Equivalent</b>). It saves right away, a small tag shows their real slot, and their Staff Portal shows the new pay. They stay in their slot on Scheduling, so station counts don’t change. A day that already has times: change the role, then <b>Save</b>.'],
     ['When can I open someone’s pay window?',

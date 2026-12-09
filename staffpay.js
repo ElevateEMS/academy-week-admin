@@ -188,7 +188,8 @@ function weekPayBox(a, owed) {
       const first = dates[0], last = dates[dates.length - 1], n = dates.length;
       // What it comes to: days with times as they are, the rest about 8 hours at their Pay as rate, plus extra pay and flat slots.
       const est = p.days.reduce((t2, d) => t2 + (d.row ? d.total : d.date && d.n > 0 ? EST_HRS * (rates[d.role] || 0) : 0), 0)
-        + p.flats.reduce((t2, f) => t2 + (f.reimb ? 0 : f.total), 0) + (p.others || []).filter(o => !o.made && !o.unpaid).reduce((t2, o) => t2 + o.amount, 0);
+        + p.flats.reduce((t2, f) => t2 + (f.reimb ? 0 : f.total), 0) + (p.others || []).filter(o => !o.made && !o.unpaid).reduce((t2, o) => t2 + o.amount, 0)
+        + (p.hourly ? p.hourly.total : 0); // (hourly work: the shifts logged so far)
       const vol = p.volunteer || p.maxRole === 'Volunteer';
       let status, due = false;
       if (!n) status = 'Not on the schedule';
@@ -301,9 +302,11 @@ function payModal() {
       <p class="muted small">${esc(P.cohort)} Academy Week${p.maxRole ? ' · ' + esc(p.maxRole) : p.matched ? ' · no maximum eligible role picked yet' : ''}${p.phone ? ' · ' + esc(p.phone) : ''}${p.email ? ' · ' + esc(p.email) : ''}${p.matched ? (p.account ? '' : ' · hasn’t set up the Staff Portal yet') : ''}</p>
       ${!p.matched ? `<div class="alert">${esc(p.name)} isn’t on the Staff Directory tab, so they can’t sign in to put in times. <button class="btn small" data-act="staffEdOpen" data-new="${esc(p.name)}">Add them</button></div>` : ''}
       <div class="pay-table">${p.days.map(dayRow).join('')}${p.flats.map(flatRow).join('')}</div>
+      ${payHourly(P, p)}
       ${p.days.some(d => !d.row && !d.paid && d.n > 0 && d.editable) ? '<p class="muted small">A day without times yet: change its role to pay it differently from its Staffing slot (like EC pay on an Assistant day). It saves right away, and they see it on the Staff Portal. ≈ is about 8 hours, until they put in their times.</p>' : ''}
       <div class="pay-under">${p.paid ? '' : flatForm}<span class="pay-total">Total <b>${money(p.total)}</b>${p.unpaid && p.unpaid !== p.total ? ` · <span class="muted">${money(p.unpaid)} not paid yet</span>` : ''}</span></div>
       ${p.missing.length && !p.paid ? `<p class="muted small">No times yet for ${p.missing.map(shortDay).join(', ')}. They can fill them in on the Staff Portal, or you can type them here (military time, like 0800), and then they sign.</p>` : ''}
+      ${p.hourly && p.hourly.shifts.length && !p.hourly.signed && p.hourly.shifts.some(x => !x.paid) ? `<p class="pay-sign-note"><span>${esc(p.name.split(' ')[0])} hasn’t signed ${p.hourly.wasSigned ? 'the changed ' : ''}hourly work yet. You can still pay; the timesheet shows it unsigned.</span></p>` : ''}
       ${(p.unsigned || []).length ? `<p class="pay-sign-note"><span>${p.unsigned.length} day${p.unsigned.length === 1 ? '' : 's'} need${p.unsigned.length === 1 ? 's' : ''} ${esc(p.name.split(' ')[0])}’s signature (${p.unsigned.map(shortDay).join(', ')}). They can sign on their phone, or here.</span>
         ${p.unsigned.length > 1 ? `<button class="btn small" data-act="paySignAll" ${P.busy ? 'disabled' : ''}>Sign all ${p.unsigned.length} here</button>` : ''}</p>` : ''}
       ${P.err ? `<div class="alert">${esc(P.err)}</div>` : ''}
@@ -318,6 +321,70 @@ function payModal() {
   </div></div>`;
 }
 
+/* ---------- Hourly work (Pay window): a job you set up (what, $/hr, the days it can be logged); they log shifts on the
+   Staff Portal and sign once at the end (Staff script: hjob:/hsig:, shifts are "Hourly - …" Payroll rows). ---------- */
+function payHourly(P, p) {
+  const h = p.hourly, J = P.hjob, H = P.hshift;
+  if (J) return `<div class="ph-box"><p class="ph-head"><b>${h ? 'Change hourly work' : 'Set up hourly work'}</b> <span class="muted small">${esc(p.name.split(' ')[0])} logs shifts on the Staff Portal and signs once when done.</span></p>
+    <div class="ph-form">
+      <label>What it’s for<input id="ph-what" data-payhj="what" value="${esc(J.what)}" placeholder="Academy Week prep"></label>
+      <label>Rate<span class="ph-rate">$<input id="ph-rate" data-payhj="rate" value="${esc(J.rate)}" inputmode="decimal" placeholder="17.50">/hr</span></label>
+      <div class="ph-dates"><span>Days they can log</span>${datePicker('hj-start', { optional: true, empty: 'First day', title: 'First day' })}<span class="muted">to</span>${datePicker('hj-end', { optional: true, empty: 'Last day', title: 'Last day' })}</div>
+    </div>
+    <div class="ph-foot">${h && h.setUp && !h.shifts.length ? '<button class="link danger" data-act="payHjobDel">Remove</button>' : ''}<button class="link" data-act="payHjobCancel">Cancel</button>
+      <button class="btn tiny primary" data-act="payHjobSave" ${P.busy ? 'disabled' : ''}>Save</button></div></div>`;
+  if (!h) return p.paid ? '' : `<p class="ph-add"><button class="link" data-act="payHjobOpen">+ Set up hourly work</button></p>`;
+  const shift = x => H && H.row === x.row ? shiftForm(H) : `<div class="pay-row ${x.paid ? 'paid' : ''}"><span class="pr-date">${shortDay(x.date)}</span>
+      <span class="pr-desc">${x.did ? esc(x.did) : '<span class="muted">(no note)</span>'}</span><span>${milT(x.start)}–${milT(x.end)}</span>
+      <span class="pr-num">${x.hours} hrs</span><span class="pr-num">${money(x.total)}</span>
+      <span class="pr-act">${x.paid ? `<span class="tag sage-tag">Paid${x.check ? ' #' + esc(x.check) : ''}</span>` : `<button class="x" data-act="payHshiftOpen" data-row="${x.row}" title="Change" aria-label="Change">${ICONS.pencil}</button><button class="x" data-act="payHshiftDel" data-row="${x.row}" title="Delete" aria-label="Delete">×</button>`}</span></div>`;
+  function shiftForm(e) {
+    return `<div class="pay-row ph-shift-form"><span class="pr-date">${datePicker('hs-date', { optional: true, empty: 'Date', title: 'Shift date' })}</span>
+      <input id="ph-did" data-payhs="did" value="${esc(e.did)}" placeholder="What they did">
+      <span class="pr-times"><input id="ph-s" type="text" inputmode="numeric" maxlength="4" data-payhs="start" value="${esc(e.start)}" placeholder="0900" aria-label="Start"><input id="ph-e" type="text" inputmode="numeric" maxlength="4" data-payhs="end" value="${esc(e.end)}" placeholder="1200" aria-label="End"></span>
+      <span></span><span></span><span class="pr-act ph-acts"><button class="link" data-act="payHshiftCancel">Cancel</button><button class="btn tiny" data-act="payHshiftSave" ${P.busy ? 'disabled' : ''}>Save</button></span></div>`;
+  }
+  const span = h.start ? `${shortDay(h.start)} – ${shortDay(h.end)}` : '';
+  return `<div class="ph-box"><p class="ph-head"><b>Hourly work: ${esc(h.what)}</b> <span class="muted small">${money(h.rate)}/hr${span ? ' · ' + span : ''}</span>
+      ${h.setUp && !p.paid ? `<button class="x" data-act="payHjobOpen" title="Change the rate, dates or what it’s for" aria-label="Change">${ICONS.pencil}</button>` : ''}
+      <span class="ph-sig">${h.signed ? `<span class="tag-soft sage-soft">signed ${shortDay(String(h.signedAt).slice(0, 10))} ✓</span>${h.shifts.some(x => !x.paid) ? '<button class="link small" data-act="payHreopen" title="Unlock their shifts so they can fix them and sign again">Reopen</button>' : ''}`
+        : h.shifts.length ? `<span class="tag-soft warn">${h.wasSigned ? 'changed · ' : ''}not signed yet</span>` : '<span class="muted small">no shifts yet</span>'}</span></p>
+    <div class="pay-table">${h.shifts.map(shift).join('')}${H && !H.row ? shiftForm(H) : ''}</div>
+    <p class="ph-under">${h.setUp && !H ? '<button class="link" data-act="payHshiftOpen" data-row="0">+ Add a shift</button>' : '<span></span>'}<span>${h.hours} hrs · <b>${money(h.total)}</b></span></p></div>`;
+}
+async function payHourlyAct(a, d) {
+  const P = S.pay, p = payPerson(), h = p && p.hourly, co = S.staffCo[P.cohort];
+  const call = (action, extra) => payDo(() => StaffApi.call(action, { cohort: P.cohort, name: p.name, ...extra }));
+  switch (a) {
+    case 'payHjobOpen': {
+      const first = ((co.days || []).find(x => x.date) || {}).date || todayIso();
+      P.hjob = { what: h ? h.what : 'Academy Week prep', rate: h ? String(h.rate) : '' };
+      S.drafts['hj-start'] = h && h.start ? h.start : todayIso(); S.drafts['hj-end'] = h && h.end ? h.end : addDays(first, -1);
+      render(); return true;
+    }
+    case 'payHjobCancel': P.hjob = null; render(); return true;
+    case 'payHjobSave': {
+      const J = P.hjob;
+      await call('adminHourlyJob', { what: J.what, rate: String(J.rate).replace(/[$,]/g, ''), start: S.drafts['hj-start'] || '', end: S.drafts['hj-end'] || '' });
+      if (!P.err) P.hjob = null; render(); return true;
+    }
+    case 'payHjobDel': if (!confirm('Remove hourly work for ' + p.name + '?')) return true; await call('adminHourlyJob', { del: true }); if (!P.err) P.hjob = null; render(); return true;
+    case 'payHshiftOpen': {
+      const x = h.shifts.find(y => y.row === Number(d.row));
+      P.hshift = x ? { row: x.row, start: milT(x.start), end: milT(x.end), did: x.did || '' } : { row: 0, start: '', end: '', did: '' };
+      S.drafts['hs-date'] = x ? x.date : (todayIso() > h.end ? h.end : todayIso() < h.start ? h.start : todayIso()); render(); return true;
+    }
+    case 'payHshiftCancel': P.hshift = null; render(); return true;
+    case 'payHshiftSave': {
+      const H = P.hshift;
+      await call('adminHourlyShift', { row: H.row || 0, date: S.drafts['hs-date'] || '', start: H.start, end: H.end, did: H.did.trim() });
+      if (!P.err) P.hshift = null; render(); return true;
+    }
+    case 'payHshiftDel': if (!confirm('Delete this shift?')) return true; await call('adminHourlyShift', { row: Number(d.row), del: true }); return true;
+    case 'payHreopen': if (!confirm('Reopen ' + p.name.split(' ')[0] + '’s hourly work? Their shifts unlock and their signature comes off until they sign again.')) return true; await call('adminHourlyReopen', {}); return true;
+  }
+  return false;
+}
 function staffModals() { return (S.pay ? payModal() + (S.pay.check ? checkModal() : '') : '') + (S.staffEd ? staffEdModal() : '') + (S.staffQrOpen ? staffQrModal() : '') + (S.shirtsOpen ? shirtsModal() : '') + staffingModals(); }
 /* ---------- Staff Shirts (the header's shirt icon) ----------
    One shirt each (and a quarter zip for the regulars), logo on the front. Instructor style (Dark Heather, INSTRUCTOR on
@@ -429,6 +496,8 @@ function staffInput(t) {
     else { const digits = t.value.replace(/\D/g, '').slice(0, 4); if (t.value !== digits) t.value = digits; ed[t.dataset.payf] = digits; }
     render(); return true;
   }
+  if (t.dataset.payhj && S.pay && S.pay.hjob) { S.pay.hjob[t.dataset.payhj] = t.value; return true; }
+  if (t.dataset.payhs && S.pay && S.pay.hshift) { let v = t.value; if (t.dataset.payhs !== 'did') { v = v.replace(/\D/g, '').slice(0, 4); if (t.value !== v) t.value = v; } S.pay.hshift[t.dataset.payhs] = v; return true; }
   if (t.dataset.payflat && S.pay && S.pay.flat) { S.pay.flat[t.dataset.payflat] = t.value; if (t.dataset.payflat === 'kind') render(); return true; }
   return false;
 }
@@ -437,6 +506,7 @@ function staffEscape() {
   if (S.staffQrOpen) { S.staffQrOpen = false; return true; }
   if (S.shirtsOpen) { if (S.shirtLinkEd) S.shirtLinkEd = null; else S.shirtsOpen = false; return true; }
   if (S.staffEd) { if (S.staffEd.busy) return true; S.staffEd = null; return true; }
+  if (S.pay && (S.pay.hjob || S.pay.hshift)) { S.pay.hjob = null; S.pay.hshift = null; return true; }
   if (S.pay && S.pay.check) { if (S.pay.busy) return true; S.pay.check = false; return true; }
   if (S.pay) { if (S.pay.busy) return true; S.pay = null; return true; }
   return false;
@@ -456,6 +526,7 @@ async function payDo(fn) {
 async function staffAct(a, el = {}) {
   if (a.startsWith('stf')) return staffingAct(a, el);
   const d = el.dataset || {};
+  if (/^payH/.test(a) && S.pay) return payHourlyAct(a, d);
   switch (a) {
     case 'staffRefresh': S.staffAllErr = null; loadStaffAll(true); return true;
     case 'payLink': S.adminPanel = d.k === 'docs'

@@ -1938,6 +1938,25 @@ html:has(.ql-wrap), html:has(.calls-wrap) { touch-action: pan-x pan-y; }
 .pr-act { text-align: right; }
 .pr-act .x { opacity: .7; }
 @media (max-width: 760px) { .pay-row { grid-template-columns: 1fr 1fr; } .pr-times { grid-column: span 2; } }
+.ph-box { margin: 14px 0 4px; padding: 10px 12px 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+.ph-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 6px; }
+.ph-head .ph-sig { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; }
+.ph-box .x { opacity: .65; } .ph-box .x:hover { opacity: 1; }
+.ph-box .x svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; vertical-align: -2px; }
+.ph-box .pr-act { display: flex; gap: 4px; justify-content: flex-end; align-items: center; }
+.ph-under { display: flex; justify-content: space-between; align-items: center; margin: 6px 0 0; font-size: 14px; }
+.ph-add { margin: 10px 0 0; }
+.ph-form { display: grid; grid-template-columns: 1.4fr 150px; gap: 10px 14px; align-items: end; }
+.ph-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.ph-form input { border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font: inherit; font-size: 14px; background: var(--paper); color: var(--ink); min-width: 0; }
+.ph-rate { display: flex; align-items: center; gap: 4px; color: var(--ink); } .ph-rate input { width: 80px; }
+.ph-dates { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.ph-foot { display: flex; justify-content: flex-end; align-items: center; gap: 14px; margin-top: 10px; }
+.ph-foot .danger, .ph-head .danger { color: #b54708; margin-right: auto; }
+.ph-shift-form input { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 13.5px; background: var(--paper); min-width: 0; }
+.ph-shift-form .pr-times input { width: 58px; }
+.pr-act.ph-acts { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
+@media (max-width: 600px) { .ph-form { grid-template-columns: 1fr; } }
 .pay-under { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 12px 0 4px; flex-wrap: wrap; }
 .pay-total { font-size: 16px; }
 .pay-flat-form { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
