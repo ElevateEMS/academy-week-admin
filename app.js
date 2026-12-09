@@ -963,6 +963,7 @@ function shell() {
   ${aw ? awPhoneSwitch() : ''}
   <main class="wrap">
     ${offlineBar()}
+    ${payBanner()}
     ${S.sheetErr ? `<div class="alert">Couldn’t read the Google Sheet: ${esc(S.sheetErr)} <button class="btn small" data-act="refresh">Try again</button></div>` : ''}
     ${COHORT_VIEWS.includes(S.view) ? removedNote() : ''}${{ admin: adminView, staff: staffView, testbank: testBankView, course: courseView, day: dayView, week: weekView, schedule: scheduleView, students: studentsView, settings: settingsView }[S.view]()}
   </main>

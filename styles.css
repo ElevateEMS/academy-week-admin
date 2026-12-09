@@ -3540,3 +3540,10 @@ p.tw-owed { display: block; background: none; padding: 0; }
 .hl-ic { width: 22px; height: 22px; display: grid; place-items: center; flex: none; color: var(--taupe-dark); }
 .hl-ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .hl-ic img { width: 20px; height: 20px; }
+
+/* v630: pay banner (top of every page): someone's last Academy Week day from 2:30 pm, or signed hourly work, until paid */
+.pay-banner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 14px; padding: 10px 14px; border-radius: 12px; background: var(--sage-soft); border: 1px solid rgba(142, 163, 138, .55); font-size: 14.5px; color: var(--ink); }
+.pay-banner .pb-ico { font-size: 18px; line-height: 1; }
+.pay-banner .pb-txt { flex: 1 1 auto; min-width: 0; line-height: 1.5; }
+.pay-banner .pb-name { font-weight: 600; }
+.pay-banner .btn.small { flex: 0 0 auto; }

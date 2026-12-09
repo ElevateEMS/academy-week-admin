@@ -118,10 +118,10 @@ function staffSwitch() {
 // The Staff list and the Academy Week Pay card: grouped by role (the pay scale's order), A–Z by first name in each.
 // Volunteers go with EC & Equivalent (ours is an EC: the app only knows "Volunteer", not their level).
 const STAFF_GROUPS = [['EC & Equivalent', ['EC & Equivalent', 'Volunteer']], ['Non-Certified Instructors', ['Non-Certified Instructor']], ['Assistants', ['Assistant']], ['Patients', ['Patient']]];
-function staffGroups(list, roleOf = p => p.role) {
+function staffGroups(list, roleOf = p => p.role, first = []) { // (first: groups shown above the pay scale's, like Admin)
   const nm = x => x.name || (x.p && x.p.name) || '', byName = (a, b) => nm(a).localeCompare(nm(b));
-  const out = STAFF_GROUPS.map(([g, roles]) => [g, list.filter(p => roles.includes(roleOf(p))).sort(byName)]);
-  out.push(['No role picked', list.filter(p => !STAFF_GROUPS.some(([, roles]) => roles.includes(roleOf(p)))).sort(byName)]);
+  const out = first.concat(STAFF_GROUPS).map(([g, roles]) => [g, list.filter(p => roles.includes(roleOf(p))).sort(byName)]);
+  out.push(['No role picked', list.filter(p => !first.concat(STAFF_GROUPS).some(([, roles]) => roles.includes(roleOf(p)))).sort(byName)]);
   return out.filter(([, l]) => l.length);
 }
 // "Also" (the edit window): an extra role shown after their role, like "Patient · Admin assist". Just a label: kept in the
@@ -193,16 +193,28 @@ function weekPayBox(a, owed) {
         + (p.hourly ? p.hourly.total : 0); // (hourly work: the shifts logged so far)
       const vol = p.volunteer || p.maxRole === 'Volunteer';
       let status, due = false;
-      if (!n) status = p.hourly ? 'Hourly · ' + (p.hourly.signed ? 'signed ✓' : p.hourly.hours + ' hrs logged') : 'Not on the schedule';
+      if (!n && p.hourly) { // (hourly work only: due once they've signed it)
+        const hs = p.hourly, owes = hs.shifts.some(x => !x.paid);
+        if (hs.signed && owes) { status = 'Payment due · signed ' + shortDay(localIso(hs.signedAt)); due = true; }
+        else status = hs.shifts.length && !owes ? 'Paid ✓' : 'Hourly · ' + hs.hours + ' hrs logged';
+      }
+      else if (!n) status = 'Not on the schedule';
       else if (t < first) status = `Scheduled ${n} day${n === 1 ? '' : 's'}`;
       else if (t > last) { if (vol) status = 'Done'; else if (p.paid && !p.unpaid) status = 'Paid ✓'; else { status = 'Payment due · since ' + shortDay(last); due = true; } }
       else if (t === last) { status = vol ? 'Last day today' : (p.paid && !p.unpaid ? 'Paid ✓' : 'Last day today · payment due'); due = !vol && !(p.paid && !p.unpaid); }
       else if (dates.includes(t)) status = `Working today · day ${dates.indexOf(t) + 1} of ${n}`;
       else { const nx = dates.find(x => x > t); status = `Worked ${dates.filter(x => x < t).length} of ${n} · next: ${parseIso(nx).toLocaleDateString('en-US', { weekday: 'short' })}`; }
+      if (n && p.hourly && t < last) { // (days on the schedule and hourly work too: before their last day)
+        const hs = p.hourly;
+        if (hs.signed && hs.shifts.some(x => !x.paid)) { status += ' · hourly signed, payment due'; due = true; }
+        else status += ' + hourly work';
+      }
       const final = p.paid && !p.unpaid && t >= (last || t), exact = final || !p.days.some(d => !d.row && d.date && d.n > 0) && !(p.others || []).some(o => !o.made && !o.unpaid);
-      return { p, status, due, amount: vol ? null : final ? p.total : est, approx: !exact, vol };
+      // Admin: only admin/Other slots and/or hourly work this week (no station days): its own group, at the top.
+      const admin = !vol && !p.days.some(d => d.date && d.n > 0) && ((p.others || []).length > 0 || !!p.hourly);
+      return { p, status, due, amount: vol ? null : final ? p.total : est, approx: !exact, vol, admin };
     });
-    body = rows.length ? staffGroups(rows, r => r.vol ? 'Volunteer' : r.p.maxRole).map(([g, list]) => `<p class="wp-group">${esc(g)}</p><ul class="pay-owed wp-list">${list.map(r => `<li class="${r.due ? 'wp-due' : ''}">
+    body = rows.length ? staffGroups(rows, r => r.admin ? 'Admin' : r.vol ? 'Volunteer' : r.p.maxRole, [['Admin', ['Admin']]]).map(([g, list]) => `<p class="wp-group">${esc(g)}</p><ul class="pay-owed wp-list">${list.map(r => `<li class="${r.due ? 'wp-due' : ''}">
         <button class="wp-person" data-act="payOpen" data-name="${esc(r.p.name)}" data-cohort="${esc(w.cohort)}"><b>${esc(r.p.name)}</b>
           <span class="small wp-amt" ${r.approx ? 'title="About 8 hours a day until they put in their times"' : ''}>${(r.approx ? 'about ' : '') + money(r.amount)}</span></button>
         <span class="small wp-status">${esc(r.status)}</span></li>`).join('')}</ul>`).join('')
@@ -387,6 +399,48 @@ async function payHourlyAct(a, d) {
   }
   return false;
 }
+/* ---------- Pay banner (top of every page) ----------
+   From the Staff script (adminPayDue, every 15 minutes while the app is open): someone's last Academy Week day, from 2:30 pm
+   that day until they're paid, and signed hourly work with shifts not paid yet. Each name opens their Pay window;
+   Later hides who's on it for 2 hours (this device). */
+const PAY_BANNER_MIN = 14 * 60 + 30, PAY_SNOOZE_MS = 2 * 3600e3, PAY_DUE_EVERY = 15 * 60e3;
+const localIso = at => at ? new Date(at).toLocaleDateString('en-CA') : ''; // (yyyy-mm-dd on this computer's clock)
+const payKey = x => x.name + '|' + x.cohort;
+let payDueAt = 0, payDueBusy = false, payBannerWas = '';
+function paySnoozes() { try { return JSON.parse(localStorage.getItem('payBannerSnooze') || '{}') || {}; } catch { return {}; } }
+async function loadPayDue() {
+  if (payDueBusy || !staffReady() || !S.user) return;
+  payDueBusy = true;
+  try { const out = await StaffApi.call('adminPayDue', {}); S.payDue = out.pay || []; payDueAt = Date.now(); }
+  catch (e) { console.warn('Pay banner:', e.message); payDueAt = Date.now() - PAY_DUE_EVERY + 2 * 60e3; } // (try again in 2 minutes)
+  payDueBusy = false; render();
+}
+function payBannerItems() {
+  const t = todayIso(), now = new Date(), min = now.getHours() * 60 + now.getMinutes(), sn = paySnoozes();
+  return (S.payDue || []).filter(x => (x.about > 0 || x.missing) && (x.hourly || x.lastDay < t || (x.lastDay === t && min >= PAY_BANNER_MIN)))
+    .filter(x => !(sn[payKey(x)] > Date.now()));
+}
+function payBanner() {
+  const items = payBannerItems();
+  if (!items.length) return '';
+  const why = x => x.hourly ? 'hourly work signed' + (x.today ? '' : ' ' + shortDay(x.signedOn)) : x.today ? 'last day today' : 'since ' + shortDay(x.lastDay);
+  const amt = x => (x.missing ? 'about ' : '') + money(x.missing ? x.about : x.amount);
+  const name = x => `<button class="link-btn pb-name" data-act="payOpen" data-name="${esc(x.name)}" data-cohort="${esc(x.cohort)}" title="${esc(x.cohort)}${x.hourly ? ' hourly work' : ' Academy Week'}: open their Pay window">${esc(x.name)}</button>`;
+  const one = items.length === 1 && items[0];
+  return `<div class="pay-banner" role="status"><span class="pb-ico" aria-hidden="true">💵</span>
+    <span class="pb-txt">${one ? `Pay ${name(one)} · <b>${amt(one)}</b> · <span class="muted">${why(one)}</span>${one.missing ? ' <span class="muted small">(times not in yet)</span>' : ''}`
+      : `Time to pay: ${items.map(x => `${name(x)} <span class="muted small">${amt(x)}</span>`).join(' · ')}`}</span>
+    ${one ? `<button class="btn small primary" data-act="payOpen" data-name="${esc(one.name)}" data-cohort="${esc(one.cohort)}">Pay</button>` : ''}
+    <button class="link" data-act="payBannerLater" title="Hide for 2 hours">Later</button></div>`;
+}
+// Every 30 seconds: ask the Staff script again after 15 minutes, and redraw when the banner should change (2:30 pm, a snooze ending).
+setInterval(() => {
+  if (!S || !S.user || !staffReady()) return;
+  if (Date.now() - payDueAt >= PAY_DUE_EVERY) { loadPayDue(); return; }
+  const now = payBannerItems().map(payKey).join(';');
+  if (now !== payBannerWas) { payBannerWas = now; render(); }
+}, 30000);
+
 function staffModals() { return (S.pay ? payModal() + (S.pay.check ? checkModal() : '') : '') + (S.staffEd ? staffEdModal() : '') + (S.staffQrOpen ? staffQrModal() : '') + (S.shirtsOpen ? shirtsModal() : '') + staffingModals(); }
 /* ---------- Staff Shirts (the header's shirt icon) ----------
    One shirt each (and a quarter zip for the regulars), logo on the front. Instructor style (Dark Heather, INSTRUCTOR on
@@ -558,7 +612,13 @@ async function staffAct(a, el = {}) {
       await loadStaffCohort(cohort, true); // (always the latest here: this is where money gets marked paid)
       return true;
     }
-    case 'payClose': if (S.pay && !S.pay.busy) { S.pay = null; render(); } return true;
+    case 'payClose': if (S.pay && !S.pay.busy) { S.pay = null; render(); loadPayDue(); } return true; // (the pay banner: paid people drop off)
+    case 'payBannerLater': { // (hides who's on it now for 2 hours; anyone new still shows)
+      const sn = paySnoozes(), until = Date.now() + PAY_SNOOZE_MS;
+      payBannerItems().forEach(x => { sn[payKey(x)] = until; });
+      try { localStorage.setItem('payBannerSnooze', JSON.stringify(sn)); } catch { /* fine */ }
+      render(); return true;
+    }
     case 'paySaveDay': {
       const P = S.pay, ed = P.ed[d.date], name = payPerson().name;
       await payDo(async () => { const out = await StaffApi.call('adminSaveDay', { cohort: P.cohort, name, date: d.date, role: ed.role, start: ed.start, end: ed.end }); delete P.ed[d.date]; return out; });
