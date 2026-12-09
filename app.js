@@ -337,6 +337,38 @@ async function seedVaoems() {
 // already has its to-dos (checked if all three were).
 const BINDER_OLD = /^(print binder covers|print skills sheets|put together binders|prepare binders)$/i, BINDER_ITEM = 'Prepare student binders';
 let binderTplTried = false, binderTried = null;
+// Dec 8, 2026: "Print certificates" on the Prep to-dos (printer icon: certificates.js): added to the template once, and
+// once to each cohort that already has its to-dos (after "Prepare student binders", or at the end).
+const CERT_ITEM = 'Print certificates';
+let certTplTried = false, certTried = null;
+async function seedCertPrep() {
+  const st = S.settings;
+  if (st && st.checklist && !st.certPrep && !certTplTried) {
+    certTplTried = true;
+    try {
+      if (await Store.claim('meta/settings', 'certPrep')) {
+        const prep = [...((st.checklist.days || {})[PREP] || [])];
+        if (!prep.some(l => /certificate/i.test(tplText(l)))) {
+          const at = prep.findIndex(l => /prepare student binders/i.test(tplText(l)));
+          prep.splice(at >= 0 ? at + 1 : prep.length, 0, CERT_ITEM);
+          await Store.quiet.set('meta/settings', { checklist: { ...st.checklist, days: { ...(st.checklist.days || {}), [PREP]: prep } } });
+        }
+      }
+    } catch (e) { console.warn('Certificates to-do not added to the template:', e.message); }
+  }
+  const key = S.cohortKey, doc = S.cohortDoc;
+  if (!doc || !S.todosLoaded || !doc.repeatsAdded || doc.certPrep || certTried === key) return;
+  certTried = key;
+  try {
+    if (!(await Store.claim('cohorts/' + key, 'certPrep')) || key !== S.cohortKey) return;
+    const prep = S.todos.filter(t => (t.day ?? 1) === PREP && (t.kind || 'todo') === 'todo');
+    if (prep.some(t => isCertItem(String(t.text || '')))) return;
+    const binder = prep.find(t => /prepare student binders/i.test(String(t.text || '')));
+    const id = repeatId(PREP, CERT_ITEM);
+    await Store.quiet.set(P('todos/' + id), { text: CERT_ITEM, done: false, day: PREP, kind: 'todo',
+      order: binder ? orderOf(binder) + 1 : Math.max(0, ...prep.map(orderOf)) + 1000, created: Date.now(), repeat: true }, false);
+  } catch (e) { console.warn('Certificates to-do not added:', e.message); }
+}
 async function seedBinderPrep() {
   const st = S.settings;
   if (st && !st.binderPrep2 && !binderTplTried) {
@@ -796,7 +828,7 @@ function render() {
     }
     fitBoard();
     syncDue(); // template to-dos' due dates follow Course Details
-    syncRosters(); syncOrientTodos(); seedVaoems(); seedBinderPrep(); seedEmailExtras(); seedStaffingTodo(); // orientation roster to-dos (roster.js); the VAOEMS item on older cohorts' Setup Checklists
+    syncRosters(); syncOrientTodos(); seedVaoems(); seedBinderPrep(); seedCertPrep(); seedEmailExtras(); seedStaffingTodo(); // orientation roster to-dos (roster.js); the VAOEMS item on older cohorts' Setup Checklists
     document.querySelectorAll('textarea[data-notes]').forEach(t => { const b = document.querySelector(`[data-back="${t.id}"]`); if (b) b.scrollTop = t.scrollTop; });
     document.querySelectorAll('textarea[data-grow]').forEach(grow);
     if (S.shareOpen) showShareQr();
@@ -929,6 +961,7 @@ function shell() {
   ${staffModals()}
   ${twModals()}
   ${S.packet ? packetModal() : ''}
+  ${S.cert ? certModal() : ''}
   ${S.bp ? bpModal() : ''}
   ${S.roster ? rosterModal() : ''}
   ${S.resetAsk ? resetModal() : ''}
@@ -1235,6 +1268,7 @@ function itemList(n, kind, { compact = false, more = false } = {}) {
       let open = '';
       if (kind === 'todo' && isBinderItem(t.text)) open = `<button class="btn tiny" data-act="binderOpen" data-id="${t.id}">Print · ${attending().length}</button>`;
       if (kind === 'todo' && evalKindOf(t.text)) open = `<span class="ship-btns"><button class="eye" data-act="evalQr" data-k="${evalKindOf(t.text)}" title="${EVAL_TITLES[evalKindOf(t.text)]} QR code" aria-label="${EVAL_TITLES[evalKindOf(t.text)]} QR code">${QR_ICON}</button></span>`;
+      if (kind === 'todo' && (t.day ?? 1) === PREP && isCertItem(t.text)) open = `<span class="ship-btns"><button class="eye" data-act="certOpen" title="Print certificates (${attending().length} student${attending().length === 1 ? '' : 's'})" aria-label="Print certificates">${PRINTER}</button></span>`;
       if (kind === 'todo' && isBinderList(t.text)) open = `<span class="ship-btns">`
         + `<button class="eye" data-act="bpOpen" data-id="${t.id}" title="Print binder packets (${attending().length} student${attending().length === 1 ? '' : 's'})" aria-label="Print binder packets">${PRINTER}</button></span>`;
       // Ship student shirts: Print Packet and Shipping File as icons (names on hover), so it all fits on one row.
@@ -4435,6 +4469,7 @@ document.addEventListener('keydown', e => {
     if (S.guardianAsk) { guardianClose(); return; }
     if (S.watchAsk) { S.watchAsk = null; render(); return; }
     if (S.stationAsk) { S.stationAsk = null; render(); return; }
+    if (S.cert && !S.cert.busy) { certClose(); return; }
     if (S.candMoveOpen != null) { S.candMoveOpen = null; render(); return; }
     if (S.candTodo != null) { S.candTodo = null; render(); return; }
     if (S.stationsEd) { S.stationsEd = null; render(); return; }
@@ -5334,7 +5369,7 @@ async function act(a, el = {}, e) {
         break;
       }
       default:
-        if (!(await scenAct(a, el, e)) && !(await emailAct(a, el, e)) && !(await adminAct(a, el, e)) && !(await tbAct(a, el)) && !(await staffAct(a, el)) && !(await twAct(a, el)) && !(await packetAct(a, el)) && !(await bpAct(a, el)) && !(await shipAct(a, el)) && !(await dueAct(a, el)) && !(await rosterAct(a, el))) console.warn('Unknown action', a);
+        if (!(await scenAct(a, el, e)) && !(await emailAct(a, el, e)) && !(await adminAct(a, el, e)) && !(await tbAct(a, el)) && !(await staffAct(a, el)) && !(await twAct(a, el)) && !(await packetAct(a, el)) && !(await certAct(a, el)) && !(await bpAct(a, el)) && !(await shipAct(a, el)) && !(await dueAct(a, el)) && !(await rosterAct(a, el))) console.warn('Unknown action', a);
         break;
       case 'resetLayout':
         await Store.set('meta/settings', { layout: null, prepLayout: null, finalLayout: null, courseLayout: null, courseDoneLayout: null });

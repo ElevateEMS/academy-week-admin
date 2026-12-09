@@ -1300,6 +1300,10 @@ mark.em-fill { background: #f1dca6; border-radius: 3px; padding: 0 2px; color: i
 
 /* ---------- Print packet (Course To-Do → Ship student shirts) ---------- */
 .packet-list { margin: 8px 0 14px; padding-left: 22px; line-height: 1.8; }
+.cert-list { list-style: none; margin: 10px 0 6px; padding: 0; display: grid; gap: 2px; }
+.cert-list label { display: flex; align-items: baseline; gap: 10px; padding: 5px 2px; border-bottom: 1px dotted var(--line); cursor: pointer; }
+.cert-list .cert-name { font-size: 15px; }
+.cert-list .muted { margin-left: auto; }
 .packet-count { display: flex; align-items: center; gap: 10px; }
 .packet-count > span:first-child { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--taupe-dark); }
 .packet-count b { min-width: 28px; text-align: center; font-size: 18px; }
