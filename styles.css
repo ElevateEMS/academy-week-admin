@@ -3547,3 +3547,13 @@ p.tw-owed { display: block; background: none; padding: 0; }
 .pay-banner .pb-txt { flex: 1 1 auto; min-width: 0; line-height: 1.5; }
 .pay-banner .pb-name { font-weight: 600; }
 .pay-banner .btn.small { flex: 0 0 auto; }
+
+/* v632: Staff hours (Scheduling): each day's hours under its heading, and someone's own hours in their slot's pop-up */
+.stf-day .stf-hours { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 6px; font-size: 13px; color: var(--muted); text-decoration: none; }
+.stf-day .stf-hours svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; opacity: .7; }
+.stf-day .stf-hours:hover { color: var(--ink); }
+.stf-slot .own-hrs { font-style: normal; white-space: nowrap; }
+.stf-own { display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap; margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: var(--sage-soft); font-size: 14px; }
+.stf-own-acts { display: inline-flex; align-items: center; gap: 12px; margin-left: auto; }
+.stf-own-times { display: inline-flex; align-items: center; gap: 8px; }
+.stf-own-times input { width: 78px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; font: inherit; text-align: center; background: var(--paper, #fff); color: inherit; }

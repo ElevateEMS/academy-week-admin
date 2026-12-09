@@ -963,10 +963,12 @@ function stfDay(co, d, i, plan) {
         return `<button class="stf-slot ${filled(v) ? 'has' : 'open'} ${x.draft || x.added ? 'draft' : ''} ${x.extra ? 'extra' : ''} ${a && a.s === 'no' ? 'bad' : a && a.s === 'maybe' ? 'meh' : ''}" data-act="stfPick" data-label="${esc(x.label)}" data-day="${i}" data-date="${d.date}" data-kind="${kind}" ${x.added ? 'data-added="1"' : ''}
           title="${x.extra ? 'Not needed for ' + need + ' station' + (need === 1 ? '' : 's') + '. Click to change.' : x.added ? 'A new row: added to the Staffing tab when you put the draft on it' : x.draft ? 'Draft: on the Staffing tab it’s ' + esc(x.cells[i] || 'OPEN') : ''}">
           <span class="muted small">${esc(x.label)}</span><span>${filled(v) ? esc(v) + (isVolunteer(co, v) ? ' <span class="muted small">· volunteer</span>' : '') : '<b class="stf-open-tag">OPEN</b>'}</span>
+          ${filled(v) && ownHoursOf(co, v, d.date) ? `<em class="tag-soft own-hrs" title="Their own hours this day">${esc(ownHoursOf(co, v, d.date))}</em>` : ''}
           ${x.extra ? '<em class="tag-soft">extra</em>' : a && a.s === 'no' ? '<em class="tag-soft bad">unavailable</em>' : a && a.s === 'maybe' ? '<em class="tag-soft meh">maybe</em>' : ''}</button>`; }).join('')}</div>`;
   }).join('');
   return `<section class="box stf-day ${open ? '' : 'covered'}">
     <div class="stf-day-head"><b>Day ${d.n} - ${esc(shortMd(d.date))}</b>${d.exam ? '<span class="muted small">Psychomotor exam</span>' : ''}</div>
+    <button class="link-btn stf-hours" data-act="stfHoursOpen" data-day="${i}" title="Everyone’s hours this day (their Staff Portal shows them)">Staff hours ${esc(d.sched || '0800–1700')} ${ICONS.pencil}</button>
     <div class="stf-stations"><button class="pm" data-act="stfStations" data-date="${d.date}" data-day="${i}" data-n="${plan.stations - 1}" ${plan.stations <= 1 ? 'disabled' : ''} aria-label="Fewer stations">${PM_MINUS}</button>
       <span><b>${plan.stations}</b> station${plan.stations === 1 ? '' : 's'}</span>
       <button class="pm" data-act="stfStations" data-date="${d.date}" data-day="${i}" data-n="${plan.stations + 1}" aria-label="More stations">${PM_PLUS}</button>
@@ -1093,9 +1095,18 @@ function stfPickModal() {
       <label class="field">Flat amount<input id="stf-o-amt" data-draft="stf-o-amt" value="${esc(S.drafts['stf-o-amt'] ?? '')}" placeholder="$" inputmode="decimal" autocomplete="off"></label>
       ${filled(cur) ? `<div class="field stf-o-save"><span>&nbsp;</span><button class="btn small" data-act="stfOtherSave" ${S.stfBusy ? 'disabled' : ''}>Save</button></div>` : ''}</div>
       <p class="muted small">Added to their pay on that day as a flat amount (no timesheet).${filled(cur) ? '' : ' Then pick who:'}</p>` : '';
+  // Their hours this day (someone in the slot, not Other): the day's Staff Hours, or their own (an EC in training…).
+  const dayHrs = (co.days.filter(x => x.date)[i] || {}).sched || '0800–1700', own = filled(cur) ? ownHoursOf(co, cur, k.date) : '', E = S.stfOwnEd;
+  const hrs = !k.other && filled(cur) ? `<div class="stf-own">${E ? `<b>${esc(cur.split(' ')[0])}’s hours</b>
+      <span class="stf-own-times"><input id="stf-own-s" data-draft="stf-own-s" value="${esc(S.drafts['stf-own-s'] ?? '')}" inputmode="numeric" maxlength="4" placeholder="0730" aria-label="Start" autocomplete="off"><span class="muted">to</span><input id="stf-own-e" data-draft="stf-own-e" value="${esc(S.drafts['stf-own-e'] ?? '')}" inputmode="numeric" maxlength="4" placeholder="1800" aria-label="End" autocomplete="off"></span>
+      <span class="stf-own-acts"><button class="link" data-act="stfOwnCancel">Cancel</button><button class="btn tiny primary" data-act="stfOwnSave" ${S.stfBusy ? 'disabled' : ''}>Save</button></span>`
+    : own ? `<span><b>${esc(cur.split(' ')[0])}’s hours:</b> ${esc(own)} <span class="muted small">(the day is ${esc(dayHrs)})</span></span>
+      <span class="stf-own-acts"><button class="link" data-act="stfOwnOpen">Change</button><button class="link" data-act="stfOwnClear" ${S.stfBusy ? 'disabled' : ''}>Same as the day</button></span>`
+    : `<span><b>${esc(cur.split(' ')[0])}’s hours:</b> same as the day (${esc(dayHrs)})</span><span class="stf-own-acts"><button class="link" data-act="stfOwnOpen">Set different hours</button></span>`}</div>` : '';
   return `<div class="overlay" data-act="stfPickClose"><div class="modal small-modal stf-pick" data-stop>
     <div class="modal-head"><h2>${esc(k.label)} · ${parseIso(k.date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</h2><button class="x big" data-act="stfPickClose" aria-label="Close">×</button></div>
     <div class="modal-body pad-top">
+      ${hrs}
       ${oth}
       ${OWNERS.filter(o => (availOf(co, o, k.date) || {}).s !== 'no' || S.stfShowAll).map(o => { const a = availOf(co, o, k.date); return person({ name: o, role: '', a: a && (a.s !== 'yes' || a.note) ? a : null }, a && a.s === 'no' ? 'bad' : a && a.s === 'maybe' ? 'meh' : ''); }).join('')}
       ${group('Available', groups.yes, 'yes')}${group('Maybe', groups.maybe, 'meh')}
@@ -1113,6 +1124,22 @@ function stfPickModal() {
       <button class="btn small" data-act="stfSet" data-name="—" title="This slot isn't needed this day" ${cur === '—' || S.stfBusy ? 'disabled' : ''}>— not needed</button>`}</span></div>
   </div></div>`;
 }
+// Someone's own hours on a day (Scheduling → their slot), or ''.
+const ownHoursOf = (co, name, date) => { const x = (co.ownHours || []).find(h => h.date === date && sameStaff(h.name, name)); return x ? x.sched : ''; };
+// A day's Staff Hours (everyone that day): saved on the Staffing tab's Staff Hours row right away.
+function stfHoursModal() {
+  const co = stfCo(), H = S.stfHrs, d = co && co.days.filter(x => x.date)[H.day];
+  if (!d) return '';
+  return `<div class="overlay" data-act="stfHoursClose"><div class="modal small-modal stf-hours-modal" data-stop>
+    <div class="modal-head"><h2>Staff hours · Day ${d.n} <span class="muted small">${esc(shortMd(d.date))}</span></h2><button class="x big" data-act="stfHoursClose" aria-label="Close">×</button></div>
+    <div class="modal-body pad-top">
+      <p class="muted small">Everyone working this day sees these hours on their Staff Portal. Anyone with their own hours keeps theirs.</p>
+      <div class="stf-own-times"><input id="stf-h-s" data-draft="stf-h-s" value="${esc(S.drafts['stf-h-s'] ?? '')}" inputmode="numeric" maxlength="4" placeholder="0800" aria-label="Start" autocomplete="off"><span class="muted">to</span><input id="stf-h-e" data-draft="stf-h-e" value="${esc(S.drafts['stf-h-e'] ?? '')}" inputmode="numeric" maxlength="4" placeholder="1700" aria-label="End" autocomplete="off"></div>
+    </div>
+    <div class="modal-foot">${(d.sched || '0800–1700') !== '0800–1700' ? `<button class="link" data-act="stfHoursReset" ${S.stfBusy ? 'disabled' : ''}>Back to 0800–1700</button>` : ''}
+      <button class="btn primary" data-act="stfHoursSave" ${S.stfBusy ? 'disabled' : ''}>${S.stfBusy ? 'Saving…' : 'Save'}</button></div>
+  </div></div>`;
+}
 function stfAvModal() {
   const e = S.stfAv, co = stfCo(), p = stfPerson(stfKey(), e.name), a = (p.avail || {})[e.date] || {};
   return `<div class="overlay" data-act="stfAvClose"><div class="modal small-modal" data-stop>
@@ -1127,7 +1154,7 @@ function stfAvModal() {
       <button class="btn primary" data-act="stfAvSave" ${!e.s ? 'disabled' : ''}>Save</button></div>
   </div></div>`;
 }
-function staffingModals() { return (S.stfSched ? stfSchedModal() : '') + (S.stfPick && stfCo() ? stfPickModal() : '') + (S.stfAv && stfCo() ? stfAvModal() : ''); }
+function staffingModals() { return (S.stfHrs && stfCo() ? stfHoursModal() : '') + (S.stfSched ? stfSchedModal() : '') + (S.stfPick && stfCo() ? stfPickModal() : '') + (S.stfAv && stfCo() ? stfAvModal() : ''); }
 // Picks, station counts, Nick/Bella: shown right away, saved in the background one after another (the banner says
 // Saving… / Saved ✓). If one doesn't go through, the page reloads what's really saved.
 let stfQueue = Promise.resolve(), stfPending = 0;
@@ -1242,7 +1269,30 @@ async function staffingAct(a, el = {}) {
       stfQuick([{ action: 'adminDraftSlot', params: { label: k.label, day: k.day, name: cur, virtual: k.added, other } }]);
       return true;
     }
-    case 'stfPickClose': S.stfPick = null; S.stfShowAll = false; render(); return true;
+    case 'stfPickClose': S.stfPick = null; S.stfShowAll = false; S.stfOwnEd = false; render(); return true;
+    case 'stfOwnOpen': { const k = S.stfPick, row = co.sections.flatMap(s => s.rows).find(r => r.label === k.label), cur = row ? cellOf(co, row, Number(k.day)) : '';
+      const [a, b] = (ownHoursOf(co, cur, k.date) || (co.days.filter(x => x.date)[Number(k.day)] || {}).sched || '0800–1700').split('–');
+      S.drafts['stf-own-s'] = a || ''; S.drafts['stf-own-e'] = b || ''; S.stfOwnEd = true; render();
+      setTimeout(() => { const x = document.getElementById('stf-own-s'); if (x) x.select(); }, 0); return true; }
+    case 'stfOwnCancel': S.stfOwnEd = false; render(); return true;
+    case 'stfOwnSave': case 'stfOwnClear': {
+      const k = S.stfPick, row = co.sections.flatMap(s => s.rows).find(r => r.label === k.label), cur = row ? cellOf(co, row, Number(k.day)) : (draftOf(co)[k.label + '|' + k.day] || '');
+      if (!filled(cur)) return true;
+      const start = a === 'stfOwnSave' ? String(S.drafts['stf-own-s'] || '').trim() : '', end = a === 'stfOwnSave' ? String(S.drafts['stf-own-e'] || '').trim() : '';
+      if (a === 'stfOwnSave' && (!start || !end)) { toast('Type their start and end time, like 0730 and 1800.'); return true; }
+      if (await stfDo(() => StaffApi.call('adminOwnHours', { cohort: key, name: cur, date: k.date, start, end }))) { S.stfOwnEd = false; toast(start ? cur.split(' ')[0] + '’s hours saved. They see them on their Staff Portal.' : 'Back to the day’s hours.'); }
+      return true;
+    }
+    case 'stfHoursOpen': { const day = co.days.filter(x => x.date)[Number(d.day)]; if (!day) return true;
+      const [s0, e0] = (day.sched || '0800–1700').split('–'); S.drafts['stf-h-s'] = s0 || ''; S.drafts['stf-h-e'] = e0 || ''; S.stfHrs = { day: Number(d.day) }; render();
+      setTimeout(() => { const x = document.getElementById('stf-h-s'); if (x) x.select(); }, 0); return true; }
+    case 'stfHoursClose': if (!S.stfBusy) { S.stfHrs = null; render(); } return true;
+    case 'stfHoursSave': case 'stfHoursReset': {
+      const day = co.days.filter(x => x.date)[S.stfHrs.day], start = a === 'stfHoursSave' ? String(S.drafts['stf-h-s'] || '').trim() : '', end = a === 'stfHoursSave' ? String(S.drafts['stf-h-e'] || '').trim() : '';
+      if (a === 'stfHoursSave' && (!start || !end)) { toast('Type the start and end time, like 1030 and 1700.'); return true; }
+      if (await stfDo(() => StaffApi.call('adminDayHours', { cohort: key, day: day.n - 1, start, end }))) { S.stfHrs = null; toast('Staff hours saved. Everyone that day sees them on their Staff Portal.'); }
+      return true;
+    }
     case 'stfShowAll': S.stfShowAll = true; render(); return true;
     case 'stfSet': {
       const k = S.stfPick;
@@ -1291,6 +1341,8 @@ async function staffingAct(a, el = {}) {
   return false;
 }
 function staffingEscape() {
+  if (S.stfHrs) { if (!S.stfBusy) S.stfHrs = null; return true; }
+  if (S.stfOwnEd) { S.stfOwnEd = false; return true; }
   if (S.stfAv) { S.stfAv = null; return true; }
   if (S.stfPick) { S.stfPick = null; return true; }
   if (S.stfSched) { S.stfSched = false; return true; }
