@@ -6,7 +6,8 @@
    - MCI roster (mcim-roster.pdf, the state's fillable form): Last / First name in each row (10 on page 1, 13 on each
      page after), Page _ of _, Total Number of Students. The filled boxes are taken off the form and written as text.
    - The rest print blank: MCI student forms, Pharmacology answer key, peer evaluations, student feedback, the last class
-     signature page, W-9 (page 1 only), academic counseling, and the extra sheets (all 0 to start).
+     signature page, and the extras (all 0 to start): W-9 (page 1 only), skills sheets, Clinical Training Record,
+     Patient Contact Form, academic counseling.
    "Print daily schedules" (also Prep) prints every day's schedule at once, the same as Print all on the Day pages.
    Made in the browser with pdf-lib (packet.js loads it). */
 
@@ -23,18 +24,19 @@ const PAPER_LIST = [
   { pdf: 'peer-eval.pdf', name: 'Peer evaluations', note: '1 per student', def: n => n },
   { pdf: 'student-feedback.pdf', name: 'Student feedback (instructor reviews)', note: '1 per student', def: n => n },
   { pdf: 'last-class-signatures.pdf', name: 'Last class signature page', note: '1 per student', def: n => n },
-  { pdf: 'w9.pdf', name: 'W-9 for new staff', note: 'page 1', def: () => 0, pages: [0] },
-  { pdf: 'academic-counseling.pdf', name: 'Academic counseling', def: () => 0 },
 ];
 const PAPER_EXTRAS = [
+  { pdf: 'w9.pdf', name: 'W-9 for new staff', note: 'page 1', pages: [0] },
+  { pdf: 'skills-scenario-eval.pdf', name: 'Scenario Evaluation' },
   { pdf: 'skills-assessment.pdf', name: 'Assessment skill sheet' },
   { pdf: 'skills-airway.pdf', name: 'Airway' },
   { pdf: 'skills-bleeding.pdf', name: 'Bleeding' },
   { pdf: 'skills-splinting.pdf', name: 'Splinting (Long Bone / Joint)' },
   { pdf: 'skills-traction.pdf', name: 'Traction Splint' },
   { pdf: 'skills-spinal.pdf', name: 'Spinal Immobilization' },
-  { pdf: 'skills-scenario-eval.pdf', name: 'Scenario Evaluation' },
+  { pdf: 'clinical-training-record.pdf', name: 'Clinical Training Record' },
   { pdf: 'patient-contact-form.pdf', name: 'Patient Contact Form' },
+  { pdf: 'academic-counseling.pdf', name: 'Academic counseling' },
 ].map(x => ({ ...x, def: () => 0 }));
 
 // Where things go on aw-roster.pdf (points from the top of the page): the row centers on pages 1 and 2 (15 each).
