@@ -6,6 +6,7 @@
      the VAOEMS course # and the attending students (legal "First Last", alphabetical by last name). Times stay blank.
    - MCI roster (mcim-roster.pdf, the state's fillable form): Last / First name in each row (10 on page 1, 13 on each
      page after), Page _ of _, Total Number of Students. The filled boxes are taken off the form and written as text.
+   - CPR skills check-off sheets (cpr-infant/adult/bls.pdf): a set per student checking off at Academy Week.
    - The rest print blank: MCI student forms, Pharmacology answer key, peer evaluations, student feedback, the last class
      signature page, and the extras (all 0 to start): W-9 (page 1 only), skills sheets, Clinical Training Record,
      Patient Contact Form, academic counseling.
@@ -21,6 +22,10 @@ const PAPER_LIST = [
   { pdf: 'aw-roster.pdf', name: 'Academy Week rosters', note: '1 per day · names filled in', def: () => weekDays().length, fill: 'aw' },
   { pdf: 'mcim-roster.pdf', name: 'MCI roster', note: 'names filled in', def: () => 1, fill: 'mcim' },
   { pdf: 'mcim-student.pdf', name: 'MCI student forms', note: '1 per student', def: n => n },
+  // CPR skills check-off: each form its own sheet (Infant front/back; Adult and BLS each with a blank back). Starts at
+  // the attending students whose CPR Sign-Up (roster J, from the Student Hub) is "Academy".
+  { pdf: 'cpr-infant.pdf', files: ['cpr-infant.pdf', 'cpr-adult.pdf', 'cpr-bls.pdf'], name: 'CPR skills check-off sheets', note: '1 set per student checking off at Academy Week · Infant, Adult/AED, BLS',
+    def: () => attending().filter(s => /^academy/i.test(String(cellsOf(s).J || '').trim())).length },
   { pdf: 'pharm-key.pdf', name: 'Pharmacology answer key', note: '1 per student + 1', def: n => n + 1 },
   { pdf: 'peer-eval.pdf', name: 'Peer evaluations', note: '1 per student', def: n => n },
   { pdf: 'student-feedback.pdf', name: 'Student feedback (instructor reviews)', note: '1 per student', def: n => n },
@@ -147,7 +152,7 @@ async function paperMake() {
   try {
     const PDFLib = await loadPdfLib(), people = paperPeople(), n = people.length;
     const list = [...PAPER_LIST, ...PAPER_EXTRAS].map(x => ({ ...x, copies: paperCount(x, n) })).filter(x => x.copies > 0);
-    const bytes = await Promise.all(list.map(x => paperBytes(x.pdf, x.name)));
+    const bytes = await Promise.all(list.map(x => x.files ? Promise.all(x.files.map(f => paperBytes(f, x.name))) : paperBytes(x.pdf, x.name)));
     const out = await PDFLib.PDFDocument.create();
     // Every copy's pages are gathered first: all 1-page copies = single-sided (no blank backs); otherwise an odd count
     // gets a blank back (same size as its last page) so the next copy starts a fresh sheet when printed double-sided.
@@ -168,6 +173,11 @@ async function paperMake() {
           for (const d of docs) pages.push(...await out.copyPages(d.doc, [d.index]));
           addSet(pages);
         }
+        continue;
+      }
+      if (x.files) { // (a set of separate forms: each its own copy, so each starts on its own sheet)
+        const srcs = await Promise.all(bytes[i].map(b => PDFLib.PDFDocument.load(b)));
+        for (let c = 0; c < x.copies; c++) for (const src of srcs) addSet(await out.copyPages(src, src.getPageIndices()));
         continue;
       }
       const src = await PDFLib.PDFDocument.load(bytes[i]), idx = x.pages || src.getPageIndices();
