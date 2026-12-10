@@ -1186,7 +1186,7 @@ function inqEdModal() {
       ${e.isNew ? '' : inqHistory(it, e)}
     </div>
     <div class="modal-foot">${e.isNew ? '' : `<button class="trash-btn foot-trash" data-act="inqDelete" title="Delete" aria-label="Delete">${ICONS.trash}</button>`}
-      ${!e.isNew && /@/.test(it.email || '') ? `<button class="btn inq-draft" data-act="inqDraft" ${e.drafting || e.busy ? 'disabled' : ''} title="The info-request reply, in your Gmail Drafts">${e.drafting ? 'Drafting…' : /^Drafted/.test(it.reply || '') ? 'Draft again' : 'Draft info request reply'}</button>` : ''}
+      ${!e.isNew && /@/.test(it.email || '') ? `<button class="btn inq-draft" data-act="inqDraft" ${e.drafting || e.busy ? 'disabled' : ''} title="The info-request reply, in your Gmail Drafts, about the class under Interested in (the soonest class if blank)">${e.drafting ? 'Drafting…' : (/^Drafted/.test(it.reply || '') ? 'Draft again' : 'Draft info request reply') + ((it.cohort && !/^not sure/i.test(it.cohort)) || (S.inq && S.inq.defaultCohort) ? ' · ' + esc((it.cohort && !/^not sure/i.test(it.cohort)) ? it.cohort : S.inq.defaultCohort) : '')}</button>` : ''}
       <button class="btn primary" data-act="inqSave" ${e.busy ? 'disabled' : ''}>${e.busy ? 'Saving…' : e.isNew ? 'Add ' + (S.drafts['ie2-source'] || 'Call').toLowerCase() : 'Save'}</button></div>
   </div></div>`;
 }
