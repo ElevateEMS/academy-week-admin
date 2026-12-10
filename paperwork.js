@@ -1,5 +1,6 @@
 /* Class paperwork (Academy Week → Prep → "Print class paperwork", printer icon): one PDF of everything to print for a
-   class, set up for double-sided printing (every copy starts on its own sheet: a 1-page form gets a blank back).
+   class, set up for double-sided printing (every copy starts on its own sheet: a 1-page form gets a blank back), or
+   single-sided with no blank backs when every copy is one page.
    Counts start from who's attending when the pop-up opens; − / + changes them for this print only (0 = left out).
    - Academy Week rosters (aw-roster.pdf, your EMS Course Roster, 4 pages): one per day, filled in with that day's date,
      the VAOEMS course # and the attending students (legal "First Last", alphabetical by last name). Times stay blank.
@@ -62,7 +63,7 @@ function paperModal() {
         <span class="panel-actions"><a class="btn small" href="${p.url}" target="_blank" rel="noopener" data-chrome>Open in new tab ↗</a>
         <button class="btn small primary" data-act="paperPrint">${PRINTER_SMALL} Print</button>
         <button class="x big" data-act="paperClose" aria-label="Close">×</button></span></div>
-      <p class="bp-note">Print <b>double-sided</b> (flip on long edge). Every copy starts on its own sheet.</p>
+      <p class="bp-note">${p.single ? 'Print <b>single-sided</b>. Everything here is one page.' : 'Print <b>double-sided</b> (flip on long edge). Every copy starts on its own sheet.'}</p>
       <iframe id="paperFrame" src="${p.url}" title="Class paperwork"></iframe>
     </div></div>`;
   }
@@ -148,8 +149,9 @@ async function paperMake() {
     const list = [...PAPER_LIST, ...PAPER_EXTRAS].map(x => ({ ...x, copies: paperCount(x, n) })).filter(x => x.copies > 0);
     const bytes = await Promise.all(list.map(x => paperBytes(x.pdf, x.name)));
     const out = await PDFLib.PDFDocument.create();
-    // Add pages; an odd count gets a blank back (same size as its last page) so the next copy starts a fresh sheet.
-    const addSet = pages => { pages.forEach(pg => out.addPage(pg)); if (pages.length % 2) { const { width, height } = pages[pages.length - 1].getSize(); out.addPage([width, height]); } };
+    // Every copy's pages are gathered first: all 1-page copies = single-sided (no blank backs); otherwise an odd count
+    // gets a blank back (same size as its last page) so the next copy starts a fresh sheet when printed double-sided.
+    const sets = [], addSet = pages => sets.push(pages);
     for (const [i, x] of list.entries()) {
       if (x.fill === 'aw') {
         const days = weekDays();
@@ -171,10 +173,12 @@ async function paperMake() {
       const src = await PDFLib.PDFDocument.load(bytes[i]), idx = x.pages || src.getPageIndices();
       for (let c = 0; c < x.copies; c++) addSet(await out.copyPages(src, idx));
     }
+    p.single = sets.every(pg => pg.length === 1);
+    sets.forEach(pages => { pages.forEach(pg => out.addPage(pg)); if (!p.single && pages.length % 2) { const { width, height } = pages[pages.length - 1].getSize(); out.addPage([width, height]); } });
     out.setTitle(S.cohortKey + ' Class Paperwork');
     const pdf = await out.save();
     p.url = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
-    p.sheets = out.getPageCount() / 2;
+    p.sheets = p.single ? out.getPageCount() : out.getPageCount() / 2;
   } catch (e) { p.err = e.message; }
   p.busy = false; render();
 }
