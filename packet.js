@@ -131,8 +131,8 @@ function bpModal() {
     <div class="modal-body">
       <p class="muted small">Uncheck anyone who isn’t coming to academy week (they’re left off the packets, squads and counts; the sheet isn’t changed).</p>
       <div class="binder-list">${people.map(s => `<label class="${s.out ? 'off' : ''}">${circle(!s.out, `data-act="attend" data-sid="${s.sid}"`)}<span>${nmH(s.name)}</span></label>`).join('')}</div>
-      <p class="mini-head">Each student’s packet <span class="count">changes here are for this print only</span></p>
-      ${packetCounter(list, p.counts, 'bpCount', p.busy ? 'disabled' : '')}
+      <p class="mini-head">Each student’s packet <span class="pk-all"><button class="link" data-act="bpAll" data-to="0" ${p.busy ? 'disabled' : ''}>Clear all</button> · <button class="link" data-act="bpAll" ${p.busy ? 'disabled' : ''}>Reset</button></span></p>
+      ${packetCounter(list, p.counts, 'bpCount', p.busy ? 'disabled' : '', true)}
       ${p.err ? `<div class="alert">${esc(p.err)}</div>` : ''}
     </div>
     <div class="modal-foot">${p.busy ? '<span class="muted small">Putting it together…</span>' : `<span class="muted small">${count} student${count === 1 ? '' : 's'}</span>`}
@@ -187,8 +187,10 @@ async function bpAct(a, el = {}) {
     case 'bpOpen': S.bp = { todo: d.id, busy: false, err: '', counts: {} }; render(); return true;
     case 'bpCount': { // this print only (Setup → Templates → Prep sets the usual counts)
       const cur = cfg().packet.find(x => packetKey(x) === d.k); if (!cur || S.bp.busy) return true;
-      S.bp.counts[d.k] = Math.max(0, Math.min(50, (S.bp.counts[d.k] ?? cur.copies) + Number(d.by))); render(); return true;
+      S.bp.counts[d.k] = Math.max(0, Math.min(99, (S.bp.counts[d.k] ?? cur.copies) + Number(d.by))); render(); return true;
     }
+    case 'bpAll': if (!S.bp || S.bp.busy) return true; // Clear all (every count 0) or Reset (the usual counts)
+      S.bp.counts = d.to === '0' ? Object.fromEntries(cfg().packet.filter(x => !x.cover).map(x => [packetKey(x), 0])) : {}; render(); return true;
     case 'bpClose': if (S.bp && S.bp.busy) return true; bpClose(); return true;
     case 'bpMake': await bpMake(); return true;
     case 'bpPrint': { // and check off "Prepare student binders"

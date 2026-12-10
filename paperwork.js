@@ -57,7 +57,7 @@ function paperRows(list, n, dis) {
   return `<div class="pk-rows">${list.map(x => { const c = paperCount(x, n);
     return `<div class="pk-row ${c ? '' : 'off'}"><span class="pk-name">${esc(x.name)}${x.note ? ` <span class="muted small">${esc(x.note)}</span>` : ''}</span>
       <span class="pk-ctl"><button type="button" class="btn tiny" data-act="paperCount" data-k="${esc(x.pdf)}" data-by="-1" ${c <= 0 || dis ? 'disabled' : ''} aria-label="One fewer ${esc(x.name)}">−</button>
-        <b>${c}</b><button type="button" class="btn tiny" data-act="paperCount" data-k="${esc(x.pdf)}" data-by="1" ${c >= 60 || dis ? 'disabled' : ''} aria-label="One more ${esc(x.name)}">+</button></span></div>`; }).join('')}</div>`;
+        ${pkNum(c, 'paperCount', x.pdf, x.name, dis, true)}<button type="button" class="btn tiny" data-act="paperCount" data-k="${esc(x.pdf)}" data-by="1" ${c >= 99 || dis ? 'disabled' : ''} aria-label="One more ${esc(x.name)}">+</button></span></div>`; }).join('')}</div>`;
 }
 
 function paperModal() {
@@ -77,7 +77,8 @@ function paperModal() {
   return `<div class="overlay" data-act="paperClose"><div class="modal binder bp-modal paper-modal" data-stop>
     <div class="modal-head"><h2>Print class paperwork</h2>${p.busy ? '' : '<button class="x big" data-act="paperClose" aria-label="Close">×</button>'}</div>
     <div class="modal-body">
-      <p class="muted small">Counts are for the ${n} student${n === 1 ? '' : 's'} attending Academy Week; change any of them for this print (0 leaves it out).</p>
+      <div class="pk-bar"><span class="muted small">Counts are for the ${n} student${n === 1 ? '' : 's'} attending Academy Week</span>
+        <span class="pk-all"><button class="link" data-act="paperAll" data-to="0" ${dis}>Clear all</button> · <button class="link" data-act="paperAll" ${dis}>Reset</button></span></div>
       ${paperRows(PAPER_LIST, n, dis)}
       <p class="mini-head">Extras <span class="count">backup copies</span></p>
       ${paperRows(PAPER_EXTRAS, n, dis)}
@@ -193,6 +194,18 @@ async function paperMake() {
   p.busy = false; render();
 }
 
+// A typed count (the box between − and +): saved when you press Enter or click away. 0–99, this print only.
+function pkNumSet(t) {
+  const v = Math.max(0, Math.min(99, parseInt(String(t.value).replace(/\D/g, ''), 10) || 0)), k = t.dataset.k;
+  if (t.dataset.pkset === 'paperCount' && S.paper && !S.paper.busy) S.paper.counts[k] = v;
+  else if (t.dataset.pkset === 'bpCount' && S.bp && !S.bp.busy) S.bp.counts[k] = v;
+  else return;
+  render();
+}
+document.addEventListener('change', e => { if (e.target.matches && e.target.matches('.pk-num')) pkNumSet(e.target); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.pk-num')) e.target.blur(); });
+document.addEventListener('focusin', e => { if (e.target.matches && e.target.matches('.pk-num')) e.target.select(); });
+
 async function paperAct(a, el = {}) {
   const d = el.dataset || {};
   switch (a) {
@@ -200,8 +213,10 @@ async function paperAct(a, el = {}) {
     case 'paperClose': if (S.paper && S.paper.busy) return true; paperClose(); return true;
     case 'paperCount': {
       const x = [...PAPER_LIST, ...PAPER_EXTRAS].find(y => y.pdf === d.k); if (!x || S.paper.busy) return true;
-      S.paper.counts[d.k] = Math.max(0, Math.min(60, paperCount(x, paperPeople().length) + Number(d.by))); render(); return true;
+      S.paper.counts[d.k] = Math.max(0, Math.min(99, paperCount(x, paperPeople().length) + Number(d.by))); render(); return true;
     }
+    case 'paperAll': if (!S.paper || S.paper.busy) return true; // Clear all (every count 0) or Reset (the usual counts)
+      S.paper.counts = d.to === '0' ? Object.fromEntries([...PAPER_LIST, ...PAPER_EXTRAS].map(x => [x.pdf, 0])) : {}; render(); return true;
     case 'paperMake': await paperMake(); return true;
     case 'paperPrint': {
       const f = document.getElementById('paperFrame');

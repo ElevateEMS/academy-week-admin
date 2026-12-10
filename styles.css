@@ -1754,7 +1754,7 @@ html:has(.ql-wrap), html:has(.calls-wrap) { touch-action: pan-x pan-y; }
 .pk-rows { display: grid; gap: 2px; margin-top: 4px; color: var(--ink); font-size: 14px; }
 .pk-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px dotted var(--line); }
 .pk-row:last-child { border-bottom: 0; }
-.pk-row.off .pk-name { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line); }
+.pk-row.off .pk-name { color: var(--muted); opacity: .55; }
 .pk-ctl { display: inline-flex; align-items: center; gap: 8px; flex: none; }
 .pk-ctl b { min-width: 18px; text-align: center; font-weight: 600; }
 .pk-fixed { flex: none; }
@@ -3563,3 +3563,10 @@ p.tw-owed { display: block; background: none; padding: 0; }
 .cert-pick { display: inline-flex; flex: 0 0 auto; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
 .cert-pick button { border: 0; background: none; padding: 3px 10px; font: inherit; font-size: 12.5px; color: var(--muted); cursor: pointer; }
 .cert-pick button.on { background: var(--sage-soft); color: var(--ink); font-weight: 600; }
+
+/* v639: print pop-ups: Clear all · Reset (Uncheck/Check all) on the row above the list; typeable counts */
+.pk-bar { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 14px; flex-wrap: wrap; margin: 0 0 6px; }
+.pk-all { font-family: Jost, system-ui, sans-serif; font-size: 13px; font-weight: 400; color: var(--muted); white-space: nowrap; }
+.pk-all .link { font-size: 13px; }
+.pk-num { width: 34px; padding: 2px 0; border: 1px solid var(--line); border-radius: 6px; background: var(--paper, #fff); color: inherit; font: inherit; font-weight: 600; text-align: center; }
+.pk-num:focus { outline: none; border-color: var(--accent, #c9875f); }

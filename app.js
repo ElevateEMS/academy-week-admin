@@ -201,11 +201,15 @@ const packetKey = x => x.cover ? 'cover' : x.pdf;
 const binderPacket = (copies = {}) => DEFAULTS.binderPacket.map(x => ({ ...x, copies: x.cover ? 1 : copies[packetKey(x)] ?? x.copies }));
 const packetLine = x => `${x.copies > 1 ? x.copies + '× ' : ''}${x.name}`;
 // −/+ rows for a packet's copy counts (counts: { key: n }); act gets data-k and data-by.
-function packetCounter(list, counts, act, dis = '') {
+// The count between − and +: a box you can type into (typed = true; saved on change by pkNumSet in paperwork.js), else plain.
+const pkNum = (n, act, k, name, dis, typed) => typed
+  ? `<input class="pk-num" type="text" inputmode="numeric" maxlength="2" value="${n}" data-pkset="${act}" data-k="${esc(k)}" aria-label="How many ${esc(name)}" autocomplete="off" ${dis}>`
+  : `<b>${n}</b>`;
+function packetCounter(list, counts, act, dis = '', typed = false) {
   return `<div class="pk-rows">${list.map(x => { const k = packetKey(x), n = x.cover ? 1 : counts[k] ?? x.copies;
     return `<div class="pk-row ${n ? '' : 'off'}"><span class="pk-name">${esc(x.name)}${n ? '' : ' <span class="muted small">(left out)</span>'}</span>
       ${x.cover ? '<span class="pk-fixed muted small">1 per student</span>' : `<span class="pk-ctl"><button type="button" class="btn tiny" data-act="${act}" data-k="${esc(k)}" data-by="-1" ${n <= 0 || dis ? 'disabled' : ''} aria-label="One fewer ${esc(x.name)}">−</button>
-        <b>${n}</b><button type="button" class="btn tiny" data-act="${act}" data-k="${esc(k)}" data-by="1" ${n >= 50 || dis ? 'disabled' : ''} aria-label="One more ${esc(x.name)}">+</button></span>`}</div>`; }).join('')}</div>`;
+        ${pkNum(n, act, k, x.name, dis, typed)}<button type="button" class="btn tiny" data-act="${act}" data-k="${esc(k)}" data-by="1" ${n >= 99 || dis ? 'disabled' : ''} aria-label="One more ${esc(x.name)}">+</button></span>`}</div>`; }).join('')}</div>`;
 }
 const isBinderItem = text => /binder cover/i.test(text);
 const isBinderList = text => /prepare (student )?binders/i.test(text); // gets the list icon (what goes in each binder) and the binder packet's Print

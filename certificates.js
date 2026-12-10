@@ -48,6 +48,8 @@ function certModal() {
     <div class="modal-body pad-top">
       <p class="muted small">Everyone attending Academy Week, with the name as it will print. Uncheck anyone who shouldn’t get one.
         Print on Letter paper, landscape, at 100% (Actual size).</p>
+      <div class="pk-bar"><span class="muted small">${on.length} of ${list.length} checked</span>
+        <span class="pk-all"><button class="link" data-act="certAll" data-on="0" ${c.busy ? 'disabled' : ''}>Uncheck all</button> · <button class="link" data-act="certAll" data-on="1" ${c.busy ? 'disabled' : ''}>Check all</button></span></div>
       <ul class="cert-list">${list.map(s => `<li><label>${circle(!c.skip[s.sid], `data-act="certToggle" data-sid="${s.sid}"`)}<span class="cert-name">${esc(certNameFor(s))}</span>
         <span class="muted small">${esc(s.name)}</span></label>${certHasPref(s.name) ? `<span class="cert-pick" role="group" aria-label="First name on the certificate">${[[false, firstName(s.name)], [true, legalFirst(s.name)]].map(([lg, label]) =>
           `<button class="${certLegal(s) === lg ? 'on' : ''}" data-act="certFirst" data-sid="${s.sid}" data-legal="${lg ? 1 : 0}" aria-pressed="${certLegal(s) === lg}">${esc(label)}</button>`).join('')}</span>` : ''}</li>`).join('') || '<li class="muted">No one is attending yet.</li>'}</ul>
@@ -95,6 +97,7 @@ async function certAct(a, el = {}) {
     case 'certOpen': S.cert = { skip: {}, busy: false, err: '' }; render(); return true;
     case 'certClose': if (S.cert && S.cert.busy) return true; certClose(); return true;
     case 'certToggle': S.cert.skip[d.sid] = !S.cert.skip[d.sid]; render(); return true;
+    case 'certAll': if (S.cert.busy) return true; S.cert.skip = d.on === '1' ? {} : Object.fromEntries(attending().map(s => [s.sid, true])); render(); return true;
     case 'certFirst': { // preferred or legal first name on their certificate (remembered on them)
       const legal = d.legal === '1'; S.studentsDoc = S.studentsDoc || {};
       S.studentsDoc[d.sid] = { ...(S.studentsDoc[d.sid] || {}), certLegal: legal }; render();
