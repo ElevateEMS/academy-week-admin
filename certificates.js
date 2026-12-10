@@ -11,7 +11,13 @@ const CERT_NAME = { baseline: 296, size: 62, maxWidth: 500, color: [0.1, 0.1, 0.
 const isCertItem = text => /certificate/i.test(text);
 
 // "Evans, Isabel (Milo)" → "Milo Evans"; "Caldwell, Dalantae" → "Dalantae Caldwell".
-const certName = name => { const last = String(name).includes(',') ? String(name).split(',')[0].trim() : ''; return (firstName(name) + (last ? ' ' + last : '')).trim(); };
+const certName = (name, legal = false) => { const last = String(name).includes(',') ? String(name).split(',')[0].trim() : ''; return ((legal ? legalFirst(name) : firstName(name)) + (last ? ' ' + last : '')).trim(); };
+// Someone with a preferred name ("Smith, Christopher (Chris)") can get their legal first name instead: the switch in the
+// pop-up, remembered on them (students/{sid}.certLegal).
+const legalFirst = name => (String(name).split(',')[1] || '').replace(/\([^)]*\)/g, '').trim();
+const certHasPref = name => /\(([^)]+)\)/.test(name) && !!legalFirst(name) && legalFirst(name).toLowerCase() !== firstName(name).toLowerCase();
+const certLegal = s => certHasPref(s.name) && !!((S.studentsDoc || {})[s.sid] || {}).certLegal;
+const certNameFor = s => certName(s.name, certLegal(s));
 
 let fontkitLoading = null;
 function loadFontkit() {
@@ -42,8 +48,9 @@ function certModal() {
     <div class="modal-body pad-top">
       <p class="muted small">Everyone attending Academy Week, with the name as it will print. Uncheck anyone who shouldn’t get one.
         Print on Letter paper, landscape, at 100% (Actual size).</p>
-      <ul class="cert-list">${list.map(s => `<li><label>${circle(!c.skip[s.sid], `data-act="certToggle" data-sid="${s.sid}"`)}<span class="cert-name">${esc(certName(s.name))}</span>
-        <span class="muted small">${esc(s.name)}</span></label></li>`).join('') || '<li class="muted">No one is attending yet.</li>'}</ul>
+      <ul class="cert-list">${list.map(s => `<li><label>${circle(!c.skip[s.sid], `data-act="certToggle" data-sid="${s.sid}"`)}<span class="cert-name">${esc(certNameFor(s))}</span>
+        <span class="muted small">${esc(s.name)}</span></label>${certHasPref(s.name) ? `<span class="cert-pick" role="group" aria-label="First name on the certificate">${[[false, firstName(s.name)], [true, legalFirst(s.name)]].map(([lg, label]) =>
+          `<button class="${certLegal(s) === lg ? 'on' : ''}" data-act="certFirst" data-sid="${s.sid}" data-legal="${lg ? 1 : 0}" aria-pressed="${certLegal(s) === lg}">${esc(label)}</button>`).join('')}</span>` : ''}</li>`).join('') || '<li class="muted">No one is attending yet.</li>'}</ul>
       ${c.err ? `<div class="alert">${esc(c.err)}</div>` : ''}
     </div>
     <div class="modal-foot">${c.busy ? '<span class="muted small">Putting them together…</span>' : `<span class="muted small">${on.length} certificate${on.length === 1 ? '' : 's'}</span>`}
@@ -69,7 +76,7 @@ async function certMake() {
     for (const s of who) {
       const [page] = await out.copyPages(blank, [0]);
       out.addPage(page);
-      const name = certName(s.name), { width } = page.getSize();
+      const name = certNameFor(s), { width } = page.getSize();
       let size = CERT_NAME.size;
       while (size > 28 && font.widthOfTextAtSize(name, size) > CERT_NAME.maxWidth) size -= 2; // (a long name shrinks to fit)
       const w = font.widthOfTextAtSize(name, size);
@@ -88,6 +95,11 @@ async function certAct(a, el = {}) {
     case 'certOpen': S.cert = { skip: {}, busy: false, err: '' }; render(); return true;
     case 'certClose': if (S.cert && S.cert.busy) return true; certClose(); return true;
     case 'certToggle': S.cert.skip[d.sid] = !S.cert.skip[d.sid]; render(); return true;
+    case 'certFirst': { // preferred or legal first name on their certificate (remembered on them)
+      const legal = d.legal === '1'; S.studentsDoc = S.studentsDoc || {};
+      S.studentsDoc[d.sid] = { ...(S.studentsDoc[d.sid] || {}), certLegal: legal }; render();
+      await Store.set(P('students/' + d.sid), { certLegal: legal }); return true;
+    }
     case 'certMake': await certMake(); return true;
     case 'certPrint': {
       const f = document.getElementById('certFrame');

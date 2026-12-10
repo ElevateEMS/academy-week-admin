@@ -1301,7 +1301,8 @@ mark.em-fill { background: #f1dca6; border-radius: 3px; padding: 0 2px; color: i
 /* ---------- Print packet (Course To-Do → Ship student shirts) ---------- */
 .packet-list { margin: 8px 0 14px; padding-left: 22px; line-height: 1.8; }
 .cert-list { list-style: none; margin: 10px 0 6px; padding: 0; display: grid; gap: 2px; }
-.cert-list label { display: flex; align-items: baseline; gap: 10px; padding: 5px 2px; border-bottom: 1px dotted var(--line); cursor: pointer; }
+.cert-list li { display: flex; align-items: center; gap: 10px; border-bottom: 1px dotted var(--line); }
+.cert-list label { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 10px; padding: 5px 2px; cursor: pointer; }
 .cert-list .cert-name { font-size: 15px; }
 .cert-list .muted { margin-left: auto; }
 .packet-count { display: flex; align-items: center; gap: 10px; }
@@ -3557,3 +3558,8 @@ p.tw-owed { display: block; background: none; padding: 0; }
 .stf-own-acts { display: inline-flex; align-items: center; gap: 12px; margin-left: auto; }
 .stf-own-times { display: inline-flex; align-items: center; gap: 8px; }
 .stf-own-times input { width: 78px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; font: inherit; text-align: center; background: var(--paper, #fff); color: inherit; }
+
+/* v634: certificates: preferred | legal first name switch */
+.cert-pick { display: inline-flex; flex: 0 0 auto; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.cert-pick button { border: 0; background: none; padding: 3px 10px; font: inherit; font-size: 12.5px; color: var(--muted); cursor: pointer; }
+.cert-pick button.on { background: var(--sage-soft); color: var(--ink); font-weight: 600; }
