@@ -328,14 +328,14 @@ function planModal() {
         <div><a class="pi-name" href="${esc(sc.url)}" target="_blank" rel="noopener" title="Open the Doc">${esc(sc.name)}</a>
           ${sc.cat ? `<span class="tag ${sc.cat}">${sc.cat}</span>` : ''}${sc.every ? ' <span class="tag ok">Every week</span>' : sc.star ? ' <span class="star-on" title="Always included">★</span>' : ''}${sc.gone ? ' <span class="tag red">Doc missing</span>' : ''}</div>
         <div class="pi-tools">
-          <button class="btn tiny" data-act="placeOpen" data-i="${idx}">Add to a station</button>
+          ${at.length ? `<div class="pi-placed">${at.map(a => `<span class="pi-st">✓ Day ${a.day} · ${esc(a.topic || 'a station')}<button class="x pen" data-act="placeMove" data-i="${idx}" data-n="${a.day}" data-s="${a.i}" title="Move it to another day or station" aria-label="Move">${ICONS.pencil}</button><button class="x" data-act="stScenDel" data-n="${a.day}" data-i="${a.i}" data-id="${x.id}" title="Take it off this station (it stays in the plan)" aria-label="Take off this station">×</button></span>`).join('')}</div>`
+            : `<button class="btn tiny" data-act="placeOpen" data-i="${idx}">Add to a station</button>`}
           <button class="trash-btn" data-act="planDelAsk" data-i="${idx}" title="Remove from plan" aria-label="Remove from plan">${ICONS.trash}</button>
         </div>
       </div>
       <div class="pi-skills">${esc(skillText(sc.skills))}</div>
       ${x.addons.map((t, j) => `<div class="pi-addon">+ ${esc(t)} <button class="x" data-act="planAddonDel" data-i="${idx}" data-j="${j}" aria-label="Remove add-on">×</button></div>`).join('')}
       ${more.length ? `<select class="pi-add" data-change="planAddon" data-i="${idx}"><option value="">+ add-on</option>${more.map(a => `<option>${esc(a.text)}</option>`).join('')}</select>` : ''}
-      ${at.length ? `<div class="pi-at">✓ On ${at.map(a => `<span class="pi-st">Day ${a.day} · ${esc(a.topic || 'a station')}<button class="x" data-act="stScenDel" data-n="${a.day}" data-i="${a.i}" data-id="${x.id}" title="Take it off this station (it stays in the plan)" aria-label="Take off station">×</button></span>`).join(', ')}</div>` : ''}
     </li>`;
   };
 
@@ -710,16 +710,20 @@ async function scenAct(a, el, e) {
       it.addons.splice(Number(d.j), 1); await savePlan(items); await refreshScenLines(it.id, it.addons); return true;
     }
     case 'placeOpen': { const x = planItems()[Number(d.i)]; S.place = { ids: [x.id], addons: x.addons || [], day: x.day || 1, planId: x.id }; render(); return true; }
+    case 'placeMove': { // ✎ on a placed scenario: pick its new day/station; it comes off the old one (placeTo)
+      const x = planItems()[Number(d.i)]; S.place = { ids: [x.id], addons: x.addons || [], day: Number(d.n), planId: x.id, move: { n: Number(d.n), i: Number(d.s) } }; render(); return true; }
     case 'placeClose': S.place = null; render(); return true;
     case 'placeDay': S.place.day = Number(d.n); render(); return true;
     case 'placeTo': {
       const p = S.place; S.place = null;
       let i = Number(d.i);
+      if (p.move && p.move.n === p.day && p.move.i === i) { render(); return true; } // (same station: nothing to move)
       for (const [j, id] of p.ids.entries()) {
         const before = schedFor(p.day).stations.length;
         await addToStation(p.day, i, id, j === 0 ? p.addons : []);
         if (i < 0) i = before; // the second scenario of a pair goes on the station just made
       }
+      if (p.move) for (const id of p.ids) await removeFromStation(p.move.n, p.move.i, id); // (moved: off the old station)
       if (S.match) S.match = null;
       // Placed from the plan: it now belongs under that day in the plan too.
       if (p.planId) {
