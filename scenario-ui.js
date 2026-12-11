@@ -300,12 +300,17 @@ async function buildPlan(how) {
   toast(`${items.length} scenarios. ` + (miss.length ? 'Still missing: ' + missText(miss) : 'Every skill is covered.'));
 }
 
+// Within a day: medical scenarios first, then trauma (each group keeps its order). Shown that way only.
+function medFirst(list, idOf) {
+  const lib = libById(), isTr = v => ((lib[idOf(v)] || {}).cat === 'trauma') ? 1 : 0;
+  return list.map((v, k) => [v, k]).sort((a, b) => isTr(a[0]) - isTr(b[0]) || a[1] - b[1]).map(([v]) => v);
+}
 function scenBox() {
   const items = planItems();
   if (!items.length) return `<p class="muted small">Build a new mix of scenarios covering every summative skill, always with your ★ ones.</p>
     <div class="plan-btns one-row right"><button class="btn primary small" data-act="planBuild">Build a new mix</button></div>`;
   const lib = libById(), { miss } = planStatus(items);
-  const byDay = [1, 2, 3, 4, 5].map(d => [d, items.filter(x => (x.day || 1) === d)]).filter(([, l]) => l.length);
+  const byDay = [1, 2, 3, 4, 5].map(d => [d, medFirst(items.filter(x => (x.day || 1) === d), x => x.id)]).filter(([, l]) => l.length);
   return `${coverLine(miss, planState(items))}
     <ul class="plan-mini">${byDay.map(([d, l]) => `<li><span class="d">Day ${d}</span><span>${l.map(x => {
       const sc = lib[x.id];
@@ -339,7 +344,7 @@ function planModal() {
     </li>`;
   };
 
-  const days = [1, 2, 3, 4, 5].map(d => [d, items.map((x, i) => [x, i]).filter(([x]) => (x.day || 1) === d)]).filter(([, l]) => l.length);
+  const days = [1, 2, 3, 4, 5].map(d => [d, medFirst(items.map((x, i) => [x, i]).filter(([x]) => (x.day || 1) === d), ([x]) => x.id)]).filter(([, l]) => l.length);
   const cell = k => { const h = have[k] || 0, t = targets[k] || 0; return `<span class="cov ${h < t ? 'short' : ''}">${esc(k)} <b>${h}/${t}</b></span>`; };
 
   return `<div class="overlay" data-act="planClose"><div class="modal plan" data-stop>
