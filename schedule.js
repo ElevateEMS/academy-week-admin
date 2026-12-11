@@ -42,6 +42,13 @@ const Sched = (() => {
     const team = (s, t) => ((sq.s && sq.s[s] && sq.s[s][t]) || []);
     const total = nums.reduce((a, s) => a + team(s, 'A').length + team(s, 'B').length, 0);
     // The table is for paper; on a phone the same squads show as a stacked list instead.
+    if (sq.teams === false) { // Teams Off: one list per squad (kept as Team A)
+      const one = s => team(s, 'A').concat(team(s, 'B'));
+      return `<p class="p-squad-line"><b>SQUAD ASSIGNMENTS:</b> ${total} students · ${count} squads</p>
+        <div class="p-squad-list">${nums.map(s => `<div><b>Squad ${s}</b><p>${one(s).map(esc).join(' · ') || '–'}</p></div>`).join('')}</div>
+        <table class="p-squads"><thead><tr>${nums.map(s => `<th>Squad ${s}</th>`).join('')}</tr></thead>
+        <tbody><tr>${nums.map(s => `<td>${one(s).map(esc).join('<br>')}</td>`).join('')}</tr></tbody></table>`;
+    }
     const list = `<div class="p-squad-list">${nums.map(s => `<div><b>Squad ${s}</b>${['A', 'B'].map(t =>
       `<p><span>Team ${t}:</span> ${team(s, t).map(esc).join(' · ') || '–'}</p>`).join('')}</div>`).join('')}</div>`;
     return `<p class="p-squad-line"><b>SQUAD ASSIGNMENTS:</b> ${total} students · ${count} squads · Teams of 2–3 form within each squad for scenarios.</p>

@@ -2108,7 +2108,8 @@ function scheduleView() {
   const placed = new Set();
   for (let s = 1; s <= sq.count; s++) ['A', 'B'].forEach(t => ((sq.s[s] || {})[t] || []).forEach(x => placed.add(x)));
   const free = names.filter(x => !placed.has(x));
-  const team = (s, t) => `<div class="team"><p>Team ${t}</p>
+  const teamsOn = sq.teams !== false; // (Teams Off: one list per squad, kept as its Team A)
+  const team = (s, t) => `<div class="team">${teamsOn ? `<p>Team ${t}</p>` : ''}
       ${((sq.s[s] || {})[t] || []).map(x => `<span class="name-chip">${nmH(x)}<button class="x" data-act="squadDel" data-s="${s}" data-t="${t}" data-name="${esc(x)}" aria-label="Remove">×</button></span>`).join('')}
       ${free.length ? `<select data-change="squadAdd" data-s="${s}" data-t="${t}"><option value="">+ add student</option>${free.map(x => `<option value="${esc(x)}">${esc(isPhone() ? phoneName(x) : x)}</option>`).join('')}</select>` : ''}
     </div>`;
@@ -2125,9 +2126,10 @@ function scheduleView() {
       <div class="sched-rows">${blockRows || '<p class="empty">No times yet.</p>'}</div>
     </section>
     ${n === EXAM_DAY ? '' : `<section class="box ${phFolded('schSquadsFold') ? 'ph-folded' : ''}"><div class="box-head static"><h2>${phFoldBtn('schSquadsFold', 'Squads')}</h2>
-        <label class="squad-count">Squads <select data-change="squadCount">${[0, 2, 3, 4, 5, 6].map(c => `<option value="${c}" ${sq.count === c ? 'selected' : ''}>${c || 'none'}</option>`).join('')}</select></label></div>
+        <span class="squad-ctl"><label class="squad-count">Squads <select data-change="squadCount">${[0, 2, 3, 4, 5, 6].map(c => `<option value="${c}" ${sq.count === c ? 'selected' : ''}>${c || 'none'}</option>`).join('')}</select></label>
+        ${sq.count ? `<span class="squad-count">Teams <span class="seg">${[[true, 'On'], [false, 'Off']].map(([v, l]) => `<button class="${teamsOn === v ? 'on' : ''}" data-act="squadTeams" data-v="${v ? 1 : 0}">${l}</button>`).join('')}</span></span>` : ''}</span></div>
       ${sq.from && sq.from !== n ? `<p class="muted small">Same squads as Day ${sq.from}. Changing them here changes Day ${n} and the days after it.</p>` : sq.count ? '<p class="muted small">These carry forward to the following days until you change them.</p>' : ''}
-      ${sq.count ? `<div class="squads ${sq.count % 2 ? '' : 'even'}" style="--cols:${sq.count === 2 ? 2 : sq.count / 2}">${Array.from({ length: sq.count }, (_, i) => i + 1).map(s => `<div class="squad"><h3>Squad ${s}</h3>${team(s, 'A')}${team(s, 'B')}</div>`).join('')}</div>
+      ${sq.count ? `<div class="squads ${sq.count % 2 ? '' : 'even'}" style="--cols:${sq.count === 2 ? 2 : sq.count / 2}">${Array.from({ length: sq.count }, (_, i) => i + 1).map(s => `<div class="squad"><h3>Squad ${s}</h3>${team(s, 'A')}${teamsOn ? team(s, 'B') : ''}</div>`).join('')}</div>
         <p class="muted small">${free.length ? free.length + ' student' + (free.length === 1 ? '' : 's') + ' not in a squad yet.' : 'Everyone is in a squad.'}</p>` : '<p class="empty">Pick how many squads to set them up.</p>'}
     </section>`}
     </div>
@@ -2145,7 +2147,8 @@ function scheduleView() {
 }
 
 async function saveSquads(n, sq) {
-  await Store.set(P('schedule/' + n), { squads: { count: sq.count, s: sq.s } });
+  const teams = sq.teams !== undefined ? sq.teams : squadsFor(n).teams !== false; // (Teams On/Off carries with the squads)
+  await Store.set(P('schedule/' + n), { squads: { count: sq.count, s: sq.s, teams } });
   publishSoon();
 }
 
@@ -5343,6 +5346,11 @@ async function act(a, el = {}, e) {
         const sq = squadsFor(n), s = JSON.parse(JSON.stringify(sq.s || {}));
         s[d.s] = s[d.s] || { A: [], B: [] }; s[d.s][d.t] = [...(s[d.s][d.t] || []), el.value];
         await saveSquads(n, { count: sq.count, s }); break;
+      }
+      case 'squadTeams': { // Off: Team B joins Team A (one list per squad); On: everyone starts in Team A
+        const sq = squadsFor(n), on = d.v === '1', s = JSON.parse(JSON.stringify(sq.s || {}));
+        if (!on) Object.keys(s).forEach(k => { s[k] = { A: [...((s[k] || {}).A || []), ...((s[k] || {}).B || [])], B: [] }; });
+        await saveSquads(n, { count: sq.count, s, teams: on }); break;
       }
       case 'squadDel': {
         const sq = squadsFor(n), s = JSON.parse(JSON.stringify(sq.s || {}));
