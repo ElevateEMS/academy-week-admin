@@ -107,7 +107,8 @@ const SCEN = (() => {
     A('Patient has prescribed nitro for angina: assist with nitro', 'any', { 'Sublingual (Nitro)': 1 }, ['trait:chest']),
     A('Patient has a prescribed inhaler: assist with it', 'any', { 'Assisted Inhaler': 1 }, ['trait:breathing']),
     A('Breathing gets worse: CPAP', 'any', { 'CPAP': 1 }, ['trait:breathing']),
-    A('Add a mid-shaft femur fracture (traction splint)', 'trauma', { 'Traction Splint': 1, 'Extremity Stabilization': 1 }),
+    // The femur IS the scenario's extremity injury: traction splint in place of the regular splint (Dec 10, 2026).
+    A('The extremity injury is a mid-shaft femur fracture: traction splint instead', 'trauma', { 'Traction Splint': 1 }, ['Extremity Splinting'], { 'Extremity Splinting': 1 }),
     A('Add a deformed extremity to splint', 'trauma', { 'Extremity Stabilization': 1, 'Extremity Splinting': 1 }),
     A('Add a significant MOI: full spinal motion restriction', 'trauma', { 'Manual C-Spine': 1, 'C-Collar': 1, 'Long Spine Board': 1 }),
     A('Add an extremity bleed that needs a tourniquet', 'trauma', { 'Tourniquet': 1, 'Direct Pressure': 1 }),

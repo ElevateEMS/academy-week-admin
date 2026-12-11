@@ -258,6 +258,33 @@ function coverLine(miss, state = '') {
     ? `<p class="cover-line short"><b>Missing:</b> ${esc(missText(miss))}${note}</p>`
     : `<p class="cover-line ok">✓ Every summative skill is covered${note}</p>`;
 }
+// One-time (Dec 10, 2026): the old femur add-on (traction splint + another stabilization, on top of the scenario's own
+// splint) becomes the swap one above, in your saved add-ons and on this cohort's plan (and its station lines).
+const FEMUR_OLD = 'Add a mid-shaft femur fracture (traction splint)', FEMUR_NEW = 'The extremity injury is a mid-shaft femur fracture: traction splint instead';
+let femurBusy = false;
+async function fixFemurAddon() {
+  if (femurBusy || !S.settings) return;
+  const saved = S.settings.scenAddons;
+  if (saved && saved.some(a => a.text === FEMUR_OLD)) {
+    femurBusy = true;
+    try { await Store.set('meta/settings', { scenAddons: saved.map(a => a.text !== FEMUR_OLD ? a
+      : { text: FEMUR_NEW, cat: 'trauma', skills: { 'Traction Splint': 1 }, needs: ['Extremity Splinting'], minus: { 'Extremity Splinting': 1 } }) }); }
+    finally { femurBusy = false; }
+    return;
+  }
+  const items = planItems();
+  if (!S.cohortKey || !items.some(x => (x.addons || []).includes(FEMUR_OLD))) return;
+  femurBusy = true;
+  try {
+    const lib = libById(), changed = [];
+    const next = items.map(x => { if (!(x.addons || []).includes(FEMUR_OLD)) return x;
+      const fits = !!(((lib[x.id] || {}).skills || {})['Extremity Splinting']); // (no regular splint to swap: the add-on comes off)
+      const addons = x.addons.map(t => t === FEMUR_OLD ? (fits ? FEMUR_NEW : null) : t).filter(Boolean);
+      changed.push([x.id, addons]); return { ...x, addons }; });
+    await savePlan(next);
+    for (const [id, addons] of changed) await refreshScenLines(id, addons);
+  } finally { femurBusy = false; }
+}
 async function savePlan(items, extra = {}) {
   await Store.set('cohorts/' + S.cohortKey, { weekPlan: { items: items.map(x => ({ id: x.id, addons: x.addons || [], day: x.day || 1, ...(x.fixed ? { fixed: true } : {}) })), updated: Date.now(), ...extra } });
 }
