@@ -201,8 +201,8 @@ function rowWho(r) {
   if (r.tpl.who === 'cpr-tbd') return n + ' got their Welcome before it';
   return n + ' student' + s;
 }
-// The "you're behind" reminders, and the CPR update (if you told them yourself), can be skipped for a cohort (the × on their row).
-const EM_SKIPPABLE = ['next-early', 'next-day', 'final-early', 'final-day', 'coursework-behind', 'cpr-update'];
+// Every row has a × (asks first): one student's email = not needed for them only; any other row = not needed for this cohort.
+const emSkipOneRow = r => !r.pick && r.sids.length === 1;
 const freeCodes = () => (S.bookCodes || []).filter(c => !c.sid).sort((a, b) => (a.order || 0) - (b.order || 0) || String(a.code).localeCompare(String(b.code)));
 
 const MAIL = '<svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2.2"/><path d="M4 7l8 6 8-6"/></svg>';
@@ -211,8 +211,8 @@ function emailsBox() {
   const due = rows.filter(emDueNow), later = rows.filter(r => !emDueNow(r));
   const row = r => `<li class="em-row ${r.date && r.date < t ? 'overdue' : ''}">
       <span class="em-main"><span class="em-name">${esc(r.tpl.name)}</span><span class="em-sub">${emSoon(r.date, r.hour)} · ${rowWho(r)}</span></span>
-      ${EM_SKIPPABLE.includes(r.tpl.id) ? `<button class="x em-skip" data-act="emSkip" data-row="${esc(r.key)}" title="Not needed for this cohort" aria-label="Not needed for this cohort">×</button>`
-        : !r.pick && r.sids.length === 1 ? `<button class="x em-skip" data-act="emSkipOne" data-row="${esc(r.key)}" title="Not needed for this student" aria-label="Not needed for this student">×</button>` : ''}
+      ${emSkipOneRow(r) ? `<button class="x em-skip" data-act="emSkipOne" data-row="${esc(r.key)}" title="Not needed for this student" aria-label="Not needed for this student">×</button>`
+        : `<button class="x em-skip" data-act="emSkip" data-row="${esc(r.key)}" title="Not needed for this cohort" aria-label="Not needed for this cohort">×</button>`}
       <button class="btn tiny" data-act="emDraft" data-row="${esc(r.key)}">Draft</button></li>`;
   const notes = [];
   if (rows.undated.has('orientation') || rows.undated.has('next') || rows.undated.has('final')) notes.push('Add the orientation date in Course Details to schedule the orientation and payment emails.');

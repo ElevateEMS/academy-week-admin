@@ -56,7 +56,7 @@ const FAQ = [
     ['What does the "Emails start" date mean?',
       'Each cohort’s Emails box started on a certain day. Emails that were due before then were handled by hand, so they don’t show up as due.'],
     ['What does the × on an email row do?',
-      'Marks that email <b>not needed for this cohort</b>, so it stops showing. Only some emails have it.'],
+      'Marks that email <b>not needed</b>, so it stops showing. Every email has one. On one student’s email it’s for just that student; otherwise it’s for the whole cohort. It always asks first.'],
     ['When does the Morning Email come, and what’s in it?',
       'Between 8 and 9 AM, only on days something’s due: emails to draft (grouped by cohort), to-dos that are due, Bulletin reminders, info-request follow-ups, book codes running low, and who to pay. Nick gets his own copy without the email drafts. Quiet days: no email.'],
   ]],
