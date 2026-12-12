@@ -3360,7 +3360,7 @@ function contactsCrunch() {
   return isIsoDate(start) && todayIso() >= addDays(start, -CONTACTS_COLOR_DAYS);
 }
 const cellsOf = s => s.cells || {};
-const assignDone = (s, L) => L === 'P' ? (s.contacts || 0) >= CONTACTS_DONE : !!cellsOf(s)[L];
+const assignDone = (s, L) => L === 'P' ? (s.contacts || 0) >= CONTACTS_MIN : !!cellsOf(s)[L]; // contacts: 5+ = the pre-Academy Week assignment's done
 const numOrNull = v => { const n = parseFloat(String(v ?? '').replace(/[^\d.]/g, '')); return isFinite(n) ? n : null; };
 // The roster's old field names follow their columns, so the rest of the app (emails, to-dos) sees a change at once.
 const CELL_FIELDS = { D: 'textbook', E: 'paidNext', F: 'paidFinal', G: 'fcp', H: 'orientRoster', L: 'rideAgreement' };
