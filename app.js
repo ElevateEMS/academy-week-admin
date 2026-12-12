@@ -3364,7 +3364,7 @@ function pwBlock(s) {
       ${!pw.submitted && !rv.status ? '<span class="muted small pw-who">Nothing to review until they submit.</span>' : ''}</dd>`;
 }
 const CONTACTS_DONE = 10, CONTACTS_MIN = 5; // 10 = the assignment's done; at least 5 to attend Academy Week
-// The patient contact counts only turn colors (red under 5, yellow 5–9, green 10) from 2 weeks before Academy Week.
+// The patient contact counts only turn colors (red under 5, yellow 5+) from 2 weeks before Academy Week; green = paperwork approved (any time).
 const CONTACTS_COLOR_DAYS = 14;
 function contactsCrunch() {
   const start = S.sheet && S.sheet.academyStart;
@@ -3443,9 +3443,9 @@ function rosterCell(s, k) {
   }
   if (k === 'pc') { // patient contacts: opens their contacts on the student page
     const w = pwState(s), ok = w && w.cls === 'pw-ok';
-    const n = s.contacts || 0, cls = ok ? 'pc-done' : !contactsCrunch() ? '' : n >= CONTACTS_DONE ? 'pc-done' : n >= CONTACTS_MIN ? 'pc-mid' : 'pc-low';
+    const n = s.contacts || 0, cls = ok ? 'pc-done' : !contactsCrunch() ? '' : n >= CONTACTS_MIN ? 'pc-mid' : 'pc-low'; // (green only once approved; 10/10 not approved yet = yellow)
     // None yet: a dash (a rose box in the 2 weeks before Academy Week, like an overdue cell).
-    return `<button class="r-cell ${!n && cls ? 'overdue' : ''}" data-act="openStudent" data-sid="${s.sid}" data-part="contacts" title="${esc(w ? w.title : 'Patient contacts' + (!n && cls ? ': none yet' : ''))}">${n ? `<span class="pc-chip ${cls}">${ok ? '✓ ' : ''}${n} / ${CONTACTS_DONE}</span>${ok ? '' : pwTag(s)}` : no}</button>`;
+    return `<button class="r-cell ${!n && cls ? 'overdue' : ''}" data-act="openStudent" data-sid="${s.sid}" data-part="contacts" title="${esc(w ? w.title : 'Patient contacts' + (!n && cls ? ': none yet' : ''))}">${n ? `<span class="pc-chip ${cls}">${ok ? '✓ ' : ''}${n} / ${CONTACTS_DONE}</span>` : no}</button>`;
   }
   if (k === 'assign') { const n = PORTAL_ASSIGNMENTS.filter(([L]) => assignDone(s, L)).length; return btn(n === PORTAL_ASSIGNMENTS.length ? yes : !n ? no : n + ' of ' + PORTAL_ASSIGNMENTS.length, n === PORTAL_ASSIGNMENTS.length || !n ? '' : 'soft'); }
   if (k === 'comp') return btn(c.Q ? yes : no);
