@@ -596,7 +596,7 @@ function staffTasks(n, { carry = true } = {}) {
     const checks = (S.days[d] && S.days[d].checks) || {};
     const late = d < n ? d : null;
     if (!(late && checks['staff-roster'])) {
-      out.push({ html: 'Staff roster signed', done: !!checks['staff-roster'], late,
+      out.push({ html: 'Staff roster signed', who: 'if BLS CEUs needed', done: !!checks['staff-roster'], late,
         attrs: `data-act="check" data-d="${d}" data-k="staff-roster"` });
     }
     // With the Staff Portal: who still hasn't put in their times that day (checks itself once everyone has).
