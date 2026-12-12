@@ -3293,7 +3293,7 @@ function pcStepper(s, { row = false } = {}) {
   const w = pwState(s), ok = w && w.cls === 'pw-ok';
   return `<span class="stepper ${S.pcBusy[s.sid] ? 'busy' : ''}" data-stop>
     <button data-act="pc" data-sid="${s.sid}" data-by="-1" aria-label="One less">−</button>
-    <b class="${row ? 'pc-num' : ''} ${w ? w.cls : ''}" ${row ? `data-act="openStudent" data-sid="${s.sid}" data-part="contacts"` : ''} title="${esc(w ? w.title : 'Patient contacts')}">${ok ? '✓ ' : ''}${s.contacts}</b>
+    <b class="${row ? 'pc-num' : ''} ${w ? w.cls : ''}" ${row ? `data-act="openStudent" data-sid="${s.sid}" data-part="contacts"` : ''} title="${esc(w ? w.title : 'Patient contacts')}">${ok && !row ? '✓ ' : ''}${s.contacts}</b>
     <button data-act="pc" data-sid="${s.sid}" data-by="1" aria-label="One more">+</button></span>`;
 }
 
