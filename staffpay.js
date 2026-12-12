@@ -188,7 +188,7 @@ function weekPayBox(a, owed) {
       const sched = p.days.filter(d => d.n > 0 && d.date), dates = [...new Set(sched.map(d => d.date).concat((p.others || []).map(o => o.date)))].filter(Boolean).sort();
       const first = dates[0], last = dates[dates.length - 1], n = dates.length;
       // What it comes to: days with times as they are, the rest about 8 hours at their Pay as rate, plus extra pay and flat slots.
-      const est = p.days.reduce((t2, d) => t2 + (d.row ? d.total : d.date && d.n > 0 ? EST_HRS * (rates[d.role] || 0) : 0), 0)
+      const est = p.days.reduce((t2, d) => t2 + (d.row ? d.total : d.date && d.n > 0 ? EST_HRS * ((d.custom ? d.rate : rates[d.role]) || 0) : 0), 0)
         + p.flats.reduce((t2, f) => t2 + (f.reimb ? 0 : f.total), 0) + (p.others || []).filter(o => !o.made && !o.unpaid).reduce((t2, o) => t2 + o.amount, 0)
         + (p.hourly ? p.hourly.total : 0); // (hourly work: the shifts logged so far)
       const vol = p.volunteer || p.maxRole === 'Volunteer';
@@ -278,7 +278,7 @@ function payModal() {
   const rates = co.rates || {};
   const dayRow = d => {
     const ed = P.ed[d.date] || {}, role = ed.role ?? d.role, start = ed.start ?? milT(d.start), end = ed.end ?? milT(d.end);
-    const hrs = qHours(hmT(start), hmT(end)), rate = rates[role] ?? d.rate, dirty = P.ed[d.date] && (role !== d.role || start !== milT(d.start) || end !== milT(d.end));
+    const hrs = qHours(hmT(start), hmT(end)), rate = d.custom ? d.rate : rates[role] ?? d.rate, dirty = P.ed[d.date] && (role !== d.role || start !== milT(d.start) || end !== milT(d.end));
     const lock = d.paid || !d.editable;
     const slotTag = d.slotRole && role !== d.slotRole && !d.paid ? `<span class="tag-soft" title="Their slot on Staffing is ${esc(d.slot)}; this day is paid as ${esc(role)}">${esc(d.slot === 'EC' ? 'EC' : d.slotRole)} slot</span>` : '';
     const sigTag = slotTag + (!d.row ? '<span class="tag-soft notimes">no times yet</span>'
@@ -287,7 +287,7 @@ function payModal() {
     return `<div class="pay-row ${d.paid ? 'paid' : ''} ${!d.row ? 'empty-day' : ''}">
       <span class="pr-date">${shortDay(d.date)}${d.exam ? ' <span class="muted small">exam</span>' : ''}${sigTag}${d.over && !d.paid ? `<span class="tag-soft warn" title="Their maximum eligible role is ${esc(p.maxRole)}">above ${esc(p.maxRole)}</span>` : ''}</span>
       ${lock ? `<span>${esc(d.role)}</span><span>${d.start ? milT(d.start) + '–' + milT(d.end) : '—'}</span>`
-        : `<select data-payf="role" data-date="${d.date}" aria-label="Role">${PAY_ROLES.map(r => `<option ${r === role ? 'selected' : ''}>${r}</option>`).join('')}</select>
+        : `${d.custom ? `<span title="An hourly Other slot (its rate is set on Scheduling)">${esc(d.role)}</span>` : `<select data-payf="role" data-date="${d.date}" aria-label="Role">${PAY_ROLES.map(r => `<option ${r === role ? 'selected' : ''}>${r}</option>`).join('')}</select>`}
            <span class="pr-times"><input type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="${esc((d.sched || '0800–1700').split('–')[0])}" id="pay-s-${d.date}" data-payf="start" data-date="${d.date}" value="${esc(start)}" aria-label="Start">
            <input type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="${esc((d.sched || '0800–1700').split('–')[1] || '')}" id="pay-e-${d.date}" data-payf="end" data-date="${d.date}" value="${esc(end)}" aria-label="End"></span>`}
       <span class="pr-num">${hrs || d.hours ? (lock ? d.hours : hrs) + ' hrs' : ''}</span>
@@ -541,6 +541,7 @@ function checkModal() {
 
 // Typing in the Pay window (times, role, the flat-rate line).
 function staffInput(t) {
+  if (t.id === 'stf-o-pay') { S.drafts['stf-o-pay'] = t.value; render(); setTimeout(() => { const x = document.getElementById(t.value === 'hourly' ? 'stf-o-rate' : 'stf-o-amt'); if (x) x.focus(); }, 0); return true; }
   if (t.id === 'stf-o-kind') { S.drafts['stf-o-kind'] = t.value; render(); if (t.value === 'Other') setTimeout(() => { const x = document.getElementById('stf-o-what'); if (x) x.focus(); }, 0); return true; }
   if (t.dataset.payf && S.pay) {
     const d = t.dataset.date, co = S.staffCo[S.pay.cohort], p = co && co.people.find(x => x.name === S.pay.name || x.staffName === S.pay.name);
@@ -861,7 +862,7 @@ function dayPlan(co, day) {
 }
 const slotKind = role => role === 'EC' ? 'Instructor' : role;
 const PM_MINUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h8"/></svg>', PM_PLUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h8M8 4v8"/></svg>';
-// Other slots (admin help, photographer…: a flat amount, never a station): everyone in one that day, plus one empty slot.
+// Other slots (admin help, photographer…: a flat amount or hourly, never a station): everyone in one that day, plus one empty slot.
 function otherSlots(co, i) {
   const rows = co.sections.filter(s => s.role === 'Other').flatMap(s => s.rows);
   if (!rows.length) return [];
@@ -977,9 +978,9 @@ function stfDay(co, d, i, plan) {
     <div class="stf-owners">${OWNERS.map(o => { const on = onDay(o), first = o.split(' ')[0];
       return `<button class="chip ${on ? 'on' : ''}" data-act="stfOwner" data-name="${o}" data-day="${i}" title="${on ? 'Take ' + first + ' off this day' : 'Put ' + first + ' in an open Instructor slot'}">${on ? first + ' ✓' : '+ ' + first}</button>`; }).join('')}</div>
     ${secs}
-    ${(() => { const os = otherSlots(co, i); return os.length ? `<div class="stf-sec stf-other"><div class="stf-sec-head"><b>Other</b><span class="muted small">flat amount</span></div>
+    ${(() => { const os = otherSlots(co, i); return os.length ? `<div class="stf-sec stf-other"><div class="stf-sec-head"><b>Other</b><span class="muted small">flat or hourly</span></div>
       ${os.map(x => `<button class="stf-slot ${x.spare ? 'spare' : 'has'} ${x.draft || (x.added && !x.spare) ? 'draft' : ''}" data-act="stfPick" data-label="${esc(x.label)}" data-day="${i}" data-date="${d.date}" data-other="1" ${x.added ? 'data-added="1"' : ''}>
-        ${x.spare ? '<span class="muted small">+ Other · Ex. Admin help</span>' : `<span class="muted small">${esc(x.info.what || 'Other')}</span><span>${esc(x.value)}${x.info.amount ? ` <span class="muted small">· ${money(x.info.amount)}</span>` : ''}</span>`}</button>`).join('')}</div>` : ''; })()}
+        ${x.spare ? '<span class="muted small">+ Other · Ex. Admin help</span>' : `<span class="muted small">${esc(x.info.what || 'Other')}</span><span>${esc(x.value)}${otherPayText(x.info) ? ` <span class="muted small">· ${otherPayText(x.info)}</span>` : ''}</span>`}</button>`).join('')}</div>` : ''; })()}
   </section>`;
 }
 /* ---------- Prep tab: Staffing box (in place of Notes) + the full schedule pop-up ----------
@@ -1085,16 +1086,18 @@ function stfPickModal() {
   const person = (p, cls = '') => { const t = taken(p.name), on = sameStaff(cur, p.name);
     return `<button class="pick-row ${cls} ${on ? 'on' : ''}" data-act="stfSet" data-name="${esc(p.name)}" ${t || on || S.stfBusy ? 'disabled' : ''}>
       <span><b>${esc(p.name)}</b>${p.role ? `<span class="muted small"> · ${esc(p.role)}</span>` : ''}</span>
-      <span class="muted small">${on ? 'in this slot' : t ? 'on the schedule' : [k.other && usualOf(p.name) ? `<b class="usual">${esc(usualOf(p.name).what)} ${money(usualOf(p.name).amount)}</b>` : '', p.a && p.a.note ? esc(p.a.note) : ''].filter(Boolean).join(' · ')}</span></button>`; };
-  const usualOf = name => { const x = co.people.concat(co.owners || []).find(q => sameStaff(q.name, name)); return x && x.usual && x.usual.amount ? x.usual : null; };
+      <span class="muted small">${on ? 'in this slot' : t ? 'on the schedule' : [k.other && usualOf(p.name) ? `<b class="usual">${esc(usualOf(p.name).what)} ${otherPayText(usualOf(p.name))}</b>` : '', p.a && p.a.note ? esc(p.a.note) : ''].filter(Boolean).join(' · ')}</span></button>`; };
+  const usualOf = name => { const x = co.people.concat(co.owners || []).find(q => sameStaff(q.name, name)); return x && x.usual && (x.usual.amount || x.usual.rate) ? x.usual : null; };
   const group = (title, list, cls) => list.length ? `<p class="pick-h">${title}</p>${list.map(p => person(p, cls)).join('')}` : '';
   const okind = S.drafts['stf-o-kind'] === 'Other' ? 'Other' : 'Admin help';
   const oth = k.other ? `<div class="stf-other-fields ${okind === 'Other' ? 'typed' : ''} ${filled(cur) ? 'has-save' : ''}">
       <label class="field">What for<select id="stf-o-kind">${['Admin help', 'Other'].map(o => `<option ${o === okind ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
       ${okind === 'Other' ? `<label class="field">What is it?<input id="stf-o-what" data-draft="stf-o-what" value="${esc(S.drafts['stf-o-what'] ?? '')}" placeholder="Ex. Photographer" autocomplete="off"></label>` : ''}
-      <label class="field">Flat amount<input id="stf-o-amt" data-draft="stf-o-amt" value="${esc(S.drafts['stf-o-amt'] ?? '')}" placeholder="$" inputmode="decimal" autocomplete="off"></label>
+      <label class="field">Pay<select id="stf-o-pay"><option value="" ${otherHourly() ? '' : 'selected'}>Flat amount</option><option value="hourly" ${otherHourly() ? 'selected' : ''}>Hourly</option></select></label>
+      ${otherHourly() ? `<label class="field">Rate<input id="stf-o-rate" data-draft="stf-o-rate" value="${esc(S.drafts['stf-o-rate'] ?? '')}" placeholder="$/hr" inputmode="decimal" autocomplete="off"></label>`
+        : `<label class="field">Amount<input id="stf-o-amt" data-draft="stf-o-amt" value="${esc(S.drafts['stf-o-amt'] ?? '')}" placeholder="$" inputmode="decimal" autocomplete="off"></label>`}
       ${filled(cur) ? `<div class="field stf-o-save"><span>&nbsp;</span><button class="btn small" data-act="stfOtherSave" ${S.stfBusy ? 'disabled' : ''}>Save</button></div>` : ''}</div>
-      <p class="muted small">Added to their pay on that day as a flat amount (no timesheet).${filled(cur) ? '' : ' Then pick who:'}</p>` : '';
+      <p class="muted small">${otherHourly() ? 'Paid by the hour on their timesheet that day: they put in their times and sign, like everyone else.' : 'Added to their pay on that day as a flat amount (no timesheet).'}${filled(cur) ? '' : ' Then pick who:'}</p>` : '';
   // Their hours this day (someone in the slot, not Other): the day's Staff Hours, or their own (an EC in training…).
   const dayHrs = (co.days.filter(x => x.date)[i] || {}).sched || '0800–1700', own = filled(cur) ? ownHoursOf(co, cur, k.date) : '', E = S.stfOwnEd;
   const hrs = !k.other && filled(cur) ? `<div class="stf-own">${E ? `<b>${esc(cur.split(' ')[0])}’s hours</b>
@@ -1172,6 +1175,15 @@ function stfQuick(calls) {
 // Other "What for": Admin help, or Other (typed in).
 const otherWhat = () => S.drafts['stf-o-kind'] === 'Other' ? String(S.drafts['stf-o-what'] || '').trim() : 'Admin help';
 const setOtherWhat = w => { if (!w || w === 'Admin help') { S.drafts['stf-o-kind'] = 'Admin help'; S.drafts['stf-o-what'] = ''; } else { S.drafts['stf-o-kind'] = 'Other'; S.drafts['stf-o-what'] = w; } };
+// An Other slot's pay: a flat amount, or hourly (a timesheet day at its own $/hr). { what, pay, amount, rate }
+const otherHourly = () => S.drafts['stf-o-pay'] === 'hourly';
+const otherPayOf = () => { const n = k => String(S.drafts[k] || '').replace(/[$,]/g, '').replace(/\/\s*h(ou)?r$/i, '').trim();
+  return otherHourly() ? { what: otherWhat(), pay: 'hourly', rate: n('stf-o-rate'), amount: 0 } : { what: otherWhat(), pay: 'flat', amount: n('stf-o-amt'), rate: 0 }; };
+const otherPayOk = o => !!String(o.what || '').trim() && parseFloat(o.pay === 'hourly' ? o.rate : o.amount) > 0;
+const otherPayMsg = () => otherHourly() ? 'Fill in what it’s for and the hourly rate.' : 'Fill in what it’s for and the flat amount.';
+const setOtherPay = x => { setOtherWhat(x.what || ''); S.drafts['stf-o-pay'] = x.pay === 'hourly' ? 'hourly' : '';
+  S.drafts['stf-o-amt'] = x.pay !== 'hourly' && x.amount ? String(x.amount) : ''; S.drafts['stf-o-rate'] = x.pay === 'hourly' && x.rate ? String(x.rate) : ''; };
+const otherPayText = x => x.pay === 'hourly' ? (x.rate ? money(x.rate) + '/hr' : '') : (x.amount ? money(x.amount) : '');
 // Who can fill which slot (by Maximum Eligible Role). Volunteers: any slot.
 const SLOT_ROLES = { Instructor: ['EC & Equivalent', 'Non-Certified Instructor', 'Volunteer'], Assistant: ['EC & Equivalent', 'Non-Certified Instructor', 'Assistant', 'Volunteer'] };
 const canFill = (kind, role) => !SLOT_ROLES[kind] || SLOT_ROLES[kind].includes(role);
@@ -1180,8 +1192,9 @@ function draftLocal(co, label, day, name, virtual, other) {
   const k = label + '|' + day, row = co.sections.flatMap(s => s.rows).find(r => r.label === label), sheet = row ? row.cells[day] : '';
   co.plan.draft = { ...draftOf(co) }; co.plan.other = { ...(co.plan.other || {}) };
   if (name === sheet || (name === 'OPEN' && !sheet && !virtual)) delete co.plan.draft[k]; else co.plan.draft[k] = name;
-  if (other && filled(name)) { co.plan.other[k] = { ...(co.plan.other[k] || {}), what: String(other.what).trim(), amount: Number(other.amount) };
-    const x = co.people.concat(co.owners || []).find(q => sameStaff(q.name, name)); if (x) x.usual = { what: String(other.what).trim(), amount: Number(other.amount) }; }
+  if (other && filled(name)) { const pay = { what: String(other.what).trim(), pay: other.pay === 'hourly' ? 'hourly' : 'flat', amount: Number(other.amount) || 0, rate: Number(other.rate) || 0 };
+    co.plan.other[k] = { ...(co.plan.other[k] || {}), ...pay };
+    const x = co.people.concat(co.owners || []).find(q => sameStaff(q.name, name)); if (x) x.usual = pay; }
   else if (!filled(name)) delete co.plan.other[k];
   keepCopy('stf-' + stfKey(), co);
 }
@@ -1259,12 +1272,12 @@ async function staffingAct(a, el = {}) {
     }
     case 'stfPick': if (!S.stfBusy) {
       S.stfPick = { label: d.label, day: d.day, date: d.date, added: !!d.added, other: !!d.other, kind: d.other ? 'Other' : d.kind || 'Instructor' }; S.stfShowAll = false;
-      if (d.other) { const x = ((co.plan && co.plan.other) || {})[d.label + '|' + d.day] || {}; setOtherWhat(x.what || ''); S.drafts['stf-o-amt'] = x.amount ? String(x.amount) : ''; }
+      if (d.other) setOtherPay(((co.plan && co.plan.other) || {})[d.label + '|' + d.day] || {});
       render(); } return true;
     case 'stfOtherSave': {
       const k = S.stfPick, row = co.sections.flatMap(s => s.rows).find(r => r.label === k.label), cur = row ? cellOf(co, row, Number(k.day)) : (draftOf(co)[k.label + '|' + k.day] || '');
-      const other = { what: otherWhat(), amount: String(S.drafts['stf-o-amt'] || '').replace(/[$,]/g, '') };
-      if (!String(other.what || '').trim() || !(parseFloat(other.amount) > 0)) { toast('Fill in what it’s for and the flat amount.'); return true; }
+      const other = otherPayOf();
+      if (!otherPayOk(other)) { toast(otherPayMsg()); return true; }
       draftLocal(co, k.label, Number(k.day), cur, k.added, other); S.stfPick = null; render();
       stfQuick([{ action: 'adminDraftSlot', params: { label: k.label, day: k.day, name: cur, virtual: k.added, other } }]);
       return true;
@@ -1298,10 +1311,10 @@ async function staffingAct(a, el = {}) {
       const k = S.stfPick;
       if (k.other && d.name !== '—') { // (left empty: their usual, from last time)
         const x = co.people.concat(co.owners || []).find(q => sameStaff(q.name, d.name)), u = x && x.usual;
-        if (u && !String(S.drafts['stf-o-amt'] || '').trim()) { setOtherWhat(u.what); S.drafts['stf-o-amt'] = String(u.amount); } // (amount left empty: their usual)
+        if (u && !String(S.drafts['stf-o-amt'] || '').trim() && !String(S.drafts['stf-o-rate'] || '').trim()) setOtherPay(u); // (pay left empty: their usual)
       }
-      if (k.other && d.name !== '—' && (!otherWhat() || !(parseFloat(String(S.drafts['stf-o-amt'] || '').replace(/[$,]/g, '')) > 0))) { toast('Fill in what it’s for and the flat amount first.'); return true; }
-      const other = k.other && d.name !== '—' ? { what: otherWhat(), amount: String(S.drafts['stf-o-amt']).replace(/[$,]/g, '') } : undefined;
+      if (k.other && d.name !== '—' && !otherPayOk(otherPayOf())) { toast(otherPayMsg().replace(/\.$/, ' first.')); return true; }
+      const other = k.other && d.name !== '—' ? otherPayOf() : undefined;
       const t = takenOn(co, k.label, Number(k.day), d.name);
       if (t) { toast(`${d.name} is already on ${t.label} that day.`); return true; }
       draftLocal(co, k.label, Number(k.day), d.name, k.added, other); S.stfPick = null; S.stfShowAll = false; render();

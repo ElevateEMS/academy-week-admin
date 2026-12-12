@@ -2132,8 +2132,9 @@ html:has(.ql-wrap), html:has(.calls-wrap) { touch-action: pan-x pan-y; }
 .stf-stations .pm svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .stf-other .stf-slot.spare { border-style: dashed; background: transparent; }
 .stf-other .stf-slot.spare .muted { grid-column: 1 / -1; }
-.stf-other-fields { display: grid; grid-template-columns: 150px 120px auto; gap: 10px; align-items: end; justify-content: start; }
-.stf-other-fields.typed { grid-template-columns: 130px minmax(0, 1fr) 110px auto; justify-content: stretch; }
+.stf-other-fields { display: grid; grid-template-columns: 150px 140px 110px auto; gap: 10px; align-items: end; justify-content: start; }
+.stf-other-fields.typed { grid-template-columns: 130px minmax(0, 1fr) 130px 100px auto; justify-content: stretch; }
+@media (max-width: 600px) { .stf-other-fields, .stf-other-fields.typed { grid-template-columns: 1fr 1fr; } }
 .stf-other-fields .field { margin-bottom: 0; }
 .stf-other-fields .field input, .stf-other-fields .field select { height: 38px; box-sizing: border-box; }
 .stf-o-save .btn { height: 38px; padding-top: 0; padding-bottom: 0; }

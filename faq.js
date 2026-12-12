@@ -18,7 +18,7 @@ const FAQ = [
     ['How do I add patients or assistants to a day other than the exam?',
       'On the cohort’s <b>Staffing tab</b>, type <b>OPEN</b> in a Patient (or Assistant) slot on that day. After ↻ on Scheduling it shows on that day as an OPEN slot to fill, and sending to the Staffing tab keeps it. To remove it, change it back to “—”. The exam day always has one per station.'],
     ['How do flat-rate jobs (admin help, photographer) get paid?',
-      'Put them in an <b>Other</b> slot on Scheduling, with what it’s for and the amount. It counts in their “+” estimate and on Academy Week Pay right away, and goes on the Payroll tab on the day itself.'],
+      'Put them in an <b>Other</b> slot on Scheduling, with what it’s for and the amount. It counts in their “+” estimate and on Academy Week Pay right away, and goes on the Payroll tab on the day itself. To pay by the hour instead, set <b>Pay</b> to <b>Hourly</b> and type the rate: that day becomes a normal timesheet day at that rate (they put in their times and sign in the Staff Portal, and you can change or sign it in their Pay window).'],
     ['Where do I mark a paper W-9?',
       'Click their row in the Staff Directory → tick <b>W-9 received on paper</b> → Save. Their W-9 column shows ✓ and the Staff Portal stops reminding them. Someone who sent their W-9 from the Staff Portal doesn’t get the box (it’s already on file).'],
     ['Who gets a 1099?',
