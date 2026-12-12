@@ -3239,7 +3239,7 @@ function awStudentsView() {
         ${pre ? (p => `<td class="c${o('textbook')}" data-k="textbook">${yes(p.textbook)}</td><td class="c${o('next')}" data-k="next">${yes(p.paidNext)}</td><td class="c${o('final')}" data-k="final">${yes(p.paidFinal)}</td>
         <td class="c${o('orient')}" data-k="orient"><button class="cell-link" data-act="emLateOpen" data-sid="${p.sid}" title="Late enrollee: their own orientation">${p.orient ? monthDay(p.orient) + (p.late ? ' · ' + esc(p.time || 'time?') : '') : 'TBD'}</button></td>
         <td class="c${o('due')}" data-k="due"><button class="cell-link" data-act="emExtOpen" data-sid="${p.sid}" title="Extension: different payment deadlines">${p.next ? monthDay(p.next) : 'TBD'} / ${p.final ? monthDay(p.final) : 'TBD'}</button></td>`)(emPerson(s))
-        : `<td class="c${o('pc')}" data-k="pc"><span class="pc-cell"><span></span>${pcStepper(s, { row: true })}${s.fixes ? `<span class="to-fix" data-part="fix" title="Open their patient contacts">To fix: ${s.fixes}</span>` : '<span></span>'}</span></td>
+        : `<td class="c${o('pc')}" data-k="pc"><span class="pc-cell"><span></span>${pcStepper(s, { row: true })}${s.fixes ? `<span class="to-fix" data-part="fix" title="Open their patient contacts">To fix: ${s.fixes}</span>` : pwTag(s) || '<span></span>'}</span></td>
         <td class="c${o('skills')}" data-k="skills" data-part="skills"><span class="status ${s.skill}">${skillLabel[s.skill]}</span>${s.skill === 'behind' && s.behind.length ? `<span class="muted small"> ${esc(s.behind.join(', '))}</span>` : ''}</td>
         <td class="c psy-col${o('psy')}" data-k="psy">${rosterCell(s, 'psyMed')}</td><td class="c psy-col${o('psy')}" data-k="psy">${rosterCell(s, 'psyTrauma')}</td><td class="c${o('awW')}" data-k="awW">${rosterCell(s, 'awW')}</td><td class="c${o('dispo')}" data-k="dispo">${rosterCell(s, 'dispo')}</td>`}
         ${hasPeer ? `<td class="c${o('peers')}" data-k="peers" data-part="peers">${peerCell(peers[s.name])}</td>` : ''}
@@ -3279,10 +3279,21 @@ function firstName(name) {
 }
 
 // On the Students page the number itself opens just their Patient Contacts.
+// Their contact paperwork review, at a glance (approved = done done): { cls, tag, title }, or null (nothing submitted or reviewed).
+function pwState(s) {
+  const doc = S.studentsDoc[s.sid] || {}, rv = doc.pwReview || {}, pw = doc.paperwork || {};
+  if (rv.status === 'approved') return { cls: 'pw-ok', tag: '', title: 'Paperwork approved' + (rv.by ? ' by ' + rv.by : '') };
+  if (rv.status === 'revisions') return { cls: 'pw-fix', tag: 'fix', title: 'Needs revisions' + (rv.note ? ': ' + rv.note : '') };
+  if (rv.status === 'rejected') return { cls: 'pw-rej', tag: 'rejected', title: 'Rejected' + (rv.note ? ': ' + rv.note : '') };
+  if (pw.submitted) return { cls: 'pw-new', tag: 'to review', title: 'Paperwork submitted, not reviewed yet' };
+  return null;
+}
+const pwTag = s => { const w = pwState(s); return w && w.tag ? `<span class="pw-tag ${w.cls}" data-part="contacts" title="${esc(w.title)}">${w.tag}</span>` : ''; };
 function pcStepper(s, { row = false } = {}) {
+  const w = pwState(s), ok = w && w.cls === 'pw-ok';
   return `<span class="stepper ${S.pcBusy[s.sid] ? 'busy' : ''}" data-stop>
     <button data-act="pc" data-sid="${s.sid}" data-by="-1" aria-label="One less">−</button>
-    <b ${row ? `class="pc-num" data-act="openStudent" data-sid="${s.sid}" data-part="contacts" title="Patient contacts"` : ''}>${s.contacts}</b>
+    <b class="${row ? 'pc-num' : ''} ${w ? w.cls : ''}" ${row ? `data-act="openStudent" data-sid="${s.sid}" data-part="contacts"` : ''} title="${esc(w ? w.title : 'Patient contacts')}">${ok ? '✓ ' : ''}${s.contacts}</b>
     <button data-act="pc" data-sid="${s.sid}" data-by="1" aria-label="One more">+</button></span>`;
 }
 
@@ -3431,9 +3442,10 @@ function rosterCell(s, k) {
     return btn(n === clearItems().length ? '<span class="em-yes">✓</span> Cleared' : `<span class="r-no">${n} of ${clearItems().length}</span>`, n === clearItems().length ? '' : 'soft', 'Clinical clearance: ' + clearItems().map(([L, l]) => (c[L] ? '✓ ' : '– ') + l).join(', '));
   }
   if (k === 'pc') { // patient contacts: opens their contacts on the student page
-    const n = s.contacts || 0, cls = !contactsCrunch() ? '' : n >= CONTACTS_DONE ? 'pc-done' : n >= CONTACTS_MIN ? 'pc-mid' : 'pc-low';
+    const w = pwState(s), ok = w && w.cls === 'pw-ok';
+    const n = s.contacts || 0, cls = ok ? 'pc-done' : !contactsCrunch() ? '' : n >= CONTACTS_DONE ? 'pc-done' : n >= CONTACTS_MIN ? 'pc-mid' : 'pc-low';
     // None yet: a dash (a rose box in the 2 weeks before Academy Week, like an overdue cell).
-    return `<button class="r-cell ${!n && cls ? 'overdue' : ''}" data-act="openStudent" data-sid="${s.sid}" data-part="contacts" title="Patient contacts${!n && cls ? ': none yet' : ''}">${n ? `<span class="pc-chip ${cls}">${n} / ${CONTACTS_DONE}</span>` : no}</button>`;
+    return `<button class="r-cell ${!n && cls ? 'overdue' : ''}" data-act="openStudent" data-sid="${s.sid}" data-part="contacts" title="${esc(w ? w.title : 'Patient contacts' + (!n && cls ? ': none yet' : ''))}">${n ? `<span class="pc-chip ${cls}">${ok ? '✓ ' : ''}${n} / ${CONTACTS_DONE}</span>${ok ? '' : pwTag(s)}` : no}</button>`;
   }
   if (k === 'assign') { const n = PORTAL_ASSIGNMENTS.filter(([L]) => assignDone(s, L)).length; return btn(n === PORTAL_ASSIGNMENTS.length ? yes : !n ? no : n + ' of ' + PORTAL_ASSIGNMENTS.length, n === PORTAL_ASSIGNMENTS.length || !n ? '' : 'soft'); }
   if (k === 'comp') return btn(c.Q ? yes : no);
@@ -3786,6 +3798,7 @@ function drawer() {
       ${show('contacts') ? `<section>
         <h3>Patient Contacts</h3>
         <div class="pc-big">${pcStepper(s)}<span class="muted small">in the Google Sheet (column P)</span></div>
+        <dl class="sp-kv pw-kv">${pwBlock(s)}</dl>
         <div class="log-form">
           <div class="row2">
             <label>Contact #<input id="${dk('cnum')}" data-draft="${dk('cnum')}" type="number" min="1" placeholder="#" value="${esc(allC ? '' : S.drafts[dk('cnum')] ?? '')}" ${allC ? 'disabled' : ''}></label>
