@@ -31,7 +31,10 @@ const tplById = id => emailTemplates({ all: true }).find(t => t.id === id);
 
 // check (Cohort Graduates): everyone attending Academy Week, all checked; you uncheck anyone when you draft it.
 const WHO = { all: 'Whole cohort', check: 'Cohort Graduates', textbook: 'Textbook ✓ students', 'unpaid-next': 'Haven’t paid Next', 'unpaid-final': 'Haven’t paid Final',
-  firstclass: 'Missing a first class assignment', pick: 'Students you pick', 'cpr-tbd': 'Welcome went out before the CPR date & time' };
+  firstclass: 'Missing a first class assignment', pick: 'Students you pick', 'cpr-tbd': 'Welcome went out before the CPR date & time',
+  retake: 'Didn’t pass the final exam (starts checked)' };
+// retake: their final exam score is in, under 80, and no retake score yet (Roster → Course grade).
+const failedFinal = p => { const s = students().find(x => x.sid === p.sid), g = s ? gradeOf(s) : null; return !!g && g.final != null && g.final < PASS_MARK && g.retake == null; };
 // The first class assignments (cohort sheet columns G, L, H), in the order the reminder lists them.
 const FIRST_CLASS = [['fcp', 'first class paperwork/syllabus signatures'], ['rideAgreement', 'ride along agreement'], ['orientRoster', 'orientation roster']];
 const andList = a => a.length < 3 ? a.join(' and ') : a.slice(0, -1).join(', ') + ', and ' + a[a.length - 1];
@@ -130,6 +133,7 @@ function whoFits(t, p) {
   if (t.who === 'unpaid-final') return !p.paidFinal;
   if (t.who === 'firstclass') return !!(p.missing && p.missing.length);
   if (t.who === 'pick') return false;
+  if (t.who === 'retake') return failedFinal(p);
   // Their Welcome went out before the cohort's CPR date and time were both in (cprTold = it had both).
   if (t.who === 'cpr-tbd') return !!p.sent.welcome && !p.cprTold;
   return true;
@@ -160,12 +164,14 @@ function emailRows() {
       if (sids.length) rows[t.id + '|cohort|'] = { key: t.id + '|cohort|', tpl: t, date: '', custom: false, sids };
       return;
     }
-    if (t.who === 'pick' || t.who === 'check') { // a reminder row; you choose who when you draft it (check = everyone starts checked)
+    if (t.who === 'pick' || t.who === 'check' || t.who === 'retake') { // a reminder row; you choose who when you draft it (check = everyone starts checked; retake = who didn't pass the final)
       const a = emAnchor(from, emCohortPerson()), date = a.date ? addDays(a.date, Number(t.when.days) || 0) : '';
       if (from !== 'enroll' && !date) { undated.add(from); return; }
       const key = t.id + '|pick|' + date;
       if ((date && date < start) || people.some(p => p.sent[t.id])) return;
-      rows[key] = { key, tpl: t, date, custom: false, pick: true, sids: people.map(p => p.sid) };
+      const sids = t.who === 'retake' ? people.filter(failedFinal).map(p => p.sid) : people.map(p => p.sid);
+      if (t.who === 'retake' && !sids.length) return; // (nobody to retake: no row)
+      rows[key] = { key, tpl: t, date, custom: false, pick: true, hour: t.who === 'retake' ? t.when.hour : undefined, sids }; // (retake: after the final, not first thing)
       return;
     }
     people.forEach(p => {
@@ -192,7 +198,7 @@ function emailRows() {
 }
 function rowWho(r) {
   const n = r.sids.length, s = n === 1 ? '' : 's';
-  if (r.pick) return r.tpl.who === 'check' ? n + ' attending · uncheck anyone first' : 'you pick who';
+  if (r.pick) return r.tpl.who === 'check' ? n + ' attending · uncheck anyone first' : r.tpl.who === 'retake' ? n + ' to retake · uncheck anyone first' : 'you pick who';
   if (r.custom || n === 1) { const p = emPersonBySid(r.sids[0]); return p ? esc(p.name) : '1 student'; }
   if (r.tpl.when.from === 'enroll') return n + ' new student' + s;
   if (/^unpaid/.test(r.tpl.who)) return n + ' unpaid';
@@ -293,7 +299,8 @@ function emValues(p) {
     'missing items': p && p.missing ? andList(p.missing) : '', 'sign link': p ? p.signLink || '' : '',
     'to-do list': p ? courseworkTodo(p) : '',
   };
-  [1, 2, 3, 4, 5].forEach(n => { const d = days.find(x => x.n === n); v['day ' + n] = d ? emDate(d.iso, { short: true }) : ''; });
+  [1, 2, 3, 4, 5].forEach(n => { const d = days.find(x => x.n === n); v['day ' + n] = d ? emDate(d.iso, { short: true }) : '';
+    v['day ' + n + ' weekday'] = d ? new Date(d.iso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long' }) : ''; }); // ("Monday")
   return v;
 }
 const EM_PERSONAL = ['first name', 'full name', 'referral code', 'book code', 'missing items', 'sign link', 'to-do list'];
@@ -771,7 +778,7 @@ async function emailAct(a, el, e) {
     case 'emDraft': {
       const r = emailRows().find(x => x.key === d.row);
       if (!r) { render(); return true; }
-      if (r.pick) { S.emailPick = { tplId: r.tpl.id, sids: r.tpl.who === 'check' ? emPeople().map(p => p.sid) : [], date: r.date }; render(); return true; }
+      if (r.pick) { S.emailPick = { tplId: r.tpl.id, sids: r.tpl.who === 'check' ? emPeople().map(p => p.sid) : r.tpl.who === 'retake' ? emPeople().filter(failedFinal).map(p => p.sid) : [], date: r.date }; render(); return true; }
       S.emailDraft = { tplId: r.tpl.id, sids: r.sids, date: r.date, custom: r.custom, idx: 0, edits: {} };
       emLateDrafts(); render(); emSignLinks(); return true;
     }

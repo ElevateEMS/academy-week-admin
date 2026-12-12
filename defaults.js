@@ -394,6 +394,9 @@ If you've already paid or have any questions, just reply to this email.` },
     when: { from: 'cpr', days: 0 }, who: 'cpr-tbd', send: 'bcc', body: `{if group}Hi everyone!{else}Hi {first name}!{end}
 
 Quick update on CPR: if you'll be using the full CPR class we're hosting during the course, it will be held at the ODEMSA office on **{CPR date}, from {CPR time}**. Once the course starts, you'll be able to sign up for one of the CPR classes if you need it.` },
+  // Day 1 after the final: everyone under 80 on it (and no retake score yet) starts checked; uncheck anyone using a module exam retake.
+  { id: 'final-retake', name: 'Final exam retake', subject: 'Final Exam Retake',
+    when: { from: 'academy', days: 0, hour: 17 }, who: 'retake', send: 'bcc', body: `If you are receiving this email, you are on my list to retake your final exam. We have scheduled the final exam to be **{day 3 weekday} evening, slotted 4pm-6pm**. Please make sure you are studying and also giving yourself grace throughout this week, as I know Academy Week can be intense. Rest up the night before the exam, come in confident, be kind to yourselves during this re-testing process, and keep doing great work with the skills and scenarios in the meantime. I have faith that each and every one of you are capable of passing this exam. Believe in yourself too.` },
   { id: 'cohort-congrats', name: 'Congratulations to the cohort', subject: 'Congratulations to the {cohort} Cohort',
     when: { from: 'academy', days: 5 }, who: 'check', send: 'bcc', body: `Students,
 

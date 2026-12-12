@@ -57,6 +57,8 @@ const FAQ = [
       'Each cohort’s Emails box started on a certain day. Emails that were due before then were handled by hand, so they don’t show up as due.'],
     ['What does the × on an email row do?',
       'Marks that email <b>not needed</b>, so it stops showing. Every email has one. On one student’s email it’s for just that student; otherwise it’s for the whole cohort. It always asks first.'],
+    ['How does the Final exam retake email work?',
+      'It shows up in the Emails box at 5 PM on Day 1 of Academy Week, once anyone’s final exam score is under 80 (and they have no retake score yet). <b>Draft</b> opens the list with them already checked: uncheck anyone using a module exam retake instead. It’s one Gmail draft with everyone BCC’d. The retake day comes from <b>{day 3 weekday}</b> (Day 3’s weekday, like Monday); change the day or time in the draft before you create it, or for every cohort in <b>Settings → Email Templates</b>.'],
     ['When does the Morning Email come, and what’s in it?',
       'Between 8 and 9 AM, only on days something’s due: emails to draft (grouped by cohort), to-dos that are due, Bulletin reminders, info-request follow-ups, book codes running low, and who to pay. Nick gets his own copy without the email drafts. Quiet days: no email.'],
   ]],
