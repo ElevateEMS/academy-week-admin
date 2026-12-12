@@ -1359,6 +1359,8 @@ mark.em-fill { background: #f1dca6; border-radius: 3px; padding: 0 2px; color: i
 .chip span { opacity: .7; margin-left: 2px; }
 .inq-row { cursor: pointer; gap: 10px; }
 .inq-row:hover { background: var(--blush-soft); border-radius: 8px; }
+.inq-del { margin-left: auto; flex: none; align-self: center; opacity: 0; } .inq-row:hover .inq-del { opacity: .5; } .inq-row .inq-del:hover { opacity: .9; }
+@media (hover: none) { .inq-del { opacity: .5; } }
 .inq-ic { flex: none; width: 18px; height: 18px; color: var(--taupe-dark); margin-top: 2px; }
 .inq-ic svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .inq-pill.needs-follow-up { background: var(--honey-soft); color: #8a6420; }

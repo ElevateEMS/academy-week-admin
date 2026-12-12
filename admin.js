@@ -1035,7 +1035,7 @@ function adminInquiryBox({ calls = false } = {}) {
   const row = x => `<li class="inq-row" data-act="inqOpen" data-id="${esc(x.id)}">
       <span class="inq-ic" title="${esc(x.source)}">${LINK_ICONS[INQ_SOURCE_IC[x.source] || 'globe']}</span>
       <span class="inq-main"><span class="inq-name">${esc(x.name || x.phone || x.email || 'No name')}${x.pending ? PENDING_TAG : ''}</span>
-        <span class="inq-sub">${[term ? inqStatus(x) : '', inqLastTalk(x) ? 'last talked ' + inqDate(inqLastTalk(x)) : inqDate(x.received), fuText(x.followUp), x.cohort, x.reply === 'Waiting' ? 'reply waiting' : /^Drafted/.test(x.reply) && x.status === 'Needs follow-up' ? 'reply drafted' : '', (lastNote(x) || {}).note || x.notes || x.message].filter(Boolean).map(esc).join(' · ')}</span></span></li>`;
+        <span class="inq-sub">${[term ? inqStatus(x) : '', inqLastTalk(x) ? 'last talked ' + inqDate(inqLastTalk(x)) : inqDate(x.received), fuText(x.followUp), x.cohort, x.reply === 'Waiting' ? 'reply waiting' : /^Drafted/.test(x.reply) && x.status === 'Needs follow-up' ? 'reply drafted' : '', (lastNote(x) || {}).note || x.notes || x.message].filter(Boolean).map(esc).join(' · ')}</span></span>${inqStatus(x) === 'Missed call' ? `<button class="x inq-del" data-act="inqDelQuick" data-id="${esc(x.id)}" title="Delete (spam)" aria-label="Delete">×</button>` : ''}</li>`;
   // Missed calls (only when there are some) and Needs follow-up are always open; Plans to enroll, Responded, Enrolled
   // and Close Out (last) open with a click (remembered on this device), and only show when someone's in them.
   const section = (st, always) => {
@@ -1960,6 +1960,13 @@ async function adminAct(a, el = {}, e) {
         toast(r.waiting ? 'No draft yet: ' + r.waiting + ' It drafts itself once there are dates.' : 'Reply draft is in your Gmail Drafts.');
       } catch (err) { alert('Couldn’t make the draft: ' + err.message); }
       e.drafting = false; render(); return true;
+    }
+    case 'inqDelQuick': { // a missed call's × (spam): gone at once, no asking; it won't come back (the script remembers it)
+      const it = (S.inq.items || []).find(x => x.id === el.dataset.id); if (!it) return true;
+      S.inq.items = S.inq.items.filter(x => x.id !== it.id); keepCopy('inq', S.inq); render();
+      try { await Sheets.deleteInquiry(it.id); }
+      catch (err) { S.inq.items = [...S.inq.items, it]; keepCopy('inq', S.inq); render(); alert('Couldn’t delete: ' + err.message); }
+      return true;
     }
     case 'inqDelete': {
       const it = S.inqEd.item;
