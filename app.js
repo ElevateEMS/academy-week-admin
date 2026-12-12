@@ -1325,7 +1325,7 @@ function circle(checked, attrs, extra = '') {
 
 function itemList(n, kind, { compact = false, more = false } = {}) {
   const items = itemsFor(n, kind);
-  const empty = more ? '' : kind === 'priority' ? '<li class="empty">Nothing to bring yet.</li>' : '<li class="empty">Nothing yet.</li>';
+  const empty = kind === 'priority' || more ? '' : '<li class="empty">Nothing yet.</li>'; // (Bring Tomorrow: blank when empty, like Shopping)
   return `<ul class="checks drop-list ${items.length ? '' : 'is-empty'}" data-drop="items" data-day="${n}" data-kind="${kind}">
     ${items.map(t => {
       // "Bag check" also counts as done once every bag in use is checked.
@@ -1363,7 +1363,7 @@ function itemList(n, kind, { compact = false, more = false } = {}) {
       if (icons) open = '';
       const right = `<span class="td-right">${open}${kind === 'todo' || kind === 'ctodo' ? (compact && !dueOf(kind, t) ? '' : dueBits(kind, t, done)) : ''}${compact ? '' : `<button class="x" data-act="delTodo" data-id="${t.id}" aria-label="Delete">×</button>`}</span>`;
       return `<li class="${done ? 'done' : ''} td-row" draggable="true" data-drag="item" data-id="${t.id}">
-      <label>${kind === 'priority' ? '<span class="bring-dot" aria-hidden="true">•</span>' : circle(done, `data-act="todo" data-id="${t.id}"`)}<span>${right}${t.roster ? rosterLabel(t) : hlTxt('todo', t.id, t.text, t.hl) + howtoBtn(t.text)}${icons}${t.rolledFrom ? ` <em class="tag-soft">unfinished · Day ${t.rolledFrom}</em>` : ''}</span></label>
+      <label>${circle(done, `data-act="todo" data-id="${t.id}"`)}<span>${right}${t.roster ? rosterLabel(t) : hlTxt('todo', t.id, t.text, t.hl) + howtoBtn(t.text)}${icons}${t.rolledFrom ? ` <em class="tag-soft">unfinished · Day ${t.rolledFrom}</em>` : ''}</span></label>
     </li>`;
     }).join('') || empty}
   </ul>`;
@@ -1389,7 +1389,7 @@ function todoList(n, { compact = false, carry = true } = {}) {
 // "Hide checked" / "Show checked" (remembered on this computer).
 // Each list's eye remembers its own choice on this computer; until you click it, the
 // list follows Setup → "Checked items" (shown unless you change it there).
-const HIDE_KEYS = ['todo', 'shop', 'pack', 'docs', 'setup', 'next', 'upd', 'ctodo'];
+const HIDE_KEYS = ['todo', 'bring', 'shop', 'pack', 'docs', 'setup', 'next', 'upd', 'ctodo'];
 const hidden = k => { const v = pref('hide-' + k); return v != null ? v === '1' : !!(S.settings && S.settings.hideCheckedDefault); };
 const BOOK = '<svg viewBox="0 0 24 24"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H11v15H5.5c-.8 0-1.5.7-1.5 1.5zM20 5.5c0-.8-.7-1.5-1.5-1.5H13v15h5.5c.8 0 1.5.7 1.5 1.5z"/><path d="M4 20.5V5.5M20 20.5V5.5"/></svg>';
 const RESET = '<svg viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v3.8h3.8"/></svg>';
@@ -1922,14 +1922,14 @@ function dayStrip({ phases = true } = {}) {
 function box(b, n) {
   const shaded = (b === 'priorities' || b === 'shopping' || b === 'notes' || b === 'packing' || b === 'scenarios' || b === 'info')
     && !(b === 'notes' && n === 'course'); // the Course page's right column (Notes, Setup, Course To-Do) is cream, like Emails
-  const hideKey = b === 'shopping' ? 'shop' : b === 'packing' ? 'pack' : (b === 'docs' || b === 'finalsteps') ? 'docs' : (b === 'todo' || b === 'priorities') ? 'todo'
+  const hideKey = b === 'shopping' ? 'shop' : b === 'packing' ? 'pack' : (b === 'docs' || b === 'finalsteps') ? 'docs' : b === 'todo' ? 'todo' : b === 'priorities' ? 'bring'
     : b === 'setup' ? 'setup' : b === 'ctodo' ? 'ctodo' : null;
   const head = (title, extra = '') => `<div class="box-head" draggable="true" data-drag="box" data-box="${b}" title="Drag to move this box">
     <span class="grip">${ICONS.grip}</span><h2>${title}</h2>${extra ? `<span class="head-actions">${extra}</span>` : ''}</div>`;
   let body = '';
   if (b === 'priorities') {
-    // Bring Tomorrow (was Priorities; same items, kind 'priority'): a bullet list of what to bring the next day, no limit.
-    body = head('Bring Tomorrow', addPlus(n, 'priority', 'Add something to bring')) + addRow(n, 'priority', 'Type something to bring, then Enter') + itemList(n, 'priority');
+    // Bring Tomorrow (was Priorities; same items, kind 'priority'): what to bring the next day, rows like To Do (tick once packed), no limit.
+    body = head('Bring Tomorrow', (itemsFor(n, 'priority').some(t => t.done) ? hideToggle('bring') : '') + addPlus(n, 'priority', 'Add something to bring')) + addRow(n, 'priority', 'Type something to bring, then Enter') + itemList(n, 'priority');
   } else if (b === 'todo') {
     body = head(phFoldBtn('todoFold', 'To Do', false), hideToggle('todo') + addPlus(n, 'todo', 'Add a to-do')) + addRow(n, 'todo', 'Type a to-do, then Enter') + todoList(n);
   } else if (b === 'shopping') {
