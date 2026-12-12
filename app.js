@@ -122,12 +122,13 @@ function currentWeekDay() {
 }
 
 /* ---------- Settings (saved ones win over defaults.js) ---------- */
-const BOXES = { priorities: 'Priorities', todo: 'To Do', shopping: 'Shopping List', notes: 'Notes', packing: 'Packing List', docs: 'Documentation Checklist', scenarios: 'Academy Week Scenarios',
+const BOXES = { priorities: 'Bring Tomorrow', todo: 'To Do', shopping: 'Shopping List', notes: 'Notes', packing: 'Packing List', docs: 'Documentation Checklist', scenarios: 'Academy Week Scenarios',
   info: 'Course Details', setup: 'Setup Checklist', emails: 'Emails', ctodo: 'Course To-Do', finalsteps: 'Final Steps' };
 // Prep and Finalize have their own boxes and saved layouts; Day 1-5 share one.
 // Finalize: the Documentation Checklist across the left two-thirds, Final Steps over Notes on the right (no To Do).
 const BOARDS = {
-  day: { key: 'layout', boxes: ['priorities', 'todo', 'shopping', 'notes'], def: [['priorities', 'shopping'], ['todo'], ['notes']] },
+  // (v: Bring Tomorrow over Shopping, even heights: old saved box heights start fresh)
+  day: { key: 'layout', v: 3, boxes: ['priorities', 'todo', 'shopping', 'notes'], def: [['priorities', 'shopping'], ['todo'], ['notes']] },
   // Prep (v6): Scenarios over Staffing (the Notes slot) on the left, To Do down the middle, Shopping over Packing on the
   // right; Shopping is as tall as Scenarios so the two line up (prepEven).
   prep: { key: 'prepLayout', v: 6, boxes: ['shopping', 'notes', 'todo', 'packing', 'scenarios'], def: [['scenarios', 'notes'], ['todo'], ['shopping', 'packing']] },
@@ -222,7 +223,6 @@ const EVAL_TITLES = { peer: 'Peer Evaluation', feedback: 'Instructor & Course Fe
 const QR_ICON = '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h3v3h-3zM17.5 17.5h3v3h-3zM14 20.5h.5M20.5 14v.5"/></svg>';
 
 /* ---------- To-dos and priorities (one collection, kind = todo | priority) ---------- */
-const MAX_PRIORITIES = 3;
 const orderOf = t => t.order ?? t.created ?? 0;
 const itemsFor = (n, kind) => S.todos.filter(t => (t.kind || 'todo') === kind && (t.day ?? 1) === n).sort((a, b) => orderOf(a) - orderOf(b));
 
@@ -1325,7 +1325,7 @@ function circle(checked, attrs, extra = '') {
 
 function itemList(n, kind, { compact = false, more = false } = {}) {
   const items = itemsFor(n, kind);
-  const empty = kind === 'priority' || more ? '' : '<li class="empty">Nothing yet.</li>';
+  const empty = more ? '' : kind === 'priority' ? '<li class="empty">Nothing to bring yet.</li>' : '<li class="empty">Nothing yet.</li>';
   return `<ul class="checks drop-list ${items.length ? '' : 'is-empty'}" data-drop="items" data-day="${n}" data-kind="${kind}">
     ${items.map(t => {
       // "Bag check" also counts as done once every bag in use is checked.
@@ -1363,7 +1363,7 @@ function itemList(n, kind, { compact = false, more = false } = {}) {
       if (icons) open = '';
       const right = `<span class="td-right">${open}${kind === 'todo' || kind === 'ctodo' ? (compact && !dueOf(kind, t) ? '' : dueBits(kind, t, done)) : ''}${compact ? '' : `<button class="x" data-act="delTodo" data-id="${t.id}" aria-label="Delete">×</button>`}</span>`;
       return `<li class="${done ? 'done' : ''} td-row" draggable="true" data-drag="item" data-id="${t.id}">
-      <label>${circle(done, `data-act="todo" data-id="${t.id}"`)}<span>${right}${t.roster ? rosterLabel(t) : hlTxt('todo', t.id, t.text, t.hl) + howtoBtn(t.text)}${icons}${t.rolledFrom ? ` <em class="tag-soft">unfinished · Day ${t.rolledFrom}</em>` : ''}</span></label>
+      <label>${kind === 'priority' ? '<span class="bring-dot" aria-hidden="true">•</span>' : circle(done, `data-act="todo" data-id="${t.id}"`)}<span>${right}${t.roster ? rosterLabel(t) : hlTxt('todo', t.id, t.text, t.hl) + howtoBtn(t.text)}${icons}${t.rolledFrom ? ` <em class="tag-soft">unfinished · Day ${t.rolledFrom}</em>` : ''}</span></label>
     </li>`;
     }).join('') || empty}
   </ul>`;
@@ -1928,12 +1928,8 @@ function box(b, n) {
     <span class="grip">${ICONS.grip}</span><h2>${title}</h2>${extra ? `<span class="head-actions">${extra}</span>` : ''}</div>`;
   let body = '';
   if (b === 'priorities') {
-    const count = itemsFor(n, 'priority').length;
-    const slots = Array.from({ length: MAX_PRIORITIES - count }, (_, i) => {
-      const k = 'add-priority-' + n + '-' + i;
-      return `<li class="slot"><span class="ghost"></span><input id="${k}" data-draft="${k}" data-add="priority" data-day="${n}" value="${esc(S.drafts[k] || '')}" placeholder="${i === 0 && !count ? 'Today’s top 3' : ''}"></li>`;
-    }).join('');
-    body = head('Priorities') + itemList(n, 'priority') + (slots ? `<ul class="checks slots">${slots}</ul>` : '');
+    // Bring Tomorrow (was Priorities; same items, kind 'priority'): a bullet list of what to bring the next day, no limit.
+    body = head('Bring Tomorrow', addPlus(n, 'priority', 'Add something to bring')) + addRow(n, 'priority', 'Type something to bring, then Enter') + itemList(n, 'priority');
   } else if (b === 'todo') {
     body = head(phFoldBtn('todoFold', 'To Do', false), hideToggle('todo') + addPlus(n, 'todo', 'Add a to-do')) + addRow(n, 'todo', 'Type a to-do, then Enter') + todoList(n);
   } else if (b === 'shopping') {
@@ -4343,9 +4339,6 @@ document.addEventListener('dragend', async () => {
       const t = S.todos.find(x => x.id === drag.id);
       S.dragging = null;
       if (!t) return;
-      if (kind === 'priority' && (t.kind || 'todo') !== 'priority' || (kind === 'priority' && (t.day ?? 1) !== day)) {
-        if (itemsFor(day, 'priority').filter(x => x.id !== t.id).length >= MAX_PRIORITIES) { toast('Day ' + day + ' already has 3 priorities.'); return; }
-      }
       const ids = [...list.querySelectorAll(':scope > [data-id]')].map(li => li.dataset.id);
       const i = ids.indexOf(t.id);
       const others = itemsFor(day, kind).filter(x => x.id !== t.id);
@@ -4528,7 +4521,7 @@ document.addEventListener('change', async e => {
   if (t.dataset.change === 'squadCount') { act('squadCount', t); return; }
   if (t.dataset.change === 'squadAdd') { act('squadAdd', t); return; }
   // A priority line saves when you click or tab away, not only on Enter.
-  if (t.dataset.add === 'priority' && t.closest('.slots')) { act('addItem', t); return; }
+  if (t.dataset.add === 'priority' && t.closest('.slots')) { act('addItem', t); return; } // (old Priorities slots; Bring Tomorrow uses the + row)
   if (t.dataset.change === 'note') {
     await Store.set(P('students/' + t.dataset.sid), { note: t.value.trim() });
     delete S.drafts[t.dataset.draft]; render();
@@ -5041,7 +5034,6 @@ async function act(a, el = {}, e) {
       case 'addItem': {
         const kind = d.add, day = Number(d.day), k = el.id || 'add-' + kind + '-' + day;
         const text = (S.drafts[k] || '').trim(); if (!text) return;
-        if (kind === 'priority' && itemsFor(day, 'priority').length >= MAX_PRIORITIES) { toast('Three priorities max. Drag one to To Do to make room.'); return; }
         S.drafts[k] = ''; render();
         await Store.add(P('todos'), { text, done: false, day, kind, order: Date.now(), created: Date.now() }); break;
       }

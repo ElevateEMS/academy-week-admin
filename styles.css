@@ -232,7 +232,8 @@ input.circle:focus-visible { outline: 2px solid var(--taupe); outline-offset: 2p
 .board-col.drop-here { background: rgba(var(--blush-rgb), .35); }
 .box { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px 16px; box-shadow: var(--shadow);
   flex: 1 1 0; display: flex; flex-direction: column; position: relative; overflow: auto; }
-.box.box-priorities { flex: 0 0 auto; }
+/* Bring Tomorrow (the priorities box): even with the Shopping List under it; bullets, not circles */
+.bring-dot { flex: none; width: 18px; text-align: center; color: var(--taupe-dark); font-size: 18px; line-height: 1.2; }
 .box > textarea.lined { flex: 1; }
 .box > .checks, .box > .add-row, .box > .box-head { flex-shrink: 0; } /* a full box scrolls instead of squashing its lists */
 .resize { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; cursor: ns-resize; }
