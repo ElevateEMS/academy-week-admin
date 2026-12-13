@@ -5476,7 +5476,7 @@ function dropSchDrafts(n) { Object.keys(S.drafts).forEach(k => { if (k.startsWit
 // Apps Script (evalLinks) once per cohort; it never changes, so a printed QR keeps working.
 function evalQrModal() {
   const k = S.evalQr, links = (S.evalLinks || {})[S.cohortKey], url = links ? new URL('eval.html?t=' + links[k], location.href).href : '';
-  return `<div class="overlay" data-act="evalQrClose"><div class="modal eval-qr" data-stop>
+  return `<div class="overlay qr-overlay" data-act="evalQrClose"><div class="modal eval-qr" data-stop>
     <div class="modal-head"><h2>${EVAL_TITLES[k]}</h2><button class="x big" data-act="evalQrClose" aria-label="Close">×</button></div>
     <div class="pad">
       <p class="eval-qr-sub">${esc(cname())} · Scan with your phone’s camera</p>
