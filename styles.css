@@ -3610,3 +3610,8 @@ p.tw-owed { display: block; background: none; padding: 0; }
 .fo-missing { margin: 0; }
 .fo-mine { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 6px; align-items: center; }
 .fo-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+/* Food Order: the app's rounded dropdown + underline text boxes (not the browser's plain ones) */
+.fo-dec select { height: 36px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; padding: 6px 28px 6px 10px; background-color: var(--paper); font: inherit; font-size: 14px; color: var(--ink); outline: none; }
+.fo-place-form input, .fo-mine input { border: 0; border-bottom: 1px solid rgba(var(--accent-rgb), .35); background: transparent; padding: 6px 2px; outline: none; font: inherit; font-size: 14px; color: var(--ink); }
+.fo-place-form input:focus, .fo-mine input:focus { border-bottom-color: var(--taupe-dark); }
+.fo-place-form input::placeholder, .fo-mine input::placeholder { color: var(--muted); font-style: italic; }
