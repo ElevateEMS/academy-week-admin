@@ -58,10 +58,15 @@ async function loadStaffAll(fresh = false) {
 }
 // The cohort's pay info for one Staffing name (as typed on the Staffing tab).
 function staffPayFor(staffName) {
-  const co = S.staffCo && S.staffCo[S.cohortKey];
+  const co = staffCohortData();
   return co ? co.people.find(p => p.staffName === staffName || p.name === staffName) || null : null;
 }
-const staffCohortData = () => (S.staffCo && S.staffCo[S.cohortKey]) || null;
+// This cohort's pay data: what's loaded, else the copy saved last time (shown at once; loadStaffCohort refreshes it quietly).
+function staffCohortData() {
+  S.staffCo = S.staffCo || {};
+  if (!S.staffCo[S.cohortKey] && S.cohortKey) { const copy = keepCopy('staffco-' + S.cohortKey); if (copy) S.staffCo[S.cohortKey] = copy; }
+  return S.staffCo[S.cohortKey] || null;
+}
 
 /* ---------- Staff page ---------- */
 function staffView() { return staffReady() ? staffSwitch() + staffPage() : staffPage(); }
@@ -411,12 +416,13 @@ function paySnoozes() { try { return JSON.parse(localStorage.getItem('payBannerS
 async function loadPayDue() {
   if (payDueBusy || !staffReady() || !S.user) return;
   payDueBusy = true;
-  try { const out = await StaffApi.call('adminPayDue', {}); S.payDue = out.pay || []; payDueAt = Date.now(); }
+  try { const out = await StaffApi.call('adminPayDue', {}); S.payDue = out.pay || []; keepCopy('paydue', S.payDue); payDueAt = Date.now(); }
   catch (e) { console.warn('Pay banner:', e.message); payDueAt = Date.now() - PAY_DUE_EVERY + 2 * 60e3; } // (try again in 2 minutes)
   payDueBusy = false; render();
 }
 function payBannerItems() {
   const t = todayIso(), now = new Date(), min = now.getHours() * 60 + now.getMinutes(), sn = paySnoozes();
+  if (!S.payDue) S.payDue = keepCopy('paydue'); // (the copy from last time, until the fresh one comes)
   return (S.payDue || []).filter(x => (x.about > 0 || x.missing) && (x.hourly || x.lastDay < t || (x.lastDay === t && min >= PAY_BANNER_MIN)))
     .filter(x => !(sn[payKey(x)] > Date.now()));
 }

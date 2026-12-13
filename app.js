@@ -513,8 +513,8 @@ async function rollOver() {
   const t = currentWeekDay();
   if (!t) return;
   if (rolling) { rollAgain = true; return; } // to-dos changed mid-way (e.g. repeat ones just added): check again after
-  // Prep to-dos stay on Prep.
-  const late = S.todos.filter(x => (x.kind || 'todo') === 'todo' && !x.done && (x.day ?? 1) >= 1 && (x.day ?? 1) < t);
+  // Prep to-dos stay on Prep. Bring Tomorrow (kind 'priority') not checked off rolls into today's Bring Tomorrow the same way.
+  const late = S.todos.filter(x => ['todo', 'priority'].includes(x.kind || 'todo') && !x.done && (x.day ?? 1) >= 1 && (x.day ?? 1) < t);
   if (!late.length) return;
   rolling = true;
   try {
@@ -589,6 +589,8 @@ function staffTasks(n, { carry = true } = {}) {
   const out = [];
   if (n === PREP || n === FINAL) return out;
   const people = staffPeople();
+  // Pay data not here yet (no saved copy either: a new computer or cohort): Timesheets and Pay wait for it instead of guessing.
+  const waiting = staffReady() && !staffCohortData();
   const days = carry ? Array.from({ length: n }, (_, i) => i + 1) : [n];
   days.forEach(d => {
     const working = people.filter(p => p.days.includes(d));
@@ -603,7 +605,7 @@ function staffTasks(n, { carry = true } = {}) {
     const co = staffCohortData(), iso = dayDate(d);
     const missing = co && iso && iso <= todayIso() ? working.filter(p => { const sp = staffPayFor(p.name); return !sp || sp.missing.includes(iso); }).map(p => p.name) : null;
     const tsDone = !!checks['timesheets'] || (missing && !missing.length);
-    if (!(late && tsDone)) {
+    if (!waiting && !(late && tsDone)) {
       out.push({ html: 'Timesheets', who: missing ? (missing.length ? 'still to fill in: ' + missing.join(', ') : 'everyone’s in') : working.map(p => p.name).join(', '), done: tsDone, late,
         attrs: `data-act="check" data-d="${d}" data-k="timesheets"` });
     }
@@ -617,6 +619,7 @@ function staffTasks(n, { carry = true } = {}) {
   });
   people.forEach(p => {
     const sp = staffReady() ? staffPayFor(p.name) : null, paid = sp ? sp.paid : !!p.doc.paid;
+    if (waiting) return;
     if (p.lastDay === n || (carry && p.lastDay < n && !paid)) {
       out.push({ html: '💵 Pay ' + esc(p.name) + (sp && sp.unpaid > 0 ? ' · ' + money(sp.unpaid) : sp && sp.paid ? ' · ' + money(sp.total) : ''),
         sub: p.lastDay === n ? 'last day' : '', done: paid, late: p.lastDay < n ? p.lastDay : null,
