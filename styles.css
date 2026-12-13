@@ -3619,3 +3619,4 @@ p.tw-owed { display: block; background: none; padding: 0; }
 .fo-place-form input, .fo-mine input { border: 0; border-bottom: 1px solid rgba(var(--accent-rgb), .35); background: transparent; padding: 6px 2px; outline: none; font: inherit; font-size: 14px; color: var(--ink); }
 .fo-place-form input:focus, .fo-mine input:focus { border-bottom-color: var(--taupe-dark); }
 .fo-place-form input::placeholder, .fo-mine input::placeholder { color: var(--muted); font-style: italic; }
+.grp-rate { font-weight: 400; color: var(--muted); text-transform: none; letter-spacing: 0; } /* (Staff & Pay group headings: the role's hourly rate) */

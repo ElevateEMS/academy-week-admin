@@ -129,6 +129,12 @@ function staffGroups(list, roleOf = p => p.role, first = []) { // (first: groups
   out.push(['No role picked', list.filter(p => !first.concat(STAFF_GROUPS).some(([, roles]) => roles.includes(roleOf(p)))).sort(byName)]);
   return out.filter(([, l]) => l.length);
 }
+// A group heading with its pay-scale rate ("EC & Equivalent · $35/hr"; from the Payroll tab's Pay Scale box, via the Staff script).
+const GROUP_RATE = { 'EC & Equivalent': 'EC & Equivalent', 'Non-Certified Instructors': 'Non-Certified Instructor', Assistants: 'Assistant', Patients: 'Patient' };
+function groupHead(g) {
+  const rates = (S.staffAll && S.staffAll.rates) || {}, r = rates[GROUP_RATE[g]];
+  return esc(g) + (r ? ` <span class="grp-rate">· ${money(r)}/hr</span>` : '');
+}
 // "Also" (the edit window): an extra role shown after their role, like "Patient · Admin assist". Just a label: kept in the
 // app's database by their Staff Directory name (meta/staffAlso), like Name on forms.
 const staffAlso = name => ((S.staffAlso || {})[fbKey(name)] || '').trim();
@@ -153,7 +159,7 @@ function staffListBox(a) {
       <button class="add-plus small-plus" data-act="staffEdOpen" title="Add someone" aria-label="Add someone">+</button></span></div>
     <div class="staff-table${cols}">
       <div class="st-row st-head"><span>Name</span><span>Phone</span><span>Email</span>${showPortal ? '<span class="c" title="Staff Portal account set up">Portal</span>' : ''}${showW9 ? '<span class="c">W-9</span>' : ''}<span class="c yr-head" title="Paid and not paid yet, from the Payroll tab. The faded part is what’s still on the schedule: about 8 hrs a day, plus flat amounts. Limit ${money(a.limit)}.">${a.year} total</span><span class="c" title="Student Feedback (instructor ratings), every cohort">Feedback</span></div>
-      ${staffGroups(active).map(([g, list]) => `<div class="st-group">${esc(g)}</div>${list.map(staffRow).join('')}`).join('')}
+      ${staffGroups(active).map(([g, list]) => `<div class="st-group">${groupHead(g)}</div>${list.map(staffRow).join('')}`).join('')}
       ${away.length ? `<button class="st-away-head" data-act="staffAway"><span class="inq-caret">${S.staffShowAway ? '▾' : '▸'}</span> Inactive <span class="count">${away.length}</span></button>
         ${S.staffShowAway ? staffGroups(away).flatMap(([, list]) => list).map(staffRow).join('') : ''}` : ''}
     </div></section>`;
@@ -219,7 +225,7 @@ function weekPayBox(a, owed) {
       const admin = !vol && !p.days.some(d => d.date && d.n > 0) && ((p.others || []).length > 0 || !!p.hourly);
       return { p, status, due, amount: vol ? null : final ? p.total : est, approx: !exact, vol, admin };
     });
-    body = rows.length ? staffGroups(rows, r => r.admin ? 'Admin' : r.vol ? 'Volunteer' : r.p.maxRole, [['Admin', ['Admin']]]).map(([g, list]) => `<p class="wp-group">${esc(g)}</p><ul class="pay-owed wp-list">${list.map(r => `<li class="${r.due ? 'wp-due' : ''}">
+    body = rows.length ? staffGroups(rows, r => r.admin ? 'Admin' : r.vol ? 'Volunteer' : r.p.maxRole, [['Admin', ['Admin']]]).map(([g, list]) => `<p class="wp-group">${groupHead(g)}</p><ul class="pay-owed wp-list">${list.map(r => `<li class="${r.due ? 'wp-due' : ''}">
         <button class="wp-person" data-act="payOpen" data-name="${esc(r.p.name)}" data-cohort="${esc(w.cohort)}"><b>${esc(r.p.name)}</b>
           <span class="small wp-amt" ${r.approx ? 'title="About 8 hours a day until they put in their times"' : ''}>${(r.approx ? 'about ' : '') + money(r.amount)}</span></button>
         <span class="small wp-status">${esc(r.status)}</span></li>`).join('')}</ul>`).join('')
