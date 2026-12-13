@@ -57,6 +57,8 @@ const FAQ = [
       'Each cohort’s Emails box started on a certain day. Emails that were due before then were handled by hand, so they don’t show up as due.'],
     ['What does the × on an email row do?',
       'Marks that email <b>not needed</b>, so it stops showing. Every email has one. On one student’s email it’s for just that student; otherwise it’s for the whole cohort. It always asks first.'],
+    ['How does the Food Order work?',
+      'Each Academy Week day has a <b>Food Order</b> box under Notes. Pick <b>Who’s picking</b> (you, Nick, or anyone on that day’s schedule; change it anytime). They see “You’re picking lunch today” on their Staff Portal and add the place, a menu link and an order-by time (or you add them here). Then everyone on that day’s schedule (volunteers and Other slots too) orders on the Staff Portal until the order-by time; you and Nick add yours in the box. <b>Still to order</b> lists who hasn’t. <b>Copy orders</b> gives one list to paste when you order; <b>Mark ordered</b> locks everyone’s orders (Undo reopens them). Staff see nothing until a place is picked.'],
     ['How does the Final exam retake email work?',
       'It shows up in the Emails box at 5 PM on Day 1 of Academy Week, once anyone’s final exam score is under 80 (and they have no retake score yet). <b>Draft</b> opens the list with them already checked: uncheck anyone using a module exam retake instead. It’s one Gmail draft with everyone BCC’d. The retake day comes from <b>{day 3 weekday}</b> (Day 3’s weekday, like Monday); change the day or time in the draft before you create it, or for every cohort in <b>Settings → Email Templates</b>.'],
     ['When does the Morning Email come, and what’s in it?',

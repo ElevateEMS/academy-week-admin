@@ -122,13 +122,13 @@ function currentWeekDay() {
 }
 
 /* ---------- Settings (saved ones win over defaults.js) ---------- */
-const BOXES = { priorities: 'Bring Tomorrow', todo: 'To Do', shopping: 'Shopping List', notes: 'Notes', packing: 'Packing List', docs: 'Documentation Checklist', scenarios: 'Academy Week Scenarios',
+const BOXES = { priorities: 'Bring Tomorrow', food: 'Food Order', todo: 'To Do', shopping: 'Shopping List', notes: 'Notes', packing: 'Packing List', docs: 'Documentation Checklist', scenarios: 'Academy Week Scenarios',
   info: 'Course Details', setup: 'Setup Checklist', emails: 'Emails', ctodo: 'Course To-Do', finalsteps: 'Final Steps' };
 // Prep and Finalize have their own boxes and saved layouts; Day 1-5 share one.
 // Finalize: the Documentation Checklist across the left two-thirds, Final Steps over Notes on the right (no To Do).
 const BOARDS = {
-  // (v: Bring Tomorrow over Shopping, even heights: old saved box heights start fresh)
-  day: { key: 'layout', v: 3, boxes: ['priorities', 'todo', 'shopping', 'notes'], def: [['priorities', 'shopping'], ['todo'], ['notes']] },
+  // (v4: Bring Tomorrow over Shopping, Notes over Food Order, each pair even: old saved box heights start fresh)
+  day: { key: 'layout', v: 4, boxes: ['priorities', 'todo', 'shopping', 'notes', 'food'], def: [['priorities', 'shopping'], ['todo'], ['notes', 'food']] },
   // Prep (v6): Scenarios over Staffing (the Notes slot) on the left, To Do down the middle, Shopping over Packing on the
   // right; Shopping is as tall as Scenarios so the two line up (prepEven).
   prep: { key: 'prepLayout', v: 6, boxes: ['shopping', 'notes', 'todo', 'packing', 'scenarios'], def: [['scenarios', 'notes'], ['todo'], ['shopping', 'packing']] },
@@ -1923,7 +1923,7 @@ function dayStrip({ phases = true } = {}) {
 }
 
 function box(b, n) {
-  const shaded = (b === 'priorities' || b === 'shopping' || b === 'notes' || b === 'packing' || b === 'scenarios' || b === 'info')
+  const shaded = (b === 'priorities' || b === 'shopping' || b === 'notes' || b === 'food' || b === 'packing' || b === 'scenarios' || b === 'info')
     && !(b === 'notes' && n === 'course'); // the Course page's right column (Notes, Setup, Course To-Do) is cream, like Emails
   const hideKey = b === 'shopping' ? 'shop' : b === 'packing' ? 'pack' : (b === 'docs' || b === 'finalsteps') ? 'docs' : b === 'todo' ? 'todo' : b === 'priorities' ? 'bring'
     : b === 'setup' ? 'setup' : b === 'ctodo' ? 'ctodo' : null;
@@ -1943,6 +1943,8 @@ function box(b, n) {
       + `<ul class="checks">${[...open, ...bought].map(x => `<li class="${x.bought ? 'done' : ''}">
           <label>${circle(x.bought, `data-act="bought" data-id="${x.id}"`)}<span>${hlTxt('shop', x.id, x.text, x.hl)}${x.auto ? ' <em class="tag-soft">bag check</em>' : ''}</span></label>
           <button class="x" data-act="delShop" data-id="${x.id}" aria-label="Delete">×</button></li>`).join('') || '<li class="empty">Nothing to buy.</li>'}</ul>`;
+  } else if (b === 'food') { // (staffpay.js: the day's food order, kept in the Staff script)
+    body = head('Food Order', foodHeadBtns(n)) + foodBox(n);
   } else if (b === 'notes' && n === PREP) { // Prep: Staffing instead of Notes (who's working each day)
     body = head('Staffing', '<button class="btn tiny" data-act="stfSchedOpen">View full schedule</button>') + prepStaffingBody();
   } else if (b === 'notes') {

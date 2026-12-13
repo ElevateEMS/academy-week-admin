@@ -547,6 +547,7 @@ function checkModal() {
 
 // Typing in the Pay window (times, role, the flat-rate line).
 function staffInput(t) {
+  if (foodInput(t)) return true;
   if (t.id === 'stf-o-pay') { S.drafts['stf-o-pay'] = t.value; render(); setTimeout(() => { const x = document.getElementById(t.value === 'hourly' ? 'stf-o-rate' : 'stf-o-amt'); if (x) x.focus(); }, 0); return true; }
   if (t.id === 'stf-o-kind') { S.drafts['stf-o-kind'] = t.value; render(); if (t.value === 'Other') setTimeout(() => { const x = document.getElementById('stf-o-what'); if (x) x.focus(); }, 0); return true; }
   if (t.dataset.payf && S.pay) {
@@ -589,6 +590,7 @@ async function payDo(fn) {
 async function staffAct(a, el = {}) {
   if (a.startsWith('stf')) return staffingAct(a, el);
   const d = el.dataset || {};
+  if (a.startsWith('food')) return foodAct(a, d);
   if (/^payH/.test(a) && S.pay) return payHourlyAct(a, d);
   switch (a) {
     case 'staffRefresh': S.staffAllErr = null; loadStaffAll(true); return true;
@@ -1453,4 +1455,105 @@ function fbModal() {
       ${f.comments.length ? `<ul class="fb-comments">${f.comments.map(c => `<li>${esc(c.text)} <span class="muted small">· ${esc(c.key)}${c.test ? ' (test)' : ''}</span></li>`).join('')}</ul>` : '<p class="muted small">No written feedback yet.</p>'}
       ${f.rows.length ? `<details class="fb-each"><summary>Each rating (${f.rows.length})</summary><ul class="peer-rows">${f.rows.map(r => `<li>${FB_KEYS.map(([k, l]) => `<span>${l} <b>${r[k] ?? '–'}</b></span>`).join('<span class="dot">·</span>')}<span class="muted small"> · ${esc(r.key)}</span></li>`).join('')}</ul></details>` : ''}
     </div></div></div>`;
+}
+
+/* ---------- Food Order (Academy Week days, under Notes): kept in the Staff script (food:<cohort>|<date>) ----------
+   You pick who decides; the decider (or you) sets the place, menu link and order-by time; everyone on that day's
+   schedule orders on the Staff Portal; you and Nick order here. Copy orders → paste when you order; Mark ordered locks it.
+   The last copy shows at once (keepCopy food-<cohort>|<date>) and refreshes quietly every minute while the box is open. */
+const foodFresh = {}, foodBusy = {};
+const meFull = () => meName() + ' Brown';
+const foodKeyOf = date => S.cohortKey + '|' + date;
+async function loadFood(date, force = false) {
+  const k = foodKeyOf(date);
+  if (foodBusy[k] || (!force && foodFresh[k] && Date.now() - foodFresh[k] < 60e3)) return;
+  foodBusy[k] = true; foodFresh[k] = Date.now();
+  try { const out = await StaffApi.call('adminFood', { cohort: S.cohortKey, date }); S.food[k] = out; keepCopy('food-' + k, out); S.foodErr = null; }
+  catch (e) { S.foodErr = e.message; }
+  foodBusy[k] = false; render();
+}
+async function foodDo(date, action, params, msg) {
+  const k = foodKeyOf(date);
+  S.foodSaving = true; render();
+  try { const out = await StaffApi.call(action, { cohort: S.cohortKey, date, ...params }); S.food[k] = out; keepCopy('food-' + k, out); foodFresh[k] = Date.now(); if (msg) toast(msg); return true; }
+  catch (e) { toast('Not saved: ' + e.message); return false; }
+  finally { S.foodSaving = false; render(); }
+}
+function foodData(n) {
+  const date = dayDate(n); if (!date || !staffReady()) return null;
+  const k = foodKeyOf(date); S.food = S.food || {};
+  if (!S.food[k]) { const c = keepCopy('food-' + k); if (c) S.food[k] = c; }
+  setTimeout(() => loadFood(date), 0);
+  return { date, k, x: S.food[k] || null };
+}
+const foodOrderLine = o => `${o.name}: ${o.order}${o.notes ? ' (' + o.notes + ')' : ''}`;
+function foodHeadBtns(n) {
+  const fd = foodData(n); if (!fd || !fd.x) return '';
+  return `<button class="eye ${foodBusy[fd.k] ? 'spin' : ''}" data-act="foodRefresh" data-date="${fd.date}" title="Check for new orders" aria-label="Check for new orders">${RELOAD}</button>`;
+}
+function foodBox(n) {
+  if (!staffReady()) return '<p class="muted small">The Food Order needs the Staff script connected.</p>';
+  const fd = foodData(n); if (!fd) return '<p class="muted small">Add the Academy Week start date in Course Details first.</p>';
+  if (!fd.x) return S.foodErr ? `<p class="muted small">Couldn’t load: ${esc(S.foodErr)}</p>` : '<p class="loading">Loading…</p>';
+  const { date, k } = fd, f = fd.x.food, people = fd.x.people || [], dv = (id, v) => S.drafts[id] ?? v ?? '';
+  const ordered = !!f.ordered, mineK = meFull().toLowerCase();
+  const names = [...new Set(['Bella Brown', 'Nick Brown', ...people])];
+  const dec = `<label class="fo-dec">Who’s picking<select id="food-dec" data-date="${date}" ${ordered || S.foodSaving ? 'disabled' : ''}>
+      <option value="">Not set</option>${names.map(p => `<option ${f.decider === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></label>`;
+  const editing = !ordered && (S.foodEd === k || (!f.place && /^(bella|nick) brown$/i.test(f.decider || '')));
+  const place = editing ? `<div class="fo-place-form">
+      <input id="fd-place-${date}" data-draft="fd-place-${date}" value="${esc(dv('fd-place-' + date, f.place))}" placeholder="Where from (ex. Chipotle on Broad St)" autocomplete="off">
+      <input id="fd-menu-${date}" data-draft="fd-menu-${date}" value="${esc(dv('fd-menu-' + date, f.menu))}" placeholder="Menu link (https://…)" autocomplete="off">
+      <span class="fo-row"><input id="fd-by-${date}" class="fo-by" data-draft="fd-by-${date}" value="${esc(dv('fd-by-' + date, f.by))}" placeholder="Order by 1100" inputmode="numeric" maxlength="4" autocomplete="off">
+      ${f.place ? `<button class="link" data-act="foodEdCancel">Cancel</button>` : ''}<button class="btn tiny primary" data-act="foodPlaceSave" data-date="${date}" ${S.foodSaving ? 'disabled' : ''}>Save</button></span></div>`
+    : f.place ? `<p class="fo-place"><b>${esc(f.place)}</b>${f.menu ? ` · <a href="${esc(f.menu)}" target="_blank" rel="noopener" data-chrome>Menu ↗</a>` : ''}${f.by ? ` · <span class="muted">order by ${esc(f.by)}</span>` : ''}
+        ${ordered ? '' : `<button class="eye fo-edit" data-act="foodEd" data-date="${date}" title="Change the place" aria-label="Change the place">${ICONS.pencil}</button>`}</p>`
+    : f.decider ? `<p class="muted small">Waiting on ${esc(f.decider.split(' ')[0])} to pick the place (their Staff Portal).</p>` : '';
+  const orders = f.orders || [], has = o => orders.some(x => x.name.toLowerCase() === o.toLowerCase() || x.name.toLowerCase().split(' ')[0] === o.toLowerCase().split(' ')[0] && x.name.toLowerCase().split(' ').pop() === o.toLowerCase().split(' ').pop());
+  const missing = f.place ? people.filter(p => !has(p)) : [];
+  const mine = orders.find(o => o.name.toLowerCase() === mineK);
+  const myForm = f.place && !ordered ? `<div class="fo-mine"><input id="fd-order-${date}" data-draft="fd-order-${date}" value="${esc(dv('fd-order-' + date, mine && mine.order))}" placeholder="Your order" autocomplete="off">
+      <input id="fd-notes-${date}" data-draft="fd-notes-${date}" value="${esc(dv('fd-notes-' + date, mine && mine.notes))}" placeholder="Notes" autocomplete="off">
+      <button class="btn tiny" data-act="foodMine" data-date="${date}" ${S.foodSaving ? 'disabled' : ''}>${mine ? 'Save' : 'Add mine'}</button></div>` : '';
+  const list = orders.length ? `<ul class="fo-list">${orders.map(o => `<li><b>${esc(o.name)}</b> ${esc(o.order)}${o.notes ? ` <span class="muted">· ${esc(o.notes)}</span>` : ''}</li>`).join('')}</ul>` : '';
+  const foot = f.place ? `<div class="fo-foot">${orders.length ? `<button class="btn tiny" data-act="foodCopy" data-date="${date}">Copy orders · ${orders.length}</button>` : ''}
+      ${ordered ? `<span class="tag sage-tag">Ordered ✓ ${esc(new Date(f.ordered.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }))}</span><button class="link" data-act="foodOrdered" data-date="${date}" data-on="0">Undo</button>`
+        : `<button class="btn tiny primary" data-act="foodOrdered" data-date="${date}" data-on="1" ${S.foodSaving ? 'disabled' : ''}>Mark ordered</button>`}</div>` : '';
+  return `<div class="fo">${dec}${place}${list}${missing.length ? `<p class="muted small fo-missing">Still to order: ${missing.map(esc).join(', ')}</p>` : ''}${myForm}${foot}</div>`;
+}
+function foodInput(t) {
+  if (t.id !== 'food-dec') return false;
+  foodDo(t.dataset.date, 'adminFoodSet', { decider: t.value }, t.value ? (t.value === meFull() ? 'You’re picking.' : t.value.split(' ')[0] + ' is picking. They’ll see it on their Staff Portal.') : 'Picker cleared.');
+  return true;
+}
+async function foodAct(a, d) {
+  switch (a) {
+    case 'foodRefresh': loadFood(d.date, true); render(); return true;
+    case 'foodEd': { const k = foodKeyOf(d.date), f = (S.food[k] || {}).food || {}; S.foodEd = k;
+      S.drafts['fd-place-' + d.date] = f.place || ''; S.drafts['fd-menu-' + d.date] = f.menu || ''; S.drafts['fd-by-' + d.date] = f.by || ''; render(); return true; }
+    case 'foodEdCancel': S.foodEd = null; render(); return true;
+    case 'foodPlaceSave': {
+      const g = id => String(S.drafts[id + d.date] ?? '').trim();
+      if (!g('fd-place-')) { toast('Type where the food is from.'); return true; }
+      if (await foodDo(d.date, 'adminFoodSet', { place: g('fd-place-'), menu: g('fd-menu-'), by: g('fd-by-') }, 'Saved. Everyone on today’s schedule can order on the Staff Portal.')) {
+        S.foodEd = null; ['fd-place-', 'fd-menu-', 'fd-by-'].forEach(p => delete S.drafts[p + d.date]); render(); }
+      return true;
+    }
+    case 'foodMine': {
+      const order = String(S.drafts['fd-order-' + d.date] ?? '').trim(), notes = String(S.drafts['fd-notes-' + d.date] ?? '').trim();
+      const f = (S.food[foodKeyOf(d.date)] || {}).food || {}, had = (f.orders || []).some(o => o.name.toLowerCase() === meFull().toLowerCase());
+      if (!order && !had) { toast('Type your order first.'); return true; }
+      if (await foodDo(d.date, 'adminFoodOrder', { name: meFull(), order, notes }, order ? 'Your order’s in.' : 'Your order was removed.')) {
+        delete S.drafts['fd-order-' + d.date]; delete S.drafts['fd-notes-' + d.date]; render(); }
+      return true;
+    }
+    case 'foodCopy': {
+      const f = (S.food[foodKeyOf(d.date)] || {}).food || {};
+      const text = (f.place ? f.place + '\n' : '') + (f.orders || []).map(foodOrderLine).join('\n');
+      try { await navigator.clipboard.writeText(text); toast('Orders copied.'); } catch { toast('Couldn’t copy.'); }
+      return true;
+    }
+    case 'foodOrdered': await foodDo(d.date, 'adminFoodSet', { ordered: d.on === '1' }, d.on === '1' ? 'Marked ordered. Orders are locked.' : 'Orders are open again.'); return true;
+  }
+  return false;
 }

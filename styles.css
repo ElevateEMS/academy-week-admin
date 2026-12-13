@@ -3593,3 +3593,20 @@ p.tw-owed { display: block; background: none; padding: 0; }
 .squad-ctl .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
 .squad-ctl .seg button { border: 0; background: none; padding: 3px 11px; font: inherit; font-size: 12.5px; color: var(--muted); cursor: pointer; }
 .squad-ctl .seg button.on { background: var(--sage-soft); color: var(--ink); font-weight: 600; }
+/* Food Order (Academy Week days, under Notes) */
+.fo { display: grid; gap: 10px; font-size: 14px; }
+.fo-dec { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+.fo-dec select { flex: 1; min-width: 0; }
+.fo-place-form { display: grid; gap: 6px; }
+.fo-place-form input, .fo-mine input { width: 100%; box-sizing: border-box; }
+.fo-row { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.fo-row .fo-by { width: 130px; margin-right: auto; }
+.fo-place { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+.fo-place a { color: var(--accent-dark, inherit); }
+.fo-edit { margin-left: auto; }
+.fo-list { list-style: none; margin: 0; padding: 0; }
+.fo-list li { padding: 5px 0; border-bottom: 1px dotted var(--line); }
+.fo-list li b { font-weight: 600; margin-right: 4px; }
+.fo-missing { margin: 0; }
+.fo-mine { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.fo-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
