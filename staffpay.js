@@ -1489,7 +1489,9 @@ function foodData(n) {
 const foodOrderLine = o => `${o.name}: ${o.order}${o.notes ? ' (' + o.notes + ')' : ''}`;
 function foodHeadBtns(n) {
   const fd = foodData(n); if (!fd || !fd.x) return '';
-  return `<button class="eye ${foodBusy[fd.k] ? 'spin' : ''}" data-act="foodRefresh" data-date="${fd.date}" title="Check for new orders" aria-label="Check for new orders">${RELOAD}</button>`;
+  const no = ((fd.x.food || {}).orders || []).length;
+  return (no ? `<button class="eye" data-act="foodCopy" data-date="${fd.date}" title="Copy orders (${no})" aria-label="Copy orders (${no})">${COPY_ICON}</button>` : '')
+    + `<button class="eye ${foodBusy[fd.k] ? 'spin' : ''}" data-act="foodRefresh" data-date="${fd.date}" title="Check for new orders" aria-label="Check for new orders">${RELOAD}</button>`;
 }
 function foodBox(n) {
   if (!staffReady()) return '<p class="muted small">The Food Order needs the Staff script connected.</p>';
@@ -1521,8 +1523,7 @@ function foodBox(n) {
       <input id="fd-notes-${date}" data-draft="fd-notes-${date}" value="${esc(dv('fd-notes-' + date, S.drafts['fd-who-' + date] === undefined && cur ? cur.notes : ''))}" placeholder="Notes" autocomplete="off">
       <span class="fo-mine-btns">${cur ? `<button class="link" data-act="foodDel" data-date="${date}" data-name="${esc(cur.name)}">Remove</button>` : ''}<button class="btn tiny" data-act="foodMine" data-date="${date}" ${S.foodSaving ? 'disabled' : ''}>${cur ? 'Save' : 'Add'}</button></span></div>` : '';
   const list = orders.length ? `<ul class="fo-list">${orders.map(o => `<li ${ordered ? '' : `data-act="foodPick" data-date="${date}" data-name="${esc(o.name)}" title="Change or remove this order"`} class="${!ordered ? 'fo-tap' : ''} ${cur && cur.name === o.name ? 'on' : ''}"><b>${esc(o.name)}</b> ${esc(o.order)}${o.notes ? ` <span class="muted">· ${esc(o.notes)}</span>` : ''}</li>`).join('')}</ul>` : '';
-  const foot = f.place ? `<div class="fo-foot">${orders.length ? `<button class="btn tiny" data-act="foodCopy" data-date="${date}">Copy orders · ${orders.length}</button>` : ''}
-      ${ordered ? `<span class="tag sage-tag">Ordered ✓ ${esc(new Date(f.ordered.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }))}</span><button class="link" data-act="foodOrdered" data-date="${date}" data-on="0">Undo</button>`
+  const foot = f.place ? `<div class="fo-foot">${ordered ? `<span class="tag sage-tag">Ordered ✓ ${esc(new Date(f.ordered.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }))}</span><button class="link" data-act="foodOrdered" data-date="${date}" data-on="0">Undo</button>`
         : `<button class="btn tiny primary" data-act="foodOrdered" data-date="${date}" data-on="1" ${S.foodSaving ? 'disabled' : ''}>Mark ordered</button>`}</div>` : '';
   return `<div class="fo">${dec}${place}${list}${missing.length ? `<p class="muted small fo-missing">Still to order: ${missing.map(esc).join(', ')}</p>` : ''}${myForm}${foot}</div>`;
 }
