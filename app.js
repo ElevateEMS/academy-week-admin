@@ -3452,8 +3452,9 @@ function rosterCell(s, k) {
   if (k === 'comp') return btn(c.Q ? yes : no);
   if (k === 'grade') {
     const g = gradeOf(s), low = n => n != null && n < PASS_MARK;
-    // How the final went (the better of final and retake): under 75 amber, 75–79 yellow, 80+ nothing (done); a failed retake = rose.
-    const fcls = g.retake != null && g.retake < PASS_MARK && (g.final == null || g.final < PASS_MARK) ? 'gr-fail' : g.counted == null || g.counted >= PASS_MARK ? '' : g.counted < 75 ? 'gr-amber' : 'gr-yellow';
+    // How the final went (the better of final and retake): under 75 rose (like missing items), 75–79 yellow (like contacts 5–9),
+    // 80+ nothing (done); a failed retake = rose too.
+    const fcls = g.retake != null && g.retake < PASS_MARK && (g.final == null || g.final < PASS_MARK) ? 'gr-fail' : g.counted == null || g.counted >= PASS_MARK ? '' : g.counted < 75 ? 'gr-fail' : 'gr-yellow';
     const tip = [g.final != null ? 'Final exam ' + gradeNum(g.final) : '', g.retake != null ? 'Retake ' + gradeNum(g.retake) : ''].filter(Boolean).join(' · ');
     return btn(g.shown == null ? no : `<b class="${low(g.shown) && !fcls ? 'low' : ''}">${gradeNum(g.shown)}</b>`, fcls, tip);
   }
