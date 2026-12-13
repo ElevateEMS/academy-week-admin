@@ -3450,13 +3450,18 @@ function rosterCell(s, k) {
   }
   if (k === 'assign') { const n = PORTAL_ASSIGNMENTS.filter(([L]) => assignDone(s, L)).length; return btn(n === PORTAL_ASSIGNMENTS.length ? yes : !n ? no : n + ' of ' + PORTAL_ASSIGNMENTS.length, n === PORTAL_ASSIGNMENTS.length || !n ? '' : 'soft'); }
   if (k === 'comp') return btn(c.Q ? yes : no);
-  if (k === 'grade') {
-    const g = gradeOf(s), low = n => n != null && n < PASS_MARK;
+  if (k === 'final') { // the final exam (and retake: "62 → 85", the higher counts); opens the small Final exam pop-up
+    const g = gradeOf(s);
     // How the final went (the better of final and retake): under 75 rose (like missing items), 75–79 yellow (like contacts 5–9),
     // 80+ nothing (done); a failed retake = rose too.
     const fcls = g.retake != null && g.retake < PASS_MARK && (g.final == null || g.final < PASS_MARK) ? 'gr-fail' : g.counted == null || g.counted >= PASS_MARK ? '' : g.counted < 75 ? 'gr-fail' : 'gr-yellow';
     const tip = [g.final != null ? 'Final exam ' + gradeNum(g.final) : '', g.retake != null ? 'Retake ' + gradeNum(g.retake) : ''].filter(Boolean).join(' · ');
-    return btn(g.shown == null ? no : `<b class="${low(g.shown) && !fcls ? 'low' : ''}">${gradeNum(g.shown)}</b>`, fcls, tip);
+    const inner = g.final == null && g.retake == null ? no : g.retake == null ? gradeNum(g.final) : g.final == null ? gradeNum(g.retake) : `${gradeNum(g.final)} → ${gradeNum(g.retake)}`;
+    return btn(inner, fcls, tip || 'Final exam');
+  }
+  if (k === 'grade') {
+    const g = gradeOf(s);
+    return btn(g.shown == null ? no : `<b class="${g.shown < PASS_MARK ? 'low' : ''}">${gradeNum(g.shown)}</b>`);
   }
   if (k === 'awU') return btn(c.U ? yes : no, '', 'All skills');
   if (k === 'awV') { // both stations at a glance (from the Psychomotor Exam tab); ✓ Pass once the roster says so
@@ -3484,10 +3489,13 @@ function rosterCell(s, k) {
 // Roster columns, left to right. Notes and Portal status are on each student's page instead (a Paused / Limited
 // student's name is highlighted here; so is one you're keeping an eye on).
 // All the same width (after # 3 and Student 17), so the columns are evenly spaced.
-const ROSTER_W = Object.fromEntries(['cpr', 'fp', 'ride', 'pc', 'assign', 'comp', 'grade', 'nremt'].map(k => [k, 80 / 8]));
+const ROSTER_W = Object.fromEntries(['cpr', 'fp', 'ride', 'pc', 'assign', 'comp', 'final', 'grade', 'nremt'].map(k => [k, 80 / 9]));
 const ROSTER_COLS = [['cpr', 'CPR'], ['fp', 'Background<br>Check'],
-  ['ride', 'Clinical<br>Clearance'], ['pc', 'Patient<br>Contacts'], ['assign', 'Assignments'], ['comp', '<span class="off-phone">Academy Week</span><span class="on-phone">AW</span><br>Attestation'], ['grade', 'Course<br>Grade'],
+  ['ride', 'Clinical<br>Clearance'], ['pc', 'Patient<br>Contacts'], ['assign', 'Assignments'], ['comp', '<span class="off-phone">Academy Week</span><span class="on-phone">AW</span><br>Attestation'], ['final', 'Final<br>Exam'], ['grade', 'Course<br>Grade'],
   ['nremt', 'NREMT<br>Exam']]; // (Last Class Paperwork, Final Disposition, Skills and Psychomotor: the In-Person view)
+// The grade column says Current Grade until the first final exam is in, then Course Grade.
+const finalsIn = () => students().some(s => { const g = gradeOf(s); return g.final != null || g.retake != null; });
+const rosterCols = () => { const fin = finalsIn(); return ROSTER_COLS.map(([k, l]) => [k, k === 'grade' && !fin ? 'Current<br>Grade' : l]); };
 // Enrollment (folds open right after Student; the rest slides off to the right): px widths while it's open.
 const ENROLL_COLS = [['email', 'Email', 250], ['book', 'Textbook', 84], ['pay', 'Payments', 170], ['orient', 'Orientation', 140], ['paper', 'First Class<br>Paperwork', 104]];
 // Enrollment columns, per cohort: open until the standard final payment date (orientation + 29 days, emails.js usualDue),
@@ -3520,7 +3528,7 @@ function enrollCell(s, k) {
 const ROSTER_TIPS = {
   paper: 'First Class Paperwork, Orientation Roster and Clinical Agreement',
   cpr: 'CPR card uploaded, or their CPR class sign-up', fp: 'Background check: FieldPrint fingerprinting scheduled', ride: 'Cleared = Clinical Agreement, Vital Signs Practice and the Clinical Readiness attestation all done (plus the review session assessment from Spring 2027 on)', pc: 'Patient contacts: 10 to finish, 5 to attend Academy Week',
-  assign: 'The Student Hub’s 10 assignments', comp: 'Their Academy Week Readiness & Compliance Attestation: confirms they’ve completed everything needed to attend Academy Week', grade: 'Coursework from JBL, then the course grade with the final exam',
+  assign: 'The Student Hub’s 10 assignments', comp: 'Their Academy Week Readiness & Compliance Attestation: confirms they’ve completed everything needed to attend Academy Week', final: 'Final exam, and the retake if they took one (the higher score counts)', grade: 'Coursework from JBL, then the course grade with the final exam',
   awU: 'All skills signed off', awV: 'Psychomotor exam result', awW: 'Last class signatures', dispo: 'VAOEMS and NREMT dispositions', nremt: 'NREMT exam attempts', aw: 'Academy Week',
 };
 // The Enrollment view's textbook: a book = bought it through us (D); with a check once their access code is issued.
@@ -3561,7 +3569,7 @@ function nameMarks(s) {
 function rosterStudentsView() {
   const everyone = students(), q = S.search.trim().toLowerCase();
   const all = everyone.filter(s => !s.out), shown = [...all, ...everyone.filter(s => s.out)].filter(s => (!q || s.name.toLowerCase().includes(q)));
-  const open = enrollOpen(), ec = open ? ENROLL_COLS : [];
+  const open = enrollOpen(), ec = open ? ENROLL_COLS : [], ROSTER_COLS = rosterCols();
   // Folded: % widths that fill the box. Open: px widths, wider than the box (scroll sideways; # and Student stay put).
   const cols = open ? `<col style="width:44px"><col style="width:240px">${ec.map(([, , w]) => `<col style="width:${w}px">`).join('')}${ROSTER_COLS.map(() => '<col style="width:112px">').join('')}`
     : `<col style="width:3%"><col style="width:17%">${ROSTER_COLS.map(([k]) => `<col style="width:${ROSTER_W[k]}%">`).join('')}`;
@@ -3620,6 +3628,7 @@ const CELL_EDITS = {
   aw: ['Academy Week', [['U', 'All skills'], ['V', 'Psychomotor exam', 'select'], ['W', 'Last Class Paperwork']]],
   dispo: ['Disposition', [['X', 'VAOEMS', 'select'], ['Y', 'NREMT', 'select']]],
   nremt: ['NREMT exam', [['Z', '1st attempt', 'select'], ['AA', '2nd attempt', 'select'], ['AB', '3rd attempt', 'select']]],
+  final: ['Final exam', []],
   grade: ['Course grade', []],
 };
 // Text with a small copy button after it (an email or phone, to paste somewhere else).
@@ -3719,6 +3728,13 @@ function cellEdModal() {
   }
   if (ed.k === 'cpr') body += `<label class="ce-row"><span>CPR class sign-up</span><input id="${dk('J')}" data-draft="${dk('J')}" value="${esc(S.drafts[dk('J')] ?? c.J ?? '')}" placeholder="e.g. 9/13/2026"></label>
     <div class="ce-save"><button class="btn small primary" data-act="cellText" data-sid="${s.sid}" data-l="J">Save sign-up</button></div>`;
+  if (ed.k === 'final') { // just the final and the retake (the cursor starts in Final exam, or Retake once there's a final)
+    const g = gradeOf(s), v = (f, cur) => esc(S.drafts[dk(f)] ?? (cur == null ? '' : gradeNum(cur)));
+    const inp = (f, label, cur, note) => `<label class="ce-row"><span>${label}</span><input id="${dk(f)}" data-draft="${dk(f)}" data-grade="${s.sid}" data-grade-enter="${s.sid}" data-sid="${s.sid}" inputmode="decimal" value="${v(f, cur)}" placeholder="–"><span class="muted small">${note}</span></label>`;
+    body = inp('fin', 'Final exam', g.final, '30% of the course grade') + inp('re', 'Retake', g.retake, 'the higher score counts')
+      + `<p class="muted small">The final exam needs ${PASS_MARK} or higher to pass.</p>
+      <div class="ce-save"><button class="btn primary" data-act="gradeSave" data-sid="${s.sid}">Save</button></div>`;
+  }
   if (ed.k === 'grade') {
     const g = gradeOf(s), v = (f, cur) => esc(S.drafts[dk(f)] ?? (cur == null ? '' : gradeNum(cur)));
     const inp = (f, label, cur, note = '') => `<label class="ce-row"><span>${label}</span><input id="${dk(f)}" data-draft="${dk(f)}" data-grade="${s.sid}" inputmode="decimal" value="${v(f, cur)}" placeholder="–">${note ? `<span class="muted small">${note}</span>` : ''}</label>`;
@@ -4543,6 +4559,7 @@ document.addEventListener('keydown', e => {
   if (e.target.classList && e.target.classList.contains('pe-note-in') && (e.key === 'Enter' || e.key === 'Escape')) {
     e.preventDefault(); if (e.key === 'Enter') act('peNoteSave', e.target); else { delete S.drafts[e.target.id]; S.peNoteEd = null; render(); } return;
   }
+  if (e.key === 'Enter' && e.target.dataset && e.target.dataset.gradeEnter) { e.preventDefault(); act('gradeSave', e.target); return; } // Final exam pop-up: Enter saves
   if (e.target.dataset && e.target.dataset.edit) {
     if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); return; }
     if (e.key === 'Escape') { delete S.drafts[e.target.id]; S.editItem = null; render(); return; }
@@ -4655,7 +4672,12 @@ async function act(a, el = {}, e) {
       case 'stuMode': S.stuMode = d.v; render(); break;
       case 'enrollToggle': setEnrollOpen(!enrollOpen()); render(); break;
       case 'droppedToggle': if (e) e.preventDefault(); S.droppedOpen = !S.droppedOpen; render(); break;
-      case 'cellEd': S.cellEd = { sid: d.sid, k: d.k }; render(); break;
+      case 'cellEd': S.cellEd = { sid: d.sid, k: d.k }; render();
+        if (d.k === 'final') { // the cursor in Final exam, or in Retake once there's a final
+          const s = studentBySid(d.sid), g = s ? gradeOf(s) : {};
+          setTimeout(() => { const el = document.getElementById('ce-' + (g.final == null ? 'fin' : 're') + '-' + d.sid); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 0);
+        }
+        break;
       case 'cellEdClose': cellEdClose(); break;
       case 'psychOpen': S.psychEd = d.sid ? { sid: d.sid } : { row: /^p:/.test(d.row) ? d.row : Number(d.row) }; render(); break;
       case 'psychClose': S.psychEd = null; Object.keys(S.drafts).filter(k => /^psy-notes-/.test(k)).forEach(k => delete S.drafts[k]); render(); break;
@@ -4759,7 +4781,8 @@ async function act(a, el = {}, e) {
         if (bad) { toast('Grades need to be numbers.'); break; }
         try {
           const retake = numOrNull(dv('re', g.retake)), fin = numOrNull(dv('fin', g.final));
-          await saveGrade(d.sid, { coursework: dv('cw', g.coursework), final: dv('fin', g.final), retake: dv('re', g.retake), override: dv('ov', g.override) }); cellEdClose(); toast('Course grade saved.');
+          const wasFinal = S.cellEd && S.cellEd.k === 'final';
+          await saveGrade(d.sid, { coursework: dv('cw', g.coursework), final: dv('fin', g.final), retake: dv('re', g.retake), override: dv('ov', g.override) }); cellEdClose(); toast(wasFinal ? 'Final exam saved.' : 'Course grade saved.');
           // A failed retake (newly entered): straight into Drop / Withdraw, Dropped picked with the note, for you to confirm.
           if (retake != null && retake < PASS_MARK && retake !== g.retake && (fin == null || fin < PASS_MARK)) {
             S.dropAsk = d.sid; ['drop-date', 'drop-rec'].forEach(k => delete S.drafts[k]);
