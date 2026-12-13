@@ -3452,7 +3452,10 @@ function rosterCell(s, k) {
   if (k === 'comp') return btn(c.Q ? yes : no);
   if (k === 'grade') {
     const g = gradeOf(s), low = n => n != null && n < PASS_MARK;
-    return btn(g.shown == null ? no : `<b class="${low(g.shown) ? 'low' : ''}">${gradeNum(g.shown)}</b>`, '', g.counted != null ? 'Final exam ' + gradeNum(g.counted) : '');
+    // How the final went (the better of final and retake): under 75 amber, 75–79 yellow, 80+ nothing (done); a failed retake = rose.
+    const fcls = g.retake != null && g.retake < PASS_MARK && (g.final == null || g.final < PASS_MARK) ? 'gr-fail' : g.counted == null || g.counted >= PASS_MARK ? '' : g.counted < 75 ? 'gr-amber' : 'gr-yellow';
+    const tip = [g.final != null ? 'Final exam ' + gradeNum(g.final) : '', g.retake != null ? 'Retake ' + gradeNum(g.retake) : ''].filter(Boolean).join(' · ');
+    return btn(g.shown == null ? no : `<b class="${low(g.shown) && !fcls ? 'low' : ''}">${gradeNum(g.shown)}</b>`, fcls, tip);
   }
   if (k === 'awU') return btn(c.U ? yes : no, '', 'All skills');
   if (k === 'awV') { // both stations at a glance (from the Psychomotor Exam tab); ✓ Pass once the roster says so
@@ -4753,7 +4756,17 @@ async function act(a, el = {}, e) {
         const g = gradeOf(s), dv = (f, cur) => S.drafts['ce-' + f + '-' + d.sid] !== undefined ? S.drafts['ce-' + f + '-' + d.sid] : cur;
         const bad = ['cw', 'fin', 're', 'ov'].find(f => { const v = S.drafts['ce-' + f + '-' + d.sid]; return v !== undefined && String(v).trim() && numOrNull(v) == null; });
         if (bad) { toast('Grades need to be numbers.'); break; }
-        try { await saveGrade(d.sid, { coursework: dv('cw', g.coursework), final: dv('fin', g.final), retake: dv('re', g.retake), override: dv('ov', g.override) }); cellEdClose(); toast('Course grade saved.'); }
+        try {
+          const retake = numOrNull(dv('re', g.retake)), fin = numOrNull(dv('fin', g.final));
+          await saveGrade(d.sid, { coursework: dv('cw', g.coursework), final: dv('fin', g.final), retake: dv('re', g.retake), override: dv('ov', g.override) }); cellEdClose(); toast('Course grade saved.');
+          // A failed retake (newly entered): straight into Drop / Withdraw, Dropped picked with the note, for you to confirm.
+          if (retake != null && retake < PASS_MARK && retake !== g.retake && (fin == null || fin < PASS_MARK)) {
+            S.dropAsk = d.sid; ['drop-date', 'drop-rec'].forEach(k => delete S.drafts[k]);
+            S.drafts['drop-kind'] = 'Dropped';
+            S.drafts['drop-note'] = 'Failed the final exam retake (retake ' + gradeNum(retake) + (fin != null ? ', final ' + gradeNum(fin) : '') + ').';
+            render();
+          }
+        }
         catch (e) { toast(e.message); }
         break;
       }
