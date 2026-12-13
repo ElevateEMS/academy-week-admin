@@ -1496,7 +1496,7 @@ function foodBox(n) {
   const fd = foodData(n); if (!fd) return '<p class="muted small">Add the Academy Week start date in Course Details first.</p>';
   if (!fd.x) return S.foodErr ? `<p class="muted small">Couldn’t load: ${esc(S.foodErr)}</p>` : '<p class="loading">Loading…</p>';
   const { date, k } = fd, f = fd.x.food, people = fd.x.people || [], dv = (id, v) => S.drafts[id] ?? v ?? '';
-  const ordered = !!f.ordered, mineK = meFull().toLowerCase();
+  const ordered = !!f.ordered;
   const names = [...new Set(['Bella Brown', 'Nick Brown', ...people])];
   const dec = `<label class="fo-dec">Who’s picking<select id="food-dec" data-date="${date}" ${ordered || S.foodSaving ? 'disabled' : ''}>
       <option value="">Not set</option>${names.map(p => `<option ${f.decider === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></label>`;
@@ -1511,11 +1511,16 @@ function foodBox(n) {
     : f.decider ? `<p class="muted small">Waiting on ${esc(f.decider.split(' ')[0])} to pick the place (their Staff Portal).</p>` : '';
   const orders = f.orders || [], has = o => orders.some(x => x.name.toLowerCase() === o.toLowerCase() || x.name.toLowerCase().split(' ')[0] === o.toLowerCase().split(' ')[0] && x.name.toLowerCase().split(' ').pop() === o.toLowerCase().split(' ').pop());
   const missing = f.place ? people.filter(p => !has(p)) : [];
-  const mine = orders.find(o => o.name.toLowerCase() === mineK);
-  const myForm = f.place && !ordered ? `<div class="fo-mine"><input id="fd-order-${date}" data-draft="fd-order-${date}" value="${esc(dv('fd-order-' + date, mine && mine.order))}" placeholder="Your order" autocomplete="off">
-      <input id="fd-notes-${date}" data-draft="fd-notes-${date}" value="${esc(dv('fd-notes-' + date, mine && mine.notes))}" placeholder="Notes" autocomplete="off">
-      <button class="btn tiny" data-act="foodMine" data-date="${date}" ${S.foodSaving ? 'disabled' : ''}>${mine ? 'Save' : 'Add mine'}</button></div>` : '';
-  const list = orders.length ? `<ul class="fo-list">${orders.map(o => `<li><b>${esc(o.name)}</b> ${esc(o.order)}${o.notes ? ` <span class="muted">· ${esc(o.notes)}</span>` : ''}</li>`).join('')}</ul>` : '';
+  // An order for anyone (they told you in person): who (you to start, Nick, or anyone on the schedule who hasn't ordered;
+  // tap an order in the list to change or remove it), what, notes.
+  const who = dv('fd-who-' + date, meFull()), cur = orders.find(o => o.name.toLowerCase() === who.toLowerCase());
+  const whoOpts = [...new Set([meFull(), meFull() === 'Bella Brown' ? 'Nick Brown' : 'Bella Brown', ...people.filter(p => !has(p)), ...(cur ? [cur.name] : [])])]
+    .filter(n => n === who || !orders.some(o => o.name.toLowerCase() === n.toLowerCase()) || n === meFull());
+  const myForm = f.place && !ordered ? `<div class="fo-mine"><select id="fd-who-${date}" data-draft="fd-who-${date}" aria-label="Whose order">${whoOpts.map(n => `<option value="${esc(n)}" ${n === who ? 'selected' : ''}>${esc(n === meFull() ? 'Me' : n)}</option>`).join('')}</select>
+      <input id="fd-order-${date}" data-draft="fd-order-${date}" value="${esc(dv('fd-order-' + date, S.drafts['fd-who-' + date] === undefined && cur ? cur.order : ''))}" placeholder="${who === meFull() ? 'Your order' : esc(who.split(' ')[0]) + '’s order'}" autocomplete="off">
+      <input id="fd-notes-${date}" data-draft="fd-notes-${date}" value="${esc(dv('fd-notes-' + date, S.drafts['fd-who-' + date] === undefined && cur ? cur.notes : ''))}" placeholder="Notes" autocomplete="off">
+      <span class="fo-mine-btns">${cur ? `<button class="link" data-act="foodDel" data-date="${date}" data-name="${esc(cur.name)}">Remove</button>` : ''}<button class="btn tiny" data-act="foodMine" data-date="${date}" ${S.foodSaving ? 'disabled' : ''}>${cur ? 'Save' : 'Add'}</button></span></div>` : '';
+  const list = orders.length ? `<ul class="fo-list">${orders.map(o => `<li ${ordered ? '' : `data-act="foodPick" data-date="${date}" data-name="${esc(o.name)}" title="Change or remove this order"`} class="${!ordered ? 'fo-tap' : ''} ${cur && cur.name === o.name ? 'on' : ''}"><b>${esc(o.name)}</b> ${esc(o.order)}${o.notes ? ` <span class="muted">· ${esc(o.notes)}</span>` : ''}</li>`).join('')}</ul>` : '';
   const foot = f.place ? `<div class="fo-foot">${orders.length ? `<button class="btn tiny" data-act="foodCopy" data-date="${date}">Copy orders · ${orders.length}</button>` : ''}
       ${ordered ? `<span class="tag sage-tag">Ordered ✓ ${esc(new Date(f.ordered.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }))}</span><button class="link" data-act="foodOrdered" data-date="${date}" data-on="0">Undo</button>`
         : `<button class="btn tiny primary" data-act="foodOrdered" data-date="${date}" data-on="1" ${S.foodSaving ? 'disabled' : ''}>Mark ordered</button>`}</div>` : '';
@@ -1539,12 +1544,19 @@ async function foodAct(a, d) {
         S.foodEd = null; ['fd-place-', 'fd-menu-', 'fd-by-'].forEach(p => delete S.drafts[p + d.date]); render(); }
       return true;
     }
-    case 'foodMine': {
-      const order = String(S.drafts['fd-order-' + d.date] ?? '').trim(), notes = String(S.drafts['fd-notes-' + d.date] ?? '').trim();
-      const f = (S.food[foodKeyOf(d.date)] || {}).food || {}, had = (f.orders || []).some(o => o.name.toLowerCase() === meFull().toLowerCase());
-      if (!order && !had) { toast('Type your order first.'); return true; }
-      if (await foodDo(d.date, 'adminFoodOrder', { name: meFull(), order, notes }, order ? 'Your order’s in.' : 'Your order was removed.')) {
-        delete S.drafts['fd-order-' + d.date]; delete S.drafts['fd-notes-' + d.date]; render(); }
+    case 'foodPick': { // tap an order: it fills the row to change (or Remove)
+      const f = (S.food[foodKeyOf(d.date)] || {}).food || {}, o = (f.orders || []).find(x => x.name === d.name); if (!o) return true;
+      S.drafts['fd-who-' + d.date] = o.name; S.drafts['fd-order-' + d.date] = o.order; S.drafts['fd-notes-' + d.date] = o.notes || ''; render();
+      setTimeout(() => { const x = document.getElementById('fd-order-' + d.date); if (x) x.focus(); }, 0); return true;
+    }
+    case 'foodMine': case 'foodDel': {
+      const name = a === 'foodDel' ? d.name : (S.drafts['fd-who-' + d.date] || meFull());
+      const order = a === 'foodDel' ? '' : String(S.drafts['fd-order-' + d.date] ?? '').trim(), notes = a === 'foodDel' ? '' : String(S.drafts['fd-notes-' + d.date] ?? '').trim();
+      const f = (S.food[foodKeyOf(d.date)] || {}).food || {}, had = (f.orders || []).some(o => o.name.toLowerCase() === name.toLowerCase());
+      const who = name === meFull() ? 'Your' : name.split(' ')[0] + '’s';
+      if (!order && !had) { toast('Type the order first.'); return true; }
+      if (await foodDo(d.date, 'adminFoodOrder', { name, order, notes }, order ? who + ' order’s in.' : who + ' order was removed.')) {
+        ['fd-who-', 'fd-order-', 'fd-notes-'].forEach(p => delete S.drafts[p + d.date]); render(); }
       return true;
     }
     case 'foodCopy': {

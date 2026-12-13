@@ -3608,7 +3608,11 @@ p.tw-owed { display: block; background: none; padding: 0; }
 .fo-list li { padding: 5px 0; border-bottom: 1px dotted var(--line); }
 .fo-list li b { font-weight: 600; margin-right: 4px; }
 .fo-missing { margin: 0; }
-.fo-mine { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.fo-mine { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 2fr) minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.fo-mine select { height: 32px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; padding: 4px 26px 4px 8px; background-color: var(--paper); font: inherit; font-size: 13px; color: var(--ink); outline: none; min-width: 0; }
+.fo-mine-btns { display: flex; align-items: center; gap: 8px; }
+.fo-list li.fo-tap { cursor: pointer; border-radius: 6px; } .fo-list li.fo-tap:hover { background: var(--blush-soft); }
+.fo-list li.on { background: var(--blush-soft); }
 .fo-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 /* Food Order: the app's rounded dropdown + underline text boxes (not the browser's plain ones) */
 .fo-dec select { height: 36px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; padding: 6px 28px 6px 10px; background-color: var(--paper); font: inherit; font-size: 14px; color: var(--ink); outline: none; }
