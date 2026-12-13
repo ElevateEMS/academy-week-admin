@@ -591,7 +591,9 @@ function staffTasks(n, { carry = true } = {}) {
   const people = staffPeople();
   // Pay data not here yet (no saved copy either: a new computer or cohort): Timesheets and Pay wait for it instead of guessing.
   const waiting = staffReady() && !staffCohortData();
-  const days = carry ? Array.from({ length: n }, (_, i) => i + 1) : [n];
+  // An earlier day carries forward only once it's over (its date has passed): today's lines stay on today until tomorrow.
+  const over = d => { const iso = dayDate(d); return !iso || iso < todayIso(); };
+  const days = carry ? Array.from({ length: n }, (_, i) => i + 1).filter(d => d === n || over(d)) : [n];
   days.forEach(d => {
     const working = people.filter(p => p.days.includes(d));
     if (!working.length) return;
@@ -614,13 +616,13 @@ function staffTasks(n, { carry = true } = {}) {
   people.forEach(p => {
     const sp = staffReady() ? staffPayFor(p.name) : null, first = Math.min(...p.days);
     if (!sp || !sp.matched || !sp.w9 || sp.volunteer || sp.maxRole === 'Volunteer') return; // (volunteers aren't paid: no W-9)
-    if (first === n || (carry && first < n && !sp.w9.on)) out.push({ html: '📝 W-9 · ' + esc(p.name), sub: first === n ? 'first day' : '',
+    if (first === n || (carry && first < n && over(first) && !sp.w9.on)) out.push({ html: '📝 W-9 · ' + esc(p.name), sub: first === n ? 'first day' : '',
       done: !!sp.w9.on, late: first < n ? first : null, attrs: `data-act="w9Info" data-name="${esc(p.name)}"` });
   });
   people.forEach(p => {
     const sp = staffReady() ? staffPayFor(p.name) : null, paid = sp ? sp.paid : !!p.doc.paid;
     if (waiting) return;
-    if (p.lastDay === n || (carry && p.lastDay < n && !paid)) {
+    if (p.lastDay === n || (carry && p.lastDay < n && over(p.lastDay) && !paid)) {
       out.push({ html: '💵 Pay ' + esc(p.name) + (sp && sp.unpaid > 0 ? ' · ' + money(sp.unpaid) : sp && sp.paid ? ' · ' + money(sp.total) : ''),
         sub: p.lastDay === n ? 'last day' : '', done: paid, late: p.lastDay < n ? p.lastDay : null,
         attrs: staffReady() ? `data-act="payOpen" data-name="${esc(p.name)}"` : `data-act="paid" data-key="${p.key}" data-name="${esc(p.name)}"` });
