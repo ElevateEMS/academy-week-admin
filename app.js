@@ -3195,7 +3195,8 @@ function awStudentsView() {
   const apk = phoneCol(pre ? 'awPre' : 'aw', awCols), o = k => k === apk ? ' pc-on' : '';
   // A filter whose count dropped to 0 shows everyone again.
   const on = (filter === 'behind' && counts.behind) || (filter === 'fixes' && counts.fixes) ? filter : 'all';
-  const shown = [...all, ...everyone.filter(s => s.out)].filter(s =>
+  // Not attending Academy Week: no row here (they stay on the Roster until they're dropped or withdrawn).
+  const shown = all.filter(s =>
     on === 'all' || (on === 'behind' && s.skill === 'behind') || (on === 'fixes' && s.fixes));
 
   // Who's behind on what, grouped by skill (for planning the next day).
