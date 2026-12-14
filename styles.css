@@ -393,6 +393,10 @@ textarea.lined::placeholder { color: var(--taupe-dark); font-style: italic; opac
 .behind-card { margin-bottom: 18px; }
 /* Peer Evaluations (Students page): the summary card, the column, and the section in a student's pop-up. */
 .peer-card { margin-bottom: 18px; padding-top: 12px; padding-bottom: 12px; }
+.modal.evals-modal { max-width: 760px; } .evals-modal .peer-card { margin-bottom: 0; }
+/* In-Person top right: "Evaluations ▾" (just text), left of the Skills Tracking sheet icon. */
+.evals-btn { border: 0; background: none; padding: 4px 2px; font: inherit; font-size: 14px; color: var(--ink); cursor: pointer; white-space: nowrap; }
+.evals-btn:hover, .evals-btn.on { color: var(--taupe-dark); } .evals-btn .caret { font-size: 11px; color: var(--taupe-dark); }
 .peer-sugg summary { cursor: pointer; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; list-style: none; }
 .peer-sugg summary::-webkit-details-marker { display: none; }
 .peer-sugg-title { font-family: var(--serif); font-size: 18px; color: var(--ink); }

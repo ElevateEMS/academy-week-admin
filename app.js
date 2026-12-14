@@ -987,6 +987,7 @@ function shell() {
   ${S.tplOpen ? templatesModal() : ''}
   ${S.bagEd ? bagEdModal() : ''}
   ${S.skillsSheet ? skillsSheetModal() : ''}
+  ${S.evalsOpen ? evalsModal() : ''}
   ${S.schTplOpen ? schTplModal() : ''}
   ${S.binderOpen ? binderModal() : ''}
   ${S.planOpen ? planModal() : ''}
@@ -3192,9 +3193,6 @@ function awStudentsView() {
   const awCols = pre ? [['textbook', 'Textbook'], ['next', 'Next'], ['final', 'Final'], ['orient', 'Orientation'], ['due', 'Due']]
     : [['pc', 'Patient contacts'], ['skills', 'Skills'], ['psy', 'Psychomotor'], ['awW', 'Last Class Paperwork'], ['dispo', 'Final Disposition'], ...(hasPeer ? [['peers', 'Peer evals']] : []), ['conduct', 'Conduct']];
   const apk = phoneCol(pre ? 'awPre' : 'aw', awCols), o = k => k === apk ? ' pc-on' : '';
-  const suggestions = peerEvals.filter(e => String(e.suggestions || '').trim()).sort((a, b) => String(a.at).localeCompare(String(b.at)));
-  const flagged = everyone.filter(s => peers[s.name] && peers[s.name].zeroCount).length;
-  const cf = courseFeedback(); // the Student Feedback form's course questions and comments
   // A filter whose count dropped to 0 shows everyone again.
   const on = (filter === 'behind' && counts.behind) || (filter === 'fixes' && counts.fixes) ? filter : 'all';
   const shown = [...all, ...everyone.filter(s => s.out)].filter(s =>
@@ -3209,28 +3207,10 @@ function awStudentsView() {
   const yes = v => v ? '<span class="em-yes">✓</span>' : '<span class="r-no">–</span>';
   const skillLabel = { on: 'On track', behind: 'Behind', done: 'Done' };
 
-  // (Its filters and the Skills Tracking sheet button are up beside the view switcher: awTopRight().)
+  // (Its filters, Evaluations and the Skills Tracking sheet button are up beside the view switcher: awTopRight().)
   return `${psychStrip()}
   ${!pre && skillRows.length ? `<section class="box shaded behind-card"><div class="box-head static"><h2>Behind by Skill</h2><span class="head-actions"><span class="muted small">for picking tomorrow’s scenarios</span> <button class="btn tiny" data-act="matchOpen">+ Additional Scenarios</button></span></div>
     <div class="behind-list">${skillRows.map(k => `<div><b>${esc(k)}</b> <span class="n">${bySkill[k].length}</span><span class="who">${bySkill[k].map(s => `<button class="link" data-act="openStudent" data-sid="${s.sid}">${esc(firstName(s.name))}</button>`).join(', ')}</span></div>`).join('')}</div>
-  </section>` : ''}
-  ${hasPeer || cf.n ? `<section class="box shaded peer-card">
-    ${hasPeer ? `
-    <details class="peer-sugg" ${S.peerSuggOpen ? 'open' : ''}><summary data-act="peerSuggToggle"><span class="peer-sugg-title">Suggestions for the groups/structure (${suggestions.length})</span>
-      <span class="muted small">${peerEvals.length} submitted${flagged ? ` · <span class="peer-flag">⚑ ${flagged} student${flagged === 1 ? '' : 's'} rated 0</span>` : ''}</span></summary>
-      ${suggestions.length ? `<ul>${suggestions.map(e => `<li>${esc(e.suggestions)} ${e.squad ? `<span class="muted small">· Squad ${e.squad}</span>` : ''}</li>`).join('')}</ul>` : ''}</details>` : ''}
-    ${cf.n ? `<details class="peer-sugg cf" ${S.cfOpen ? 'open' : ''}><summary data-act="cfToggle"><span class="peer-sugg-title">Course feedback (${cf.n})</span>
-      <span class="muted small">${cf.program != null ? 'Program ' + cf.program.toFixed(1) : ''}${cf.program != null && cf.aw != null ? ' · ' : ''}${cf.aw != null ? 'Academy Week ' + cf.aw.toFixed(1) : ''}</span></summary>
-      <div class="cf-body">
-        ${[['The Program', FB_PROGRAM, cf.q.program], ['Academy Week', FB_AW, cf.q.aw]].map(([h, qs, av]) => `<div class="cf-sec"><p class="cf-h">${h}</p>
-          <ul class="cf-qs">${qs.map((q, i) => `<li><span>${esc(q)}</span><b>${av[i] != null ? av[i].toFixed(1) : '–'}</b></li>`).join('')}</ul></div>`).join('')}
-        ${[['What worked well', cf.worked], ['Constructive criticism', cf.criticism]].map(([h, items]) => `<div class="cf-sec"><p class="cf-h">${h} <span class="muted small">${items.length}</span></p>
-          ${items.length ? `<ul class="cf-said">${items.map(x => `<li>${starBtn('cf:' + S.cohortKey + ':' + x.id + ':' + x.f, x.text, (x.f === 'worked' ? 'What worked well' : 'Constructive criticism') + ' · ' + S.cohortKey)}${esc(x.text)}</li>`).join('')}</ul>` : '<p class="muted small">None written yet.</p>'}</div>`).join('')}
-        ${['Nick', 'Bella'].map(who => { const o = cf.owners[who]; return `<div class="cf-sec"><p class="cf-h">${who} <span class="muted small">${o.n} rating${o.n === 1 ? '' : 's'}</span></p>
-          ${o.n ? `<ul class="cf-qs">${FB_KEYS.map(([k, l]) => `<li><span>${l}</span><b>${o.avg[k] != null ? o.avg[k].toFixed(1) : '–'}</b></li>`).join('')}</ul>` : '<p class="muted small">No ratings yet.</p>'}
-          ${o.comments.length ? `<ul class="cf-said">${o.comments.map(x => `<li>${starBtn('own:' + S.cohortKey + ':' + x.id + ':' + who, x.text, who + ' feedback · ' + S.cohortKey)}${esc(x.text)}</li>`).join('')}</ul>` : ''}</div>`; }).join('')}
-      </div></details>` : ''}
-    ${fbPdfRow()}
   </section>` : ''}
   <section class="box table-box" data-keep-scroll="awTable">
     <table class="roster aw-table phone-cols ${pre ? 'enroll-table' : ''} ${hasPeer ? 'has-peer' : ''}">
@@ -3602,10 +3582,47 @@ function droppedList() {
 }
 // The Academy Week view's tools, on the switcher's line: a filter only when it has someone in it (click again
 // to show everyone), and the Skills Tracking sheet.
+// Peer evaluations + course feedback: the "Evaluations ▾" button by the Skills Tracking sheet icon (once any are in)
+// opens them in a pop-up (S.evalsOpen), so the roster isn't pushed down.
+function evalsInfo() {
+  const everyone = students(), peers = peerStats(), peerEvals = (S.evals || []).filter(e => e.kind === 'peer');
+  const suggestions = peerEvals.filter(e => String(e.suggestions || '').trim()).sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  const flagged = everyone.filter(s => peers[s.name] && peers[s.name].zeroCount).length;
+  const cf = courseFeedback(); // the Student Feedback form's course questions and comments
+  return { hasPeer: peerEvals.length > 0, peerEvals, suggestions, flagged, cf };
+}
+function evalsBtn() {
+  const { hasPeer, peerEvals, flagged, cf } = evalsInfo();
+  if (!hasPeer && !cf.n) return '';
+  return `<button class="evals-btn ${S.evalsOpen ? 'on' : ''}" data-act="evalsOpen" title="Peer evaluations and course feedback">Evaluations <span class="muted">(${peerEvals.length + cf.n})</span>${flagged ? ' <span class="peer-flag">⚑</span>' : ''} <span class="caret">▾</span></button>`;
+}
+function evalsModal() {
+  const { hasPeer, peerEvals, suggestions, flagged, cf } = evalsInfo();
+  return `<div class="overlay" data-act="evalsClose"><div class="modal evals-modal" data-stop>
+    <div class="modal-head"><h2>Evaluations</h2><button class="x big" data-act="evalsClose" aria-label="Close">×</button></div>
+    <div class="modal-body peer-card">
+    ${hasPeer ? `
+    <details class="peer-sugg" ${S.peerSuggOpen ? 'open' : ''}><summary data-act="peerSuggToggle"><span class="peer-sugg-title">Suggestions for the groups/structure (${suggestions.length})</span>
+      <span class="muted small">${peerEvals.length} submitted${flagged ? ` · <span class="peer-flag">⚑ ${flagged} student${flagged === 1 ? '' : 's'} rated 0</span>` : ''}</span></summary>
+      ${suggestions.length ? `<ul>${suggestions.map(e => `<li>${esc(e.suggestions)} ${e.squad ? `<span class="muted small">· Squad ${e.squad}</span>` : ''}</li>`).join('')}</ul>` : ''}</details>` : ''}
+    ${cf.n ? `<details class="peer-sugg cf" ${S.cfOpen ? 'open' : ''}><summary data-act="cfToggle"><span class="peer-sugg-title">Course feedback (${cf.n})</span>
+      <span class="muted small">${cf.program != null ? 'Program ' + cf.program.toFixed(1) : ''}${cf.program != null && cf.aw != null ? ' · ' : ''}${cf.aw != null ? 'Academy Week ' + cf.aw.toFixed(1) : ''}</span></summary>
+      <div class="cf-body">
+        ${[['The Program', FB_PROGRAM, cf.q.program], ['Academy Week', FB_AW, cf.q.aw]].map(([h, qs, av]) => `<div class="cf-sec"><p class="cf-h">${h}</p>
+          <ul class="cf-qs">${qs.map((q, i) => `<li><span>${esc(q)}</span><b>${av[i] != null ? av[i].toFixed(1) : '–'}</b></li>`).join('')}</ul></div>`).join('')}
+        ${[['What worked well', cf.worked], ['Constructive criticism', cf.criticism]].map(([h, items]) => `<div class="cf-sec"><p class="cf-h">${h} <span class="muted small">${items.length}</span></p>
+          ${items.length ? `<ul class="cf-said">${items.map(x => `<li>${starBtn('cf:' + S.cohortKey + ':' + x.id + ':' + x.f, x.text, (x.f === 'worked' ? 'What worked well' : 'Constructive criticism') + ' · ' + S.cohortKey)}${esc(x.text)}</li>`).join('')}</ul>` : '<p class="muted small">None written yet.</p>'}</div>`).join('')}
+        ${['Nick', 'Bella'].map(who => { const o = cf.owners[who]; return `<div class="cf-sec"><p class="cf-h">${who} <span class="muted small">${o.n} rating${o.n === 1 ? '' : 's'}</span></p>
+          ${o.n ? `<ul class="cf-qs">${FB_KEYS.map(([k, l]) => `<li><span>${l}</span><b>${o.avg[k] != null ? o.avg[k].toFixed(1) : '–'}</b></li>`).join('')}</ul>` : '<p class="muted small">No ratings yet.</p>'}
+          ${o.comments.length ? `<ul class="cf-said">${o.comments.map(x => `<li>${starBtn('own:' + S.cohortKey + ':' + x.id + ':' + who, x.text, who + ' feedback · ' + S.cohortKey)}${esc(x.text)}</li>`).join('')}</ul>` : ''}</div>`; }).join('')}
+      </div></details>` : ''}
+    ${fbPdfRow()}
+    </div></div></div>`;
+}
 function awTopRight() {
   const all = students().filter(s => !s.out), counts = { behind: all.filter(s => s.skill === 'behind').length, fixes: all.filter(s => s.fixes).length };
   const chip = (k, l) => counts[k] ? `<button class="chip ${S.filter === k ? 'on' : ''}" data-act="filter" data-f="${S.filter === k ? 'all' : k}">${l} <b>${counts[k]}</b></button>` : '';
-  return `<span class="aw-chips">${chip('behind', 'Behind on skills') + chip('fixes', 'Contacts to fix')}</span>`
+  return `<span class="aw-chips">${chip('behind', 'Behind on skills') + chip('fixes', 'Contacts to fix') + evalsBtn()}</span>`
     + `<button class="eye skills-ic" data-act="skillsSheet" title="Skills Tracking sheet" aria-label="Skills Tracking sheet">${SHEET}</button>`;
 }
 function studentsView() {
@@ -4585,6 +4602,7 @@ document.addEventListener('keydown', e => {
     if (S.dropAsk && !S.datePick) { if (!S.dropBusy) dropClose(); return; }
     if (S.guardianAsk) { guardianClose(); return; }
     if (S.watchAsk) { S.watchAsk = null; render(); return; }
+    if (S.evalsOpen) { S.evalsOpen = false; render(); return; }
     if (S.stationAsk) { S.stationAsk = null; render(); return; }
     if (S.cert && !S.cert.busy) { certClose(); return; }
     if (S.paper && !S.paper.busy) { paperClose(); return; }
@@ -5507,6 +5525,8 @@ async function act(a, el = {}, e) {
       }
       case 'peerSuggToggle': e && e.preventDefault(); S.peerSuggOpen = !S.peerSuggOpen; render(); break;
       case 'cfToggle': e && e.preventDefault(); S.cfOpen = !S.cfOpen; render(); break;
+      case 'evalsOpen': S.evalsOpen = true; S.peerSuggOpen = true; S.cfOpen = true; render(); break; // (both parts open to start)
+      case 'evalsClose': S.evalsOpen = false; render(); break;
       case 'fbPdfSave': {
         if (S.fbPdfBusy) break;
         S.fbPdfBusy = true; render();
