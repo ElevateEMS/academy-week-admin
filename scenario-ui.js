@@ -440,10 +440,9 @@ function signoffBox(n) {
   const evGoal = Math.max(0, ...SKILL_ORDER().filter(k => Match.isEvery(k)).map(k => targets[k] || 0));
   const row = (label, add, tot, goal) => `<tr class="${add ? '' : 'faded'} ${tot < goal ? 'short' : ''}">
       <td>${esc(label)}</td><td class="num">+${add}</td>
-      <td class="num">${tot} of ${goal}${tot >= goal ? ' <span class="ok">✓</span>' : ''}</td>
-      <td class="togo">${tot < goal ? (goal - tot) + ' to go' : ''}</td></tr>`;
-  return `<section class="box signoffs ${phFolded('schSignFold') ? 'ph-folded' : ''}"><div class="box-head static"><h2>${phFoldBtn('schSignFold', 'Sign-offs through Day ' + n)}</h2></div>
-    <p class="muted small">What the scenarios on the stations give each student (add-ons included). OB is rote only, so it isn’t here.</p>
+      <td class="num">${tot} of ${goal}</td>
+      <td class="togo">${tot < goal ? (goal - tot) + ' to go' : '<span class="ok">✓</span>'}</td></tr>`;
+  return `<section class="box signoffs ${phFolded('schSignFold') ? 'ph-folded' : ''}"><div class="box-head static"><h2>${phFoldBtn('schSignFold', 'Summative Skills through Day ' + n)}</h2></div>
     <table class="signoff-table"><thead><tr><th>Skill</th><th class="num">Today</th><th class="num">Through Day ${n}</th><th></th></tr></thead><tbody>
       ${row('Vital signs & transport (every scenario)', today.count, runs, evGoal)}
       ${skills.map(k => row(k, today.have[k] || 0, total[k] || 0, targets[k])).join('')}
