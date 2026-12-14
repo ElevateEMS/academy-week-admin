@@ -1903,6 +1903,7 @@ function schedMore(n, cls = '') {
       <button class="icon-btn ${S.schMenu ? 'on' : ''}" data-act="schMenu" title="Print, instructor link, template" aria-label="More">⋯</button>
       ${S.schMenu ? `<div class="menu" data-stop>
         <button class="menu-item" data-act="printDay">Print Day ${n}</button>
+        ${n > 1 && n < 5 ? `<button class="menu-item" data-act="printFrom">Print Day ${n}–5</button>` : ''}
         <button class="menu-item" data-act="printAll">Print all 5 days</button>
         <button class="menu-item" data-act="shareOpen">${token ? 'Instructor link & QR' : 'Make instructor link'}</button>
         <button class="menu-item" data-act="libOpen">Scenario Library</button>
@@ -5442,6 +5443,7 @@ async function act(a, el = {}, e) {
         S.schTplOpen = false; S.schTplDraft = null; S.schTplDirty = false;
         toast('Schedule template saved.'); render(); break;
       case 'printDay': await printDays([n]); break;
+      case 'printFrom': await printDays(weekDays().map(x => x.n).filter(x => x >= n)); break; // this day and the ones after it
       case 'printAll': await printDays(weekDays().map(x => x.n)); break;
       case 'shareOpen': S.shareOpen = true; render(); setTimeout(showShareQr, 30); break;
       case 'shareClose': S.shareOpen = false; render(); break;
