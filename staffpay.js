@@ -206,7 +206,8 @@ function weekPayBox(a, owed) {
       let status, due = false;
       if (!n && p.hourly) { // (hourly work only: due once they've signed it)
         const hs = p.hourly, owes = hs.shifts.some(x => !x.paid);
-        if (hs.signed && owes) { status = 'Payment due · signed ' + shortDay(localIso(hs.signedAt)); due = true; }
+        if (hs.signed && owes && hs.wait) status = 'Hourly · waiting for ' + hs.wait.to + ' paycheck';
+        else if (hs.signed && owes) { status = 'Payment due · signed ' + shortDay(localIso(hs.signedAt)); due = true; }
         else status = hs.shifts.length && !owes ? 'Paid ✓' : 'Hourly · ' + hs.hours + ' hrs logged';
       }
       else if (!n) status = 'Not on the schedule';
@@ -217,7 +218,8 @@ function weekPayBox(a, owed) {
       else { const nx = dates.find(x => x > t); status = `Worked ${dates.filter(x => x < t).length} of ${n} · next: ${parseIso(nx).toLocaleDateString('en-US', { weekday: 'short' })}`; }
       if (n && p.hourly && t < last) { // (days on the schedule and hourly work too: before their last day)
         const hs = p.hourly;
-        if (hs.signed && hs.shifts.some(x => !x.paid)) { status += ' · hourly signed, payment due'; due = true; }
+        if (hs.signed && hs.shifts.some(x => !x.paid) && hs.wait) status += ' + hourly (waiting for ' + hs.wait.to + ' paycheck)';
+        else if (hs.signed && hs.shifts.some(x => !x.paid)) { status += ' · hourly signed, payment due'; due = true; }
         else status += ' + hourly work';
       }
       const final = p.paid && !p.unpaid && t >= (last || t), exact = final || !p.days.some(d => !d.row && d.date && d.n > 0) && !(p.others || []).some(o => !o.made && !o.unpaid);
@@ -328,6 +330,8 @@ function payModal() {
       ${!p.matched ? `<div class="alert">${esc(p.name)} isn’t on the Staff Directory tab, so they can’t sign in to put in times. <button class="btn small" data-act="staffEdOpen" data-new="${esc(p.name)}">Add them</button></div>` : ''}
       <div class="pay-table">${p.days.map(dayRow).join('')}${p.flats.map(flatRow).join('')}</div>
       ${payHourly(P, p)}
+      ${(S.payDue || []).filter(x => x.waitFor === P.cohort && x.cohort !== P.cohort && (x.name === p.name || x.name === p.staffName)).map(x =>
+        `<p class="pay-sign-note"><span>Also with this paycheck: ${esc(x.cohort)} hourly work · <b>${money(x.amount)}</b></span><button class="btn small" data-act="payOpen" data-name="${esc(x.name)}" data-cohort="${esc(x.cohort)}">Open</button></p>`).join('')}
       ${p.days.some(d => !d.row && !d.paid && d.n > 0 && d.editable) ? '<p class="muted small">A day without times yet: change its role to pay it differently from its Staffing slot (like EC pay on an Assistant day). It saves right away, and they see it on the Staff Portal. ≈ is about 8 hours, until they put in their times.</p>' : ''}
       <div class="pay-under">${p.paid ? '' : flatForm}<span class="pay-total">Total <b>${money(p.total)}</b>${p.unpaid && p.unpaid !== p.total ? ` · <span class="muted">${money(p.unpaid)} not paid yet</span>` : ''}</span></div>
       ${p.missing.length && !p.paid ? `<p class="muted small">No times yet for ${p.missing.map(shortDay).join(', ')}. They can fill them in on the Staff Portal, or you can type them here (military time, like 0800), and then they sign.</p>` : ''}
@@ -374,6 +378,8 @@ function payHourly(P, p) {
       ${h.setUp && !p.paid ? `<button class="x" data-act="payHjobOpen" title="Change the rate, dates or what it’s for" aria-label="Change">${ICONS.pencil}</button>` : ''}
       <span class="ph-sig">${h.signed ? `<span class="tag-soft sage-soft">signed ${shortDay(String(h.signedAt).slice(0, 10))} ✓</span>${h.shifts.some(x => !x.paid) ? '<button class="link small" data-act="payHreopen" title="Unlock their shifts so they can fix them and sign again">Reopen</button>' : ''}`
         : h.shifts.length ? `<span class="tag-soft warn">${h.wasSigned ? 'changed · ' : ''}not signed yet</span>` : '<span class="muted small">no shifts yet</span>'}</span></p>
+    ${h.signed && h.shifts.some(x => !x.paid) ? `<p class="ph-wait">${h.wait ? `Waiting for the <b>${esc(h.wait.to)}</b> paycheck · <button class="link small" data-act="payHwaitNow" ${P.busy ? 'disabled' : ''}>Pay now instead</button>`
+      : `<button class="link small" data-act="payWaitOpen" data-name="${esc(p.name)}" data-cohort="${esc(P.cohort)}" data-amount="${h.shifts.filter(x => !x.paid).reduce((t2, x) => t2 + x.total, 0)}">Wait for a later paycheck…</button>`}</p>` : ''}
     <div class="pay-table">${h.shifts.map(shift).join('')}${H && !H.row ? shiftForm(H) : ''}</div>
     <p class="ph-under">${h.setUp && !H ? '<button class="link" data-act="payHshiftOpen" data-row="0">+ Add a shift</button>' : '<span></span>'}<span>${h.hours} hrs · <b>${money(h.total)}</b></span></p></div>`;
 }
@@ -406,6 +412,9 @@ async function payHourlyAct(a, d) {
       if (!P.err) P.hshift = null; render(); return true;
     }
     case 'payHshiftDel': if (!confirm('Delete this shift?')) return true; await call('adminHourlyShift', { row: Number(d.row), del: true }); return true;
+    case 'payHwaitNow': // (back to paying it on its own: the banner asks right away)
+      await payDo(async () => { const out = await StaffApi.call('adminHourlyWait', { cohort: P.cohort, name: p.name, to: '', cohortData: true }); S.payDue = out.pay || []; keepCopy('paydue', S.payDue); return out; });
+      return true;
     case 'payHreopen': if (!confirm('Reopen ' + p.name.split(' ')[0] + '’s hourly work? Their shifts unlock and their signature comes off until they sign again.')) return true; await call('adminHourlyReopen', {}); return true;
   }
   return false;
@@ -429,20 +438,29 @@ async function loadPayDue() {
 function payBannerItems() {
   const t = todayIso(), now = new Date(), min = now.getHours() * 60 + now.getMinutes(), sn = paySnoozes();
   if (!S.payDue) S.payDue = keepCopy('paydue'); // (the copy from last time, until the fresh one comes)
-  return (S.payDue || []).filter(x => (x.about > 0 || x.missing) && (x.hourly || x.lastDay < t || (x.lastDay === t && min >= PAY_BANNER_MIN)))
-    .filter(x => !(sn[payKey(x)] > Date.now()));
+  // Hourly work shows once signed, unless it's waiting for a later paycheck: then on that pay day, like Academy Week pay.
+  const due = (S.payDue || []).filter(x => (x.about > 0 || x.missing) && ((x.hourly && !x.waitFor) || x.lastDay < t || (x.lastDay === t && min >= PAY_BANNER_MIN)));
+  // Waiting hourly work for someone whose Academy Week pay is due too: one line for them (with: what's folded in).
+  const goesWith = (x, y) => x.waitFor && !y.hourly && y.cohort === x.waitFor && y.name === x.name;
+  return due.filter(x => !due.some(y => goesWith(x, y))).map(y => {
+    const w = due.filter(x => goesWith(x, y)), add = w.reduce((t2, x) => t2 + x.amount, 0);
+    return w.length ? { ...y, with: w, amount: y.amount + add, about: y.about + add } : y;
+  }).filter(x => !(sn[payKey(x)] > Date.now()));
 }
 function payBanner() {
   const items = payBannerItems();
   if (!items.length) return '';
-  const why = x => x.hourly ? 'hourly work signed' + (x.today ? '' : ' ' + shortDay(x.signedOn)) : x.today ? 'last day today' : 'since ' + shortDay(x.lastDay);
+  const why = x => x.waitFor ? x.cohort + ' hourly work, with the ' + x.waitFor + ' paycheck'
+    : x.hourly ? 'hourly work signed' + (x.today ? '' : ' ' + shortDay(x.signedOn)) : x.today ? 'last day today' : 'since ' + shortDay(x.lastDay);
+  const incl = x => x.with ? ` <span class="muted small">(includes ${money(x.with.reduce((t2, w) => t2 + w.amount, 0))} ${x.with.map(w => esc(w.cohort)).join(' + ')} hourly work)</span>` : '';
   const amt = x => (x.missing ? 'about ' : '') + money(x.missing ? x.about : x.amount);
   const name = x => `<button class="link-btn pb-name" data-act="payOpen" data-name="${esc(x.name)}" data-cohort="${esc(x.cohort)}" title="${esc(x.cohort)}${x.hourly ? ' hourly work' : ' Academy Week'}: open their Pay window">${esc(x.name)}</button>`;
   const one = items.length === 1 && items[0];
   return `<div class="pay-banner" role="status"><span class="pb-ico" aria-hidden="true">💵</span>
-    <span class="pb-txt">${one ? `Pay ${name(one)} · <b>${amt(one)}</b> · <span class="muted">${why(one)}</span>${one.missing ? ' <span class="muted small">(times not in yet)</span>' : ''}`
+    <span class="pb-txt">${one ? `Pay ${name(one)} · <b>${amt(one)}</b> · <span class="muted">${why(one)}</span>${incl(one)}${one.missing ? ' <span class="muted small">(times not in yet)</span>' : ''}`
       : `Time to pay: ${items.map(x => `${name(x)} <span class="muted small">${amt(x)}</span>`).join(' · ')}`}</span>
-    ${one ? `<button class="btn small primary" data-act="payOpen" data-name="${esc(one.name)}" data-cohort="${esc(one.cohort)}">Pay</button>` : ''}
+    ${one ? `<button class="btn small primary" data-act="payOpen" data-name="${esc(one.name)}" data-cohort="${esc(one.cohort)}">${one.hourly && !one.waitFor ? 'Pay now' : 'Pay'}</button>` : ''}
+    ${one && one.hourly && !one.waitFor ? `<button class="btn small" data-act="payWaitOpen" data-name="${esc(one.name)}" data-cohort="${esc(one.cohort)}" data-amount="${one.amount}">Wait…</button>` : ''}
     <button class="link" data-act="payBannerLater" title="Hide for 2 hours">Later</button></div>`;
 }
 // Every 30 seconds: ask the Staff script again after 15 minutes, and redraw when the banner should change (2:30 pm, a snooze ending).
@@ -453,7 +471,21 @@ setInterval(() => {
   if (now !== payBannerWas) { payBannerWas = now; render(); }
 }, 30000);
 
-function staffModals() { return (S.pay ? payModal() + (S.pay.check ? checkModal() : '') : '') + (S.staffEd ? staffEdModal() : '') + (S.staffQrOpen ? staffQrModal() : '') + (S.shirtsOpen ? shirtsModal() : '') + staffingModals(); }
+// Wait…: which Academy Week paycheck someone's signed hourly work goes with (S.payWait; Staff script adminPayWeeks / adminHourlyWait).
+function payWaitModal() {
+  const W = S.payWait, first = W.name.split(' ')[0];
+  const list = W.weeks == null ? '<p class="loading">Loading…</p>' : !W.weeks.length ? '<p class="empty">No upcoming Academy Weeks with dates yet.</p>'
+    : `<div class="pw-weeks">${W.weeks.map(w => `<label class="pw-week"><input type="radio" name="pw-week" data-act="payWaitPick" data-v="${esc(w.cohort)}" ${W.pick === w.cohort ? 'checked' : ''}>
+        <span><b>${esc(w.cohort)} Academy Week</b> <span class="muted small">· paid ${shortDay(w.payDay)}</span>${w.working ? ' <span class="tag-soft sage-soft">working</span>' : ''}</span></label>`).join('')}</div>`;
+  return `<div class="overlay" data-act="payWaitClose"><div class="modal confirm pay-wait" data-stop>
+    <div class="modal-head"><h2>Wait to pay</h2><button class="x big" data-act="payWaitClose" aria-label="Close">×</button></div>
+    <div class="modal-body"><p>Pay ${esc(first)}’s ${esc(W.cohort)} hourly work (<b>${money(Number(W.amount) || 0)}</b>) with which paycheck?</p>${list}
+      ${W.err ? `<div class="alert">${esc(W.err)}</div>` : ''}
+      <p class="muted small">The pay banner and Morning Email skip it until that pay day. Then it shows on the banner (in one line with their Academy Week pay, if they’re working that week).</p></div>
+    <div class="modal-foot"><button class="link" data-act="payWaitClose">Cancel</button><button class="btn primary" data-act="payWaitSave" ${W.busy || !W.pick ? 'disabled' : ''}>${W.busy ? 'Saving…' : 'Wait'}</button></div>
+  </div></div>`;
+}
+function staffModals() { return (S.pay ? payModal() + (S.pay.check ? checkModal() : '') : '') + (S.payWait ? payWaitModal() : '') + (S.staffEd ? staffEdModal() : '') + (S.staffQrOpen ? staffQrModal() : '') + (S.shirtsOpen ? shirtsModal() : '') + staffingModals(); }
 /* ---------- Staff Shirts (the header's shirt icon) ----------
    One shirt each (and a quarter zip for the regulars), logo on the front. Instructor style (Dark Heather, INSTRUCTOR on
    the back): EC & Equivalent, Non-Certified Instructors and volunteers. Patients & Assistants: Graphite Heather, nothing
@@ -572,6 +604,7 @@ function staffInput(t) {
   return false;
 }
 function staffEscape() {
+  if (S.payWait) { if (!S.payWait.busy) S.payWait = null; return true; }
   if (staffingEscape()) return true;
   if (S.staffQrOpen) { S.staffQrOpen = false; return true; }
   if (S.shirtsOpen) { if (S.shirtLinkEd) S.shirtLinkEd = null; else S.shirtsOpen = false; return true; }
@@ -628,6 +661,28 @@ async function staffAct(a, el = {}) {
       return true;
     }
     case 'payClose': if (S.pay && !S.pay.busy) { S.pay = null; render(); loadPayDue(); } return true; // (the pay banner: paid people drop off)
+    case 'payWaitOpen': {
+      if (!staffReady()) { toast('The Staff Apps Script isn’t connected yet.'); return true; }
+      const W = S.payWait = { name: d.name, cohort: d.cohort, amount: d.amount, weeks: null, pick: '', busy: false, err: '' }; render();
+      try { W.weeks = (await StaffApi.call('adminPayWeeks', { name: d.name })).weeks || []; const w = W.weeks.find(x => x.working) || W.weeks[0]; W.pick = w ? w.cohort : ''; }
+      catch (e) { W.weeks = []; W.err = e.message; }
+      render(); return true;
+    }
+    case 'payWaitPick': if (S.payWait) { S.payWait.pick = d.v; render(); } return true;
+    case 'payWaitClose': if (S.payWait && !S.payWait.busy) { S.payWait = null; render(); } return true;
+    case 'payWaitSave': {
+      const W = S.payWait; if (!W || !W.pick || W.busy) return true;
+      W.busy = true; W.err = ''; render();
+      try {
+        const inPay = S.pay && S.pay.cohort === W.cohort;
+        const out = await StaffApi.call('adminHourlyWait', { name: W.name, cohort: W.cohort, to: W.pick, cohortData: inPay });
+        S.payDue = out.pay || []; keepCopy('paydue', S.payDue);
+        if (inPay && out.people) { S.staffCo[W.cohort] = out; keepCopy('staffco-' + W.cohort, out); }
+        const w = W.weeks.find(x => x.cohort === W.pick); S.payWait = null; staffFresh.all = false;
+        toast(`Waiting for the ${W.pick} paycheck${w ? ' (' + shortDay(w.payDay) + ')' : ''}.`);
+      } catch (e) { W.busy = false; W.err = e.message; }
+      render(); return true;
+    }
     case 'payBannerLater': { // (hides who's on it now for 2 hours; anyone new still shows)
       const sn = paySnoozes(), until = Date.now() + PAY_SNOOZE_MS;
       payBannerItems().forEach(x => { sn[payKey(x)] = until; });
