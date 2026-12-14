@@ -35,6 +35,17 @@ const Sched = (() => {
     return '<div class="p-notes">' + out + '</div>';
   }
 
+  // Instructor column: first names only (more room for the content); a last initial when two of that day's
+  // instructors share a first name. "Nick Brown / Bella Brown" → "Nick / Bella".
+  function insNames(stations) {
+    const split = v => String(v || '').split(/\s*(\/|&|,|\band\b)\s*/i).filter(x => x && !/^(\/|&|,|and)$/i.test(x));
+    const all = [...new Set(stations.flatMap(s => split(s.instructor)).map(x => x.trim()).filter(Boolean))];
+    const first = n => n.split(/\s+/)[0];
+    const short = n => { const parts = n.split(/\s+/), f = parts[0];
+      return parts.length > 1 && all.some(o => o !== n && first(o).toLowerCase() === f.toLowerCase()) ? f + ' ' + parts[parts.length - 1][0] + '.' : f; };
+    return v => { const s = String(v || ''); let out = s; split(s).forEach(n => { out = out.replace(n.trim(), short(n.trim())); }); return out; };
+  }
+
   function squadsHtml(sq) {
     const count = (sq && sq.count) || 0;
     if (!count) return '';
@@ -61,6 +72,7 @@ const Sched = (() => {
     const blocks = d.blocks || [], stations = d.stations || [];
     const exam = d.n === 5; // Day 5, the psychomotor exam: one page (schedule, then instructor notes), no squads or notes for tomorrow
     const hasIns = stations.some(s => String(s.instructor || '').trim()); // (an Instructor column only when a station has one)
+    const ins = insNames(stations);
     return `
     <section class="p-page">
       <header class="p-head"><h1>${esc(d.heading)}</h1>${d.date ? `<span class="p-date">${esc(d.date)}</span>` : ''}${qr ? '<div class="p-qr" aria-label="Scan for the live schedule"></div>' : ''}</header>
@@ -69,7 +81,7 @@ const Sched = (() => {
         <tbody>${blocks.map(b => `<tr class="${/lunch/i.test(b.activity) ? 'p-lunch' : ''}"><td>${esc(b.time)}</td><td>${esc(b.activity)}</td></tr>`).join('')}</tbody></table>
       ${stations.length ? `<h2>Station Content</h2>
       <table class="p-table p-stations ${hasIns ? 'has-ins' : ''}"><thead><tr><th>Topic</th>${hasIns ? '<th>Instructor</th>' : ''}<th>Content &amp; Instructor Notes</th></tr></thead>
-        <tbody>${stations.map(s => `<tr><td>${esc(s.topic)}</td>${hasIns ? `<td class="p-ins">${esc(s.instructor || '')}</td>` : ''}<td>${contentHtml(s.content)}${linksHtml(s.links)}</td></tr>`).join('')}</tbody></table>` : ''}
+        <tbody>${stations.map(s => `<tr><td>${esc(s.topic)}</td>${hasIns ? `<td class="p-ins">${esc(ins(s.instructor))}</td>` : ''}<td>${contentHtml(s.content)}${linksHtml(s.links)}</td></tr>`).join('')}</tbody></table>` : ''}
       ${d.stationNote ? `<p class="p-note">${esc(d.stationNote)}</p>` : ''}
     ${exam ? '' : `</section>
     <section class="p-page">`}

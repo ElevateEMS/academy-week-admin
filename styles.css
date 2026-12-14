@@ -654,7 +654,7 @@ a.btn { text-decoration: none; color: inherit; }
 .p-lunch td { background: #f3eee9; font-weight: 600; }
 .p-stations td:first-child { width: 30%; font-weight: 600; }
 .p-stations.has-ins td:first-child { width: 26%; }
-.p-stations .p-ins { width: 17%; }
+.p-stations .p-ins { width: 11%; }
 .p-stations p { margin: 0 0 3px; }
 .p-note { font-style: italic; color: #555; }
 .p-notes .p-line { margin: 4px 0 2px; }
