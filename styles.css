@@ -3650,3 +3650,11 @@ p.tw-owed { display: block; background: none; padding: 0; }
 .box-food .fo-status { white-space: nowrap; }
 .box-food .fo-fold { font-size: 13px; color: var(--taupe-dark); }
 .same-row .short { color: #8a5a2b; margin-top: 2px; }
+.signoff-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.signoff-table th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 2px 6px 4px; border-bottom: 1px solid var(--line); }
+.signoff-table td { padding: 3px 6px; border-bottom: 1px solid var(--line); }
+.signoff-table .num { text-align: right; white-space: nowrap; }
+.signoff-table .ok { color: #4f6a4b; }
+.signoff-table tr.faded td { color: var(--muted); }
+.signoff-table tr.short td { background: var(--honey-soft); color: #6e5326; }
+.signoff-table .togo { font-size: 12px; white-space: nowrap; }

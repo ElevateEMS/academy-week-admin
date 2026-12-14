@@ -2140,6 +2140,9 @@ function scheduleView() {
       ${sq.count ? `<div class="squads ${sq.count % 2 ? '' : 'even'}" style="--cols:${sq.count === 2 ? 2 : sq.count / 2}">${Array.from({ length: sq.count }, (_, i) => i + 1).map(s => `<div class="squad"><h3>Squad ${s}</h3>${team(s, 'A')}${teamsOn ? team(s, 'B') : ''}</div>`).join('')}</div>
         <p class="muted small">${free.length ? free.length + ' student' + (free.length === 1 ? '' : 's') + ' not in a squad yet.' : 'Everyone is in a squad.'}</p>` : '<p class="empty">Pick how many squads to set them up.</p>'}
     </section>`}
+    <section class="box"><div class="box-head static"><h2>Instructor Notes/Reminders</h2></div>
+      <textarea id="${k('notes')}" class="sched-notes" data-draft="${k('notes')}" data-sch="notes" data-grow rows="8">${dv(k('notes'), indentDashes(d.notes))}</textarea>
+    </section>
     </div>
     <div class="sched-col">
     ${n === EXAM_DAY ? '' : `<section class="box ${phFolded('schStationsFold') ? 'ph-folded' : ''}"><div class="box-head static"><h2>${phFoldBtn('schStationsFold', 'Station Content')}</h2><button class="add-plus" data-act="schAdd" data-list="stations" title="Add a station" aria-label="Add a station">+</button></div>
@@ -2147,9 +2150,7 @@ function scheduleView() {
       <label class="field sched-foot">Note under the stations
         <input id="${k('sn')}" data-draft="${k('sn')}" data-sch="stationNote" value="${dv(k('sn'), d.stationNote)}" placeholder="e.g. Stations with two topics: split into 30 minute segments."></label>
     </section>`}
-    <section class="box"><div class="box-head static"><h2>Instructor Notes/Reminders</h2></div>
-      <textarea id="${k('notes')}" class="sched-notes" data-draft="${k('notes')}" data-sch="notes" data-grow rows="8">${dv(k('notes'), indentDashes(d.notes))}</textarea>
-    </section>
+    ${n === EXAM_DAY ? '' : signoffBox(n)}
     </div>
   </div>`;
 }

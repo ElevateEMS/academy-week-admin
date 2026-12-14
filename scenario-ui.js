@@ -425,6 +425,32 @@ function placeModal() {
   </div></div>`;
 }
 
+/* ---------- Sign-offs through Day N (Schedule Day view, screen only) ---------- */
+// Scenarios on the stations that day (with their week-plan add-ons), each counted once per student.
+function dayCoverage(n) {
+  const addons = Object.fromEntries(planItems().map(x => [x.id, x.addons || []]));
+  const items = schedFor(n).stations.flatMap(st => st.scen || []).map(id => ({ id, addons: addons[id] || [] }));
+  return { count: items.length, have: Match.coverage(items, libById(), addonsByText()) };
+}
+function signoffBox(n) {
+  const targets = scenTargets(), today = dayCoverage(n), total = {};
+  let runs = 0;
+  for (let d = 1; d <= n; d++) { const c = dayCoverage(d); runs += c.count; Object.entries(c.have).forEach(([k, v]) => { total[k] = (total[k] || 0) + v; }); }
+  const skills = SKILL_ORDER().filter(k => !Match.isEvery(k) && (targets[k] || 0) > 0);
+  const evGoal = Math.max(0, ...SKILL_ORDER().filter(k => Match.isEvery(k)).map(k => targets[k] || 0));
+  const row = (label, add, tot, goal) => `<tr class="${add ? '' : 'faded'} ${tot < goal ? 'short' : ''}">
+      <td>${esc(label)}</td><td class="num">+${add}</td>
+      <td class="num">${tot} of ${goal}${tot >= goal ? ' <span class="ok">✓</span>' : ''}</td>
+      <td class="togo">${tot < goal ? (goal - tot) + ' to go' : ''}</td></tr>`;
+  return `<section class="box signoffs ${phFolded('schSignFold') ? 'ph-folded' : ''}"><div class="box-head static"><h2>${phFoldBtn('schSignFold', 'Sign-offs through Day ' + n)}</h2></div>
+    <p class="muted small">What the scenarios on the stations give each student (add-ons included). OB is rote only, so it isn’t here.</p>
+    <table class="signoff-table"><thead><tr><th>Skill</th><th class="num">Today</th><th class="num">Through Day ${n}</th><th></th></tr></thead><tbody>
+      ${row('Vital signs & transport (every scenario)', today.count, runs, evGoal)}
+      ${skills.map(k => row(k, today.have[k] || 0, total[k] || 0, targets[k])).join('')}
+    </tbody></table>
+  </section>`;
+}
+
 /* ---------- Same skills (from a scenario chip on the Schedule) ---------- */
 const SAME_ICON = '<svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg>';
 // Other scenarios that get the same sign-offs: all = has every skill (at least as many times),
