@@ -3438,13 +3438,13 @@ function rosterCell(s, k) {
   }
   if (k === 'assign') { const n = PORTAL_ASSIGNMENTS.filter(([L]) => assignDone(s, L)).length; return btn(n === PORTAL_ASSIGNMENTS.length ? yes : !n ? no : n + ' of ' + PORTAL_ASSIGNMENTS.length, n === PORTAL_ASSIGNMENTS.length || !n ? '' : 'soft'); }
   if (k === 'comp') return btn(c.Q ? yes : no);
-  if (k === 'final') { // the final exam (and retake: "62 → 85", the higher counts); opens the small Final exam pop-up
+  if (k === 'final') { // the final exam, or just the retake once there is one (both in the hover label and the pop-up)
     const g = gradeOf(s);
     // How the final went (the better of final and retake): under 75 rose (like missing items), 75–79 yellow (like contacts 5–9),
     // 80+ nothing (done); a failed retake = rose too.
     const fcls = g.retake != null && g.retake < PASS_MARK && (g.final == null || g.final < PASS_MARK) ? 'gr-fail' : g.counted == null || g.counted >= PASS_MARK ? '' : g.counted < 75 ? 'gr-fail' : 'gr-yellow';
     const tip = [g.final != null ? 'Final exam ' + gradeNum(g.final) : '', g.retake != null ? 'Retake ' + gradeNum(g.retake) : ''].filter(Boolean).join(' · ');
-    const inner = g.final == null && g.retake == null ? no : g.retake == null ? gradeNum(g.final) : g.final == null ? gradeNum(g.retake) : `${gradeNum(g.final)} → ${gradeNum(g.retake)}`;
+    const inner = g.final == null && g.retake == null ? no : gradeNum(g.retake ?? g.final);
     return btn(inner, fcls, tip || 'Final exam');
   }
   if (k === 'grade') {
