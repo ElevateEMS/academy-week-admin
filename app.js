@@ -3870,9 +3870,17 @@ function drawer() {
           <textarea id="${dk('wnote')}" data-draft="${dk('wnote')}" rows="2" placeholder="What happened?">${esc(S.drafts[dk('wnote')] || '')}</textarea>
           <button class="btn primary" data-act="addWarning" data-sid="${s.sid}">Add</button>
         </div>
-        <ul class="log">${warns.map(w => `<li>
+        <ul class="log">${warns.map(w => S.warnEd === w.id ? `<li class="log-edit"><div class="log-form">
+          <div class="row2">
+            <div class="lbl">Date${datePicker('we-date-' + w.id)}</div>
+            <label>Type<select id="we-type-${w.id}" data-draft="we-type-${w.id}">${[...new Set([...DEFAULTS.warningTypes, S.drafts['we-type-' + w.id]])].map(t => `<option ${S.drafts['we-type-' + w.id] === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+          </div>
+          <textarea id="we-note-${w.id}" data-draft="we-note-${w.id}" rows="3" placeholder="What happened?">${esc(S.drafts['we-note-' + w.id] || '')}</textarea>
+          <div class="log-edit-btns"><button class="btn primary" data-act="saveWarning" data-id="${w.id}">Save</button><button class="btn" data-act="cancelWarning">Cancel</button></div>
+        </div></li>` : `<li>
           <div><span class="tag ${/warning/i.test(w.type) ? 'red' : ''}">${esc(w.type)}</span> <span class="muted small">${monthDay(w.date)}</span>
             ${w.note ? `<p>${esc(w.note)}</p>` : ''}</div>
+          <button class="x log-pen" data-act="editWarning" data-id="${w.id}" title="Edit" aria-label="Edit">✎</button>
           <button class="x" data-act="delWarning" data-id="${w.id}" aria-label="Delete">×</button></li>`).join('') || '<li class="empty">Nothing recorded.</li>'}</ul>
       </section>` : ''}
       ${part ? '<button class="link show-all" data-act="openAll">Show everything</button>' : `<section class="drop-sec">
@@ -4567,6 +4575,7 @@ document.addEventListener('keydown', e => {
     if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); return; }
     if (e.key === 'Escape') { delete S.drafts[e.target.id]; S.editItem = null; render(); return; }
   }
+  if (e.key === 'Escape' && S.warnEd && !S.datePick) { act('cancelWarning'); return; } // (editing a conduct note: Esc = Cancel)
   if (e.key === 'Escape' && e.target.dataset && e.target.dataset.chadd) { delete S.drafts[e.target.dataset.draft]; S.changesAdd = null; render(); return; }
   if (e.key === 'Escape') {
     if (S.pm) { if (!S.pm.busy) { S.pm = null; render(); } return; } // (partner messages: over the Partner window / student pop-up)
@@ -5291,6 +5300,25 @@ async function act(a, el = {}, e) {
         await Store.add(P('warnings'), { sid: d.sid, date, type, note, created: Date.now() });
         [k('wnote'), k('wtype'), k('wdate')].forEach(x => delete S.drafts[x]);
         render(); break;
+      }
+      case 'editWarning': { // one at a time: the note turns into the add form, filled in
+        const w = S.warnings.find(x => x.id === d.id); if (!w) break;
+        if (S.warnEd) act('cancelWarning');
+        S.warnEd = w.id; S.drafts['we-date-' + w.id] = w.date || todayIso(); S.drafts['we-type-' + w.id] = w.type || DEFAULTS.warningTypes[0]; S.drafts['we-note-' + w.id] = w.note || '';
+        render();
+        setTimeout(() => { const el = document.getElementById('we-note-' + w.id); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 0);
+        break;
+      }
+      case 'cancelWarning': {
+        const id = S.warnEd; S.warnEd = null;
+        if (id) ['date', 'type', 'note'].forEach(f => delete S.drafts['we-' + f + '-' + id]);
+        if (S.datePick && /^we-date-/.test(S.datePick.key)) S.datePick = null;
+        render(); break;
+      }
+      case 'saveWarning': {
+        const id = d.id, g = f => S.drafts['we-' + f + '-' + id];
+        await Store.set(P('warnings/' + id), { date: g('date') || todayIso(), type: g('type') || DEFAULTS.warningTypes[0], note: String(g('note') || '').trim(), edited: Date.now() });
+        act('cancelWarning'); toast('Conduct note saved.'); break;
       }
       case 'delWarning':
         if (!confirm('Delete this conduct note?')) return;

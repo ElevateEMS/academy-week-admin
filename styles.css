@@ -518,6 +518,9 @@ textarea.lined::placeholder { color: var(--taupe-dark); font-style: italic; opac
 .log li.done p { text-decoration: line-through; color: var(--muted); }
 .log .fixed { display: flex; gap: 6px; align-items: center; font-size: 13px; white-space: nowrap; cursor: pointer; }
 .log .x { opacity: .6; }
+.log li.log-edit { display: block; border-bottom: 0; } /* a conduct note being edited: the add form, filled in */
+.log-edit-btns { display: flex; gap: 8px; }
+.log .log-pen { font-size: 14px; }
 
 /* ---------- Settings ---------- */
 .settings { max-width: 1040px; margin: 0 auto; }
