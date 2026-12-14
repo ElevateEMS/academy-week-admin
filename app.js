@@ -1948,7 +1948,9 @@ function box(b, n) {
           <label>${circle(x.bought, `data-act="bought" data-id="${x.id}"`)}<span>${hlTxt('shop', x.id, x.text, x.hl)}${x.auto ? ' <em class="tag-soft">bag check</em>' : ''}</span></label>
           <button class="x" data-act="delShop" data-id="${x.id}" aria-label="Delete">×</button></li>`).join('') || '<li class="empty">Nothing to buy.</li>'}</ul>`;
   } else if (b === 'food') { // (staffpay.js: the day's food order, kept in the Staff script)
-    body = head('Food Order', foodHeadBtns(n)) + foodBox(n);
+    const folded = foodFolded(n); // (folded: just the header, at the bottom; Notes takes the room)
+    body = head('Food Order', foodHeadBtns(n)) + (folded ? '' : foodBox(n));
+    if (folded) return `<section class="box box-food fo-folded" data-box-id="food">${body}</section>`;
   } else if (b === 'notes' && n === PREP) { // Prep: Staffing instead of Notes (who's working each day)
     body = head('Staffing', '<button class="btn tiny" data-act="stfSchedOpen">View full schedule</button>') + prepStaffingBody();
   } else if (b === 'notes') {

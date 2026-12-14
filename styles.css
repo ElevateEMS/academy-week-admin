@@ -3635,3 +3635,10 @@ p.tw-owed { display: block; background: none; padding: 0; }
 .pay-wait .pw-week { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
 .pay-wait .pw-week:has(input:checked) { border-color: var(--taupe); background: var(--blush-soft); }
 .ph-wait { margin: 4px 0 8px; font-size: 13px; color: var(--muted); }
+
+/* Food Order folded: just its header at the bottom of the column; Notes (even with a saved height) fills the rest. */
+.box.box-food.fo-folded, .board .box.box-food.fo-folded { flex: 0 0 auto; min-height: 0; padding-bottom: 12px; overflow: visible; }
+.box.box-food.fo-folded .box-head { margin-bottom: 0; }
+.board-col:has(> .box-food.fo-folded) > .box-notes { flex: 1 1 0 !important; height: auto !important; }
+.box-food .fo-status { white-space: nowrap; }
+.box-food .fo-fold { font-size: 13px; color: var(--taupe-dark); }

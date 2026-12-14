@@ -1548,11 +1548,23 @@ function foodData(n) {
   return { date, k, x: S.food[k] || null };
 }
 const foodOrderLine = o => `${o.name}: ${o.order}${o.notes ? ' (' + o.notes + ')' : ''}`;
+// Folded Food Order (just its header at the bottom; Notes fills the rest): your choice per day on this computer
+// (localStorage foodFold), else folded once it's marked ordered.
+function foodFoldKey(date) { return 'foodFold:' + S.cohortKey + '|' + date; }
+function foodFolded(n) {
+  const fd = foodData(n); if (!fd) return false;
+  let v = null; try { v = localStorage.getItem(foodFoldKey(fd.date)); } catch { /* fine */ }
+  return v ? v === 'closed' : !!(fd.x && (fd.x.food || {}).ordered);
+}
+function foodFoldSet(date, closed) { try { localStorage.setItem(foodFoldKey(date), closed ? 'closed' : 'open'); } catch { /* fine */ } }
 function foodHeadBtns(n) {
-  const fd = foodData(n); if (!fd || !fd.x) return '';
-  const no = ((fd.x.food || {}).orders || []).length;
+  const fd = foodData(n); if (!fd) return '';
+  const folded = foodFolded(n), f = (fd.x && fd.x.food) || {}, no = (f.orders || []).length;
+  const fold = `<button class="eye fo-fold" data-act="foodFold" data-date="${fd.date}" data-on="${folded ? '0' : '1'}" title="${folded ? 'Show the food order' : 'Fold it away (Notes gets the room)'}" aria-label="${folded ? 'Show' : 'Fold'}">${folded ? '▸' : '▾'}</button>`;
+  if (folded) return `<span class="fo-status muted small">${f.ordered ? 'Ordered ✓ ' + esc(new Date(f.ordered.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })) : no + ' order' + (no === 1 ? '' : 's')}</span>` + fold;
+  if (!fd.x) return fold;
   return (no ? `<button class="eye" data-act="foodCopy" data-date="${fd.date}" title="Copy orders (${no})" aria-label="Copy orders (${no})">${COPY_ICON}</button>` : '')
-    + `<button class="eye ${foodBusy[fd.k] ? 'spin' : ''}" data-act="foodRefresh" data-date="${fd.date}" title="Check for new orders" aria-label="Check for new orders">${RELOAD}</button>`;
+    + `<button class="eye ${foodBusy[fd.k] ? 'spin' : ''}" data-act="foodRefresh" data-date="${fd.date}" title="Check for new orders" aria-label="Check for new orders">${RELOAD}</button>` + fold;
 }
 function foodBox(n) {
   if (!staffReady()) return '<p class="muted small">The Food Order needs the Staff script connected.</p>';
@@ -1627,7 +1639,8 @@ async function foodAct(a, d) {
       try { await navigator.clipboard.writeText(text); toast('Orders copied.'); } catch { toast('Couldn’t copy.'); }
       return true;
     }
-    case 'foodOrdered': await foodDo(d.date, 'adminFoodSet', { ordered: d.on === '1' }, d.on === '1' ? 'Marked ordered. Orders are locked.' : 'Orders are open again.'); return true;
+    case 'foodFold': foodFoldSet(d.date, d.on === '1'); render(); return true;
+    case 'foodOrdered': foodFoldSet(d.date, d.on === '1'); await foodDo(d.date, 'adminFoodSet', { ordered: d.on === '1' }, d.on === '1' ? 'Marked ordered. Orders are locked.' : 'Orders are open again.'); return true;
   }
   return false;
 }
