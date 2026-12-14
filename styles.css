@@ -789,6 +789,13 @@ a.btn { text-decoration: none; color: inherit; }
 .scen-chip a { color: var(--ink); text-decoration: none; }
 .scen-chip a:hover { text-decoration: underline; }
 .scen-chip .x { opacity: .5; font-size: 14px; }
+.scen-chip .x.same { display: inline-flex; padding: 0 2px; }
+.scen-chip .x.same svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.modal.same { max-width: 560px; }
+.same-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 6px; }
+.same-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
+.same-row .sr-main a { color: var(--ink); font-weight: 500; }
+.same-row .btn, .same-row > .muted { flex: none; margin-top: 1px; }
 .modal.match { width: min(900px, 100%); }
 .match-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
 .match-row .lbl { font-size: 12px; color: var(--muted); width: 74px; }
@@ -3642,3 +3649,4 @@ p.tw-owed { display: block; background: none; padding: 0; }
 .board-col:has(> .box-food.fo-folded) > .box-notes { flex: 1 1 0 !important; height: auto !important; }
 .box-food .fo-status { white-space: nowrap; }
 .box-food .fo-fold { font-size: 13px; color: var(--taupe-dark); }
+.same-row .short { color: #8a5a2b; margin-top: 2px; }

@@ -232,7 +232,7 @@ function stationScen(n, i, st) {
   const lib = libById();
   const chips = (st.scen || []).map(id => {
     const sc = lib[id];
-    return `<span class="scen-chip"><a href="${esc(sc ? sc.url : docUrl(id))}" target="_blank" rel="noopener" title="Open the Doc">${esc(sc ? sc.name : 'Scenario')}</a><button class="x" data-act="stScenDel" data-i="${i}" data-id="${id}" title="Take it off this station" aria-label="Remove">×</button></span>`;
+    return `<span class="scen-chip"><a href="${esc(sc ? sc.url : docUrl(id))}" target="_blank" rel="noopener" title="Open the Doc">${esc(sc ? sc.name : 'Scenario')}</a>${sc && sc.skills ? `<button class="x same" data-act="sameOpen" data-n="${n}" data-i="${i}" data-id="${id}" title="Other scenarios with the same skills" aria-label="Same skills">${SAME_ICON}</button>` : ''}<button class="x" data-act="stScenDel" data-i="${i}" data-id="${id}" title="Take it off this station" aria-label="Remove">×</button></span>`;
   }).join('');
   // "+ Additional Scenarios" only on Medical / Trauma Scenarios stations (not skills, OB or CPR ones).
   const find = ['medical', 'trauma'].includes(stationKind(st.topic));
@@ -423,6 +423,69 @@ function placeModal() {
       </div>
     </div>
   </div></div>`;
+}
+
+/* ---------- Same skills (from a scenario chip on the Schedule) ---------- */
+const SAME_ICON = '<svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg>';
+// Other scenarios that get the same sign-offs: all = has every skill (at least as many times),
+// almost = short on just one. Vital signs/transport don't count (every scenario has them).
+function sameSkills(id) {
+  const lib = libById(), base = lib[id], want = Object.entries((base && base.skills) || {}).filter(([k, n]) => n > 0 && !Match.isEvery(k));
+  const all = [], almost = [];
+  usableScen().filter(s => s.id !== id).forEach(s => {
+    const short = want.filter(([k, n]) => (s.skills[k] || 0) < n)
+      .map(([k, n]) => s.skills[k] ? `${k} ×${s.skills[k]} only (not ×${n})` : k);
+    if (!short.length) all.push(s); else if (short.length === 1) almost.push({ ...s, short: short[0] });
+  });
+  const order = (a, b) => (a.cat !== base.cat) - (b.cat !== base.cat) || a.name.localeCompare(b.name);
+  return { base, want, all: all.sort(order), almost: almost.sort(order) };
+}
+function sameModal() {
+  const m = S.same, r = sameSkills(m.id), st = schedFor(m.n).stations[m.i];
+  const planned = Object.fromEntries(planItems().map(x => [x.id, x.day || 1]));
+  const row = s => {
+    const where = stationsWith(s.id).map(a => `On Day ${a.day} · ${a.topic || 'a station'}`);
+    if (!where.length && planned[s.id]) where.push(`In the week plan for Day ${planned[s.id]}`);
+    const here = st && (st.scen || []).includes(s.id);
+    return `<li class="same-row">
+      <div class="sr-main"><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a> <span class="tag ${s.cat}">${s.cat}</span>
+        ${s.short ? `<div class="short small">Missing: ${esc(s.short)}</div>` : ''}
+        ${where.map(t => `<div class="pi-at">${esc(t)}</div>`).join('')}</div>
+      ${here ? '<span class="muted small">At this station</span>' : `<button class="btn tiny" data-act="sameSwap" data-id="${s.id}">Swap in</button>`}
+    </li>`;
+  };
+  const body = !r.base ? '<p class="empty">That scenario isn’t in the library anymore.</p>'
+    : !r.want.length ? '<p class="empty">This one only has vital signs &amp; transport, so any scenario covers the same sign-offs.</p>'
+    : `<p class="mini-head">Covers all of them <span class="count">${r.all.length}</span></p>
+       ${r.all.length ? `<ul class="same-list">${r.all.map(row).join('')}</ul>` : '<p class="empty">No other scenario has all of these.</p>'}
+       <p class="mini-head">Almost (short on one) <span class="count">${r.almost.length}</span></p>
+       ${r.almost.length ? `<ul class="same-list">${r.almost.map(row).join('')}</ul>` : '<p class="empty">None.</p>'}`;
+  return `<div class="overlay" data-act="sameClose"><div class="modal same" data-stop>
+    <div class="modal-head"><h2>Same Skills as ${esc(r.base ? r.base.name : 'Scenario')}</h2><button class="x big" data-act="sameClose" aria-label="Close">×</button></div>
+    <div class="modal-body" data-keep-scroll="same">
+      <p class="muted small">Day ${m.n} · <b>${esc((st && st.topic) || 'Station')}</b>${r.base && r.want.length ? ` · ${esc(skillText(r.base.skills))}` : ''}</p>
+      ${body}
+    </div>
+  </div></div>`;
+}
+// Swap one scenario for another on a station: same spot in the list, its line rewritten in place.
+// If the old one was in the week plan, the new one takes its place there (its add-ons don't carry over).
+async function swapAtStation(n, i, oldId, newId) {
+  const lib = libById(), was = lib[oldId], sc = lib[newId];
+  if (!sc) return;
+  const list = schedFor(n).stations.map(x => ({ ...x })), st = list[i];
+  if (!st) return;
+  if ((st.scen || []).includes(newId)) { toast('It’s already at that station.'); return; }
+  st.scen = (st.scen || []).map(x => x === oldId ? newId : x);
+  const lines = String(st.content || '').split('\n'), at = was ? lines.findIndex(l => l.startsWith(was.name + ':')) : -1;
+  if (at >= 0) lines[at] = scenLine(sc); else lines.push(scenLine(sc));
+  st.content = lines.join('\n');
+  dropSchDrafts(n);
+  await saveSched(n, { stations: list });
+  const items = planItems().map(x => ({ ...x }));
+  const it = items.find(x => x.id === oldId);
+  if (it && !items.some(x => x.id === newId) && !stationsWith(oldId).length) { it.id = newId; it.addons = []; await savePlan(items); }
+  toast(`Swapped in ${sc.name}.`);
 }
 
 /* ---------- Additional Scenarios (the matcher) ---------- */
@@ -761,6 +824,9 @@ async function scenAct(a, el, e) {
       for (const [j, id] of ids.entries()) await addToStation(m.n, m.i, id, j === 0 ? addons : []);
       S.match = null; render(); return true;
     }
+    case 'sameOpen': S.same = { n: Number(d.n), i: Number(d.i), id: d.id }; render(); return true;
+    case 'sameClose': S.same = null; render(); return true;
+    case 'sameSwap': { const m = S.same; S.same = null; await swapAtStation(m.n, m.i, m.id, d.id); render(); return true; }
     case 'stScenDel': await removeFromStation(d.n ? Number(d.n) : schedDay(), Number(d.i), d.id); return true;
   }
   return false;
