@@ -3591,10 +3591,10 @@ function evalsInfo() {
   const cf = courseFeedback(); // the Student Feedback form's course questions and comments
   return { hasPeer: peerEvals.length > 0, peerEvals, suggestions, flagged, cf };
 }
-function evalsBtn() {
+function evalsBtn(cls = '') {
   const { hasPeer, peerEvals, flagged, cf } = evalsInfo();
   if (!hasPeer && !cf.n) return '';
-  return `<button class="evals-btn ${S.evalsOpen ? 'on' : ''}" data-act="evalsOpen" title="Peer evaluations and course feedback">Evaluations <span class="muted">(${peerEvals.length + cf.n})</span>${flagged ? ' <span class="peer-flag">⚑</span>' : ''} <span class="caret">▾</span></button>`;
+  return `<button class="evals-btn ${cls} ${S.evalsOpen ? 'on' : ''}" data-act="evalsOpen" title="Peer evaluations and course feedback">Evaluations <span class="muted">(${peerEvals.length + cf.n})</span>${flagged ? ' <span class="peer-flag">⚑</span>' : ''} <span class="caret">▾</span></button>`;
 }
 function evalsModal() {
   const { hasPeer, peerEvals, suggestions, flagged, cf } = evalsInfo();
@@ -3622,13 +3622,13 @@ function evalsModal() {
 function awTopRight() {
   const all = students().filter(s => !s.out), counts = { behind: all.filter(s => s.skill === 'behind').length, fixes: all.filter(s => s.fixes).length };
   const chip = (k, l) => counts[k] ? `<button class="chip ${S.filter === k ? 'on' : ''}" data-act="filter" data-f="${S.filter === k ? 'all' : k}">${l} <b>${counts[k]}</b></button>` : '';
-  return `<span class="aw-chips">${chip('behind', 'Behind on skills') + chip('fixes', 'Contacts to fix') + evalsBtn()}</span>`
+  return `<span class="aw-chips">${chip('behind', 'Behind on skills') + chip('fixes', 'Contacts to fix') + evalsBtn('on-phone')}</span>`
     + `<button class="eye skills-ic" data-act="skillsSheet" title="Skills Tracking sheet" aria-label="Skills Tracking sheet">${SHEET}</button>`;
 }
 function studentsView() {
   if (!S.sheet) return loadingView();
   const mode = stuMode();
-  return `<div class="stu-top"><span class="stu-top-left">${mode === 'roster' ? enrollToggle() : ''}</span><div class="stu-tabs" role="tablist" aria-label="Students view">${STU_MODES.map(([k, l]) =>
+  return `<div class="stu-top"><span class="stu-top-left">${mode === 'roster' ? enrollToggle() : evalsBtn('off-phone')}</span><div class="stu-tabs" role="tablist" aria-label="Students view">${STU_MODES.map(([k, l]) =>
       `<button class="${mode === k ? 'on' : ''}" role="tab" aria-selected="${mode === k}" data-act="stuMode" data-v="${k}">${l}</button>`).join('')}</div>
     <span class="stu-top-right">${mode === 'aw' ? awTopRight() : ''}</span></div>
   ${mode === 'roster' ? rosterStudentsView() : awStudentsView()}`;
