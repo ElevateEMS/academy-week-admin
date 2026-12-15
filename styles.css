@@ -2738,6 +2738,7 @@ table.roster thead [data-tip]:hover::after { content: attr(data-tip); position: 
 /* Student record: the Drop pop-up's "Save their record now", and Save record on the dropped list */
 .drop-rec { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; cursor: pointer; flex-wrap: wrap; }
 .dropped-list .rec-link { margin-left: 8px; font-size: 13px; }
+.dropped-list .dropped-contact { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 13px; color: var(--muted); margin: 1px 0 2px; }
 .drop-sec .btn { display: inline-flex; align-items: center; gap: 6px; }
 .drop-sec .btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 .drop-sec .btn.watch-foot.on { background: #e0702a; border-color: #e0702a; color: #fff; } /* (monitoring: solid orange, white flag) */

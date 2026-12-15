@@ -3587,8 +3587,10 @@ function droppedList() {
   const list = (S.sheet && S.sheet.dropped) || [];
   if (!list.length) return '';
   return `<details class="box dropped-box" ${S.droppedOpen ? 'open' : ''}><summary data-act="droppedToggle"><span>Dropped &amp; withdrawn</span><span class="muted small">${list.length}</span></summary>
-    <ul class="dropped-list">${list.map(l => { const [name, ...rest] = l.split(' - '); return `<li><b>${esc(name)}</b>${rest.length ? ` <span class="muted">${esc(rest.join(' - '))}</span>` : ''}
-      <button class="link rec-link" data-act="recordSave" data-name="${esc(name.trim())}" ${S.recordBusy ? 'disabled' : ''} title="Save a PDF of what the app still has for them (their roster row is gone)">${S.recordBusy === slug(name.trim()) ? 'Saving…' : 'Save record'}</button></li>`; }).join('')}</ul>
+    <ul class="dropped-list">${list.map((l, i) => { const [name, ...rest] = l.split(' - '), info = ((S.sheet.droppedInfo || [])[i] || {}); // (their email + phone, kept on the dropped line)
+      const contact = [info.email ? copyLine(info.email, 'Email') : '', info.phone ? copyLine(info.phone, 'Phone') : ''].filter(Boolean).join('');
+      return `<li><b>${esc(name)}</b>${rest.length ? ` <span class="muted">${esc(rest.join(' - '))}</span>` : ''}
+      <button class="link rec-link" data-act="recordSave" data-name="${esc(name.trim())}" ${S.recordBusy ? 'disabled' : ''} title="Save a PDF of what the app still has for them (their roster row is gone)">${S.recordBusy === slug(name.trim()) ? 'Saving…' : 'Save record'}</button>${contact ? `<span class="dropped-contact">${contact}</span>` : ''}</li>`; }).join('')}</ul>
   </details>`;
 }
 // The Academy Week view's tools, on the switcher's line: a filter only when it has someone in it (click again
