@@ -840,6 +840,9 @@ function render() {
     $('#app').innerHTML = S.user ? (window.CALLS_ONLY ? callsShell() : window.QUICKLOG_ONLY ? qlShell() : shell()) : S.authKnown ? signInView() : bootShell();
     S.rendering = false;
     if (typeof syncAdminPanel === 'function') syncAdminPanel(); // (the link panel: outside #app, admin.js)
+    // Growing text boxes (Schedule stations, etc.) at their full height BEFORE scrolls and the scroll anchor are put back:
+    // measured short, the page looked shorter and the anchor scrolled you up.
+    document.querySelectorAll('textarea[data-grow]').forEach(grow);
     fitBoard(); // (sized before scrolls are put back: a one-screen-tall page's boxes only scroll once it has its height)
     // Header icons: the app's own hover label (data-tip, styles.css) instead of the browser's slow tooltip,
     // which a redraw would cancel.
