@@ -621,7 +621,7 @@ function staffTasks(n, { carry = true } = {}) {
   });
   people.forEach(p => {
     const sp = staffReady() ? staffPayFor(p.name) : null, paid = sp ? sp.paid : !!p.doc.paid;
-    if (waiting) return;
+    if (waiting || (sp && (sp.volunteer || sp.maxRole === 'Volunteer'))) return; // (volunteers aren't paid: no Pay line)
     if (p.lastDay === n || (carry && p.lastDay < n && over(p.lastDay) && !paid)) {
       out.push({ html: '💵 Pay ' + esc(p.name) + (sp && sp.unpaid > 0 ? ' · ' + money(sp.unpaid) : sp && sp.paid ? ' · ' + money(sp.total) : ''),
         sub: p.lastDay === n ? 'last day' : '', done: paid, late: p.lastDay < n ? p.lastDay : null,
