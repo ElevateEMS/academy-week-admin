@@ -58,7 +58,7 @@ const S = {
   cohortDoc: null, studentsDoc: {}, contacts: [], warnings: [], days: {}, staff: {}, todos: [], packing: [],
   view: VIEWS.includes(pref('view')) ? pref('view') : 'day', day: null, open: null, bagOpen: false, bagTab: null, // bagOpen = day number while the bag pop-up is open (Prep is 0, so compare with false)
   menuOpen: false, schMenu: false, datePick: null, binderOpen: null, shareOpen: false, tplOpen: false, tplTab: 'every',
-  schTplOpen: false, schTplTab: 1, schTplDraft: null, schTplDirty: false, schedule: {}, filter: 'all', search: '', drafts: {}, pcBusy: {}, dragging: null,
+  schTplOpen: false, schTplTab: 1, schTplDraft: null, schTplDirty: false, schedule: {}, filter: 'all', search: '', drafts: {}, pcBusy: {}, pcPend: {}, pcType: null, dragging: null,
   // Scenarios: scenDocs = your saved tags, scenLive = Docs in the Drive folders (null until listed)
   scenDocs: {}, scenDocsAt: 0, scenLive: null, scenLiveAt: 0, scenErr: null,
   emailTpls: {}, bookCodes: [], emailLog: [], // emails.js
@@ -3283,9 +3283,12 @@ function pwState(s) {
 const pwTag = s => { const w = pwState(s); return w && w.tag ? `<span class="pw-tag ${w.cls}" data-part="contacts" title="${esc(w.title)}">${w.tag}</span>` : ''; };
 function pcStepper(s, { row = false } = {}) {
   const w = pwState(s), ok = w && w.cls === 'pw-ok';
-  return `<span class="stepper ${S.pcBusy[s.sid] ? 'busy' : ''}" data-stop>
+  // (taps count right away; one save a moment after the last one. In the pop-up, click the number to type it.)
+  const saving = S.pcBusy[s.sid] || (S.pcPend[s.sid] && S.pcPend[s.sid].by);
+  if (!row && S.pcType === s.sid) return `<span class="stepper pc-typing" data-stop><input id="pc-type-${s.sid}" class="pc-type" data-pctype="${s.sid}" inputmode="numeric" maxlength="2" value="${s.contacts}" aria-label="Patient contacts"></span>`;
+  return `<span class="stepper ${saving ? 'saving' : ''}" data-stop>
     <button data-act="pc" data-sid="${s.sid}" data-by="-1" aria-label="One less">−</button>
-    <b class="${row ? 'pc-num' : ''} ${w ? w.cls : ''}" ${row ? `data-act="openStudent" data-sid="${s.sid}" data-part="contacts"` : ''} title="${esc(w ? w.title : 'Patient contacts')}">${ok && !row ? '✓ ' : ''}${s.contacts}</b>
+    <b class="${row ? 'pc-num' : 'pc-tap'} ${w ? w.cls : ''}" ${row ? `data-act="openStudent" data-sid="${s.sid}" data-part="contacts"` : `data-act="pcType" data-sid="${s.sid}"`} title="${esc(w ? w.title : row ? 'Patient contacts' : 'Click to type the number')}">${ok && !row ? '✓ ' : ''}${s.contacts}</b>
     <button data-act="pc" data-sid="${s.sid}" data-by="1" aria-label="One more">+</button></span>`;
 }
 
@@ -3784,17 +3787,36 @@ function cellEdModal() {
 }
 function cellEdClose() { S.cellEd = null; Object.keys(S.drafts).filter(k => /^ce-/.test(k)).forEach(k => delete S.drafts[k]); render(); }
 
-async function changePc(sid, by) {
+// Patient contact taps add up right away (S.pcPend[sid].by) and go to the sheet together, about a second after the last
+// one (one save for 5 → 10). A tap while a save is going waits for it, then goes in the next save.
+async function changePc(sid, by, { now = false } = {}) {
   const s = S.sheet.students.find(x => slug(x.name) === sid);
-  if (!s || S.pcBusy[sid] || (by < 0 && s.contacts <= 0)) return;
-  const before = s.contacts;
-  S.pcBusy[sid] = true; s.contacts = Math.max(0, before + by); render();
+  if (!s || !by || (by < 0 && s.contacts <= 0)) return;
+  by = Math.max(-s.contacts, by);
+  const p = S.pcPend[sid] = S.pcPend[sid] || { by: 0, timer: 0 };
+  p.by += by; s.contacts += by; render();
+  clearTimeout(p.timer);
+  p.timer = setTimeout(() => flushPc(sid), now ? 0 : 900);
+}
+async function flushPc(sid) {
+  const s = S.sheet.students.find(x => slug(x.name) === sid), p = S.pcPend[sid];
+  if (!s || !p || !p.by || S.pcBusy[sid]) return; // (a save already going: it sends these after)
+  const by = p.by; p.by = 0; S.pcBusy[sid] = true; render();
   try {
-    s.contacts = await Sheets.changeContacts(S.cohortKey, { ...s, contacts: before }, by);
+    const count = await Sheets.changeContacts(S.cohortKey, s, by);
+    s.contacts = count + p.by; // (the sheet's number, plus any taps since)
   } catch (e) {
-    s.contacts = before; toast(e.message);
+    s.contacts -= by; toast(e.message);
   }
-  delete S.pcBusy[sid]; render();
+  delete S.pcBusy[sid];
+  if (p.by) flushPc(sid); else { delete S.pcPend[sid]; render(); }
+}
+// The pop-up's typed number: saves the difference in one go (Enter or clicking away; Esc = never mind).
+function pcTypeDone(el, save) {
+  const sid = el.dataset.pctype, s = S.sheet && S.sheet.students.find(x => slug(x.name) === sid);
+  S.pcType = null;
+  const v = parseInt(el.value, 10);
+  if (save && s && isFinite(v) && v >= 0 && v !== s.contacts) changePc(sid, v - s.contacts, { now: true }); else render();
 }
 
 // The student page's bottom buttons: a page being saved, pause / play, a door with an arrow leaving.
@@ -4533,6 +4555,7 @@ document.addEventListener('input', e => {
 
 document.addEventListener('focusout', e => {
   const t = e.target;
+  if (t.dataset && t.dataset.pctype && !S.rendering && !t.dataset.done) { pcTypeDone(t, true); return; } // (the typed contacts number: clicking away saves it)
   // Changes box: an add line you leave empty closes again.
   if (t.dataset && t.dataset.chadd && !S.rendering && !t.value.trim()) {
     setTimeout(() => { if (S.changesAdd === t.dataset.chadd && !String(S.drafts[t.dataset.draft] || '').trim()) { S.changesAdd = null; render(); } }, 150);
@@ -4600,6 +4623,7 @@ document.addEventListener('keydown', e => {
     if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); return; }
     if (e.key === 'Escape') { delete S.drafts[e.target.id]; S.editItem = null; render(); return; }
   }
+  if (e.target.dataset && e.target.dataset.pctype && (e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); e.target.dataset.done = '1'; pcTypeDone(e.target, e.key === 'Enter'); return; }
   if (e.key === 'Escape' && S.warnEd && !S.datePick) { act('cancelWarning'); return; } // (editing a conduct note: Esc = Cancel)
   if (e.key === 'Escape' && e.target.dataset && e.target.dataset.chadd) { delete S.drafts[e.target.dataset.draft]; S.changesAdd = null; render(); return; }
   if (e.key === 'Escape') {
@@ -5212,6 +5236,7 @@ async function act(a, el = {}, e) {
       case 'openAll': S.openPart = null; S.spTab = 'aw'; render(); break; // (from one Academy Week part: that tab, all of it)
       case 'closeStudent': S.open = null; S.openPart = null; render(); break;
       case 'pc': await changePc(d.sid, Number(d.by)); break;
+      case 'pcType': S.pcType = d.sid; render(); setTimeout(() => { const i = document.getElementById('pc-type-' + d.sid); if (i) { i.focus(); i.select(); } }, 0); break;
       case 'skill': { // Done also ticks All skills (U) in the sheet; anything else unticks it
         await Store.set(P('students/' + d.sid), { skill: d.v });
         const st = studentBySid(d.sid); if (st && !!cellsOf(st).U !== (d.v === 'done')) await setCells(d.sid, { U: d.v === 'done' });

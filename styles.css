@@ -449,6 +449,9 @@ textarea.lined::placeholder { color: var(--taupe-dark); font-style: italic; opac
 .stepper button:hover { background: var(--blush-soft); }
 .stepper b { min-width: 28px; text-align: center; font-weight: 500; }
 .stepper.busy { opacity: .55; pointer-events: none; }
+.stepper.saving b { opacity: .6; } /* (patient contacts: taps still count while it saves) */
+.stepper b.pc-tap { cursor: text; }
+.stepper input.pc-type { width: 64px; text-align: center; border: 0; background: none; font: inherit; font-weight: 500; padding: 4px 0; outline: none; }
 
 .overlay.side { place-items: stretch end; padding: 0; }
 .drawer { background: var(--paper); width: min(560px, 100vw); height: 100vh; display: flex; flex-direction: column; box-shadow: -10px 0 40px rgba(var(--ink-rgb), .18); }
