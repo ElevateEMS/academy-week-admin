@@ -3513,7 +3513,7 @@ function enrollCell(s, k) {
   const p = emPerson(s), no = '<span class="r-no">–</span>';
   if (k === 'email') return validEmail(p.email) ? copyLine(p.email, 'Email') : '<span class="tbd">no email</span>';
   if (k === 'book') return p.textbook || p.bookCode ? bookMark(s, p) : no;
-  if (k === 'pay') return payChips(p);
+  if (k === 'pay') return payChips(p, { amt: false }); // (a discount shows in the Payments pop-up)
   if (k === 'orient') return `<button class="cell-link" data-act="emLateOpen" data-sid="${p.sid}" title="Late enrollee: their own orientation">${p.orient ? `<span class="off-phone">${monthDay(p.orient) + (p.late ? ' · ' + esc(p.time || 'time?') : '')}</span><span class="on-phone">${esc(phoneOrient(p))}</span>` : 'TBD'}</button>`;
   if (k === 'paper') return rosterCell(s, 'paper');
   return '';

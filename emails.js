@@ -490,10 +490,10 @@ function emailPickModal() {
 // Click a student's Orientation date: late enrollee (their own orientation; payments follow it).
 // Click their due dates: Payments: an extension (only for alternative deadlines) and a discount.
 // One chip per installment: ✓ once it's paid, otherwise its due date (red once it's passed). Either opens the Payments pop-up.
-function payChips(p) {
+function payChips(p, { amt = true } = {}) { // (amt: their discounted amount under the chips; the Roster leaves it to the pop-up)
   const t = todayIso();
   const chip = (label, paid, due) => `<button class="pay-chip ${paid ? 'paid' : due && due < t ? 'late' : ''}" data-act="emExtOpen" data-sid="${p.sid}" title="${label} installment${paid ? ' paid' : due ? ' due ' + monthDay(due) : ''}">${label} ${paid ? '✓' : due ? monthDay(due) : 'TBD'}</button>`;
-  return `<span class="pay-chips">${chip('Next', p.paidNext, p.next)}${chip('Final', p.paidFinal, p.final)}</span>${p.disc ? `<span class="em-amt">${usd(p.payAmt)} each</span>` : ''}`;
+  return `<span class="pay-chips">${chip('Next', p.paidNext, p.next)}${chip('Final', p.paidFinal, p.final)}</span>${p.disc && amt ? `<span class="em-amt">${usd(p.payAmt)} each</span>` : ''}`;
 }
 // The Students page's Enrollment view (was the Student Emails pop-up): email and phone (copy), textbook, payments, orientation.
 // The textbook's book icon shows their code and when it was issued; which emails went out is on their student page.
