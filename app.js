@@ -2894,7 +2894,7 @@ async function setPsych(row, cells, station) {
     if (!free.length) { toast(`${PSY_LABEL[st]} ${free.length || stationCount(st) === 1 ? 'is' : 'stations are all'} in use: ${others.map(x => shortName(x.name)).join(', ')}. Set one to Pass or Fail first.`); render(); return; }
     const pre = station == null && !isTesting(r, st) ? stationSet(r, st) : 0; // (picked ahead of time in the pop-up)
     if (pre) {
-      if (!free.includes(pre)) { const there = others.find(x => stationOf(x, st) === pre); toast(`${PSY_LABEL[st]} ${pre} is in use${there ? ': ' + shortName(there.name) : ''}. Set them to Pass or Fail first, or pick another station.`); render(); return; }
+      if (!free.includes(pre)) { S.stationAsk = { row, cells, st, free }; render(); return; } // (their last station is busy: which free one?)
       station = pre;
     }
     if (station == null && free.length > 1) { S.stationAsk = { row, cells, st, free }; render(); return; } // which station?
@@ -2944,7 +2944,6 @@ function stationsModal() {
 function psychExtras() {
   if (!S.sheet || !S.sheet.psych) return '';
   const all = students(), extras = psychRows().filter(r => !all.some(s => psychRowOf(s) === r));
-  const sel = (r, k) => `<select data-change="psychSel" data-row="${r.row}" data-k="${k}">${['', ...((S.sheet.psych.choices) || ['Testing', 'Pass', 'Fail'])].map(o => `<option value="${esc(o)}" ${o === (r[k] || '') ? 'selected' : ''}>${o ? esc(o) : '–'}</option>`).join('')}</select>`;
   // Notes: click to type right there (Enter or Save keeps it, Esc cancels). + by the title adds someone.
   const note = r => { const k = 'psy-notes-' + r.row;
     return S.peNoteEd === r.row ? `<span class="pe-note-ed"><input id="${k}" class="pe-note-in" data-draft="${k}" data-row="${r.row}" value="${esc(S.drafts[k] ?? r.notes ?? '')}" placeholder="Add a note" autocomplete="off"><button class="btn tiny" data-act="peNoteSave" data-row="${r.row}">Save</button></span>`
@@ -2953,9 +2952,9 @@ function psychExtras() {
   const open = S.peOpen ?? (todayIso() === psychDayIso());
   return `<section class="box psych-extras ${open ? 'open' : ''}"><div class="pe-head"><button class="pe-toggle" data-act="peToggle" aria-expanded="${open}"><h3>Additional Psychomotor Exam Candidates</h3><span class="muted small">${extras.length}</span></button><button class="pe-plus" data-act="peAddToggle" title="Add a candidate" aria-label="Add a candidate">+</button></div>
     ${S.peAddOpen ? `<div class="pe-add"><input id="pe-add" data-draft="pe-add" placeholder="Last, First" value="${esc(S.drafts['pe-add'] || '')}" autocomplete="off"><button class="btn small primary" data-act="psychAdd">Add</button><button class="link" data-act="peAddToggle">Cancel</button></div>` : ''}
-    ${!open ? '' : extras.length ? `<table class="pe-table"><colgroup><col style="width:20%"><col style="width:12%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col></colgroup><thead><tr><th>Name</th><th>Reason</th><th>Medical</th><th>Retest</th><th>Trauma</th><th>Retest</th><th>Notes</th></tr></thead><tbody>${extras.map(r => `<tr>
+    ${!open ? '' : extras.length ? `<table class="pe-table"><colgroup><col style="width:20%"><col style="width:12%"><col style="width:15%"><col style="width:15%"><col></colgroup><thead><tr><th>Name</th><th>Reason</th><th>Medical</th><th>Trauma</th><th>Notes</th></tr></thead><tbody>${extras.map(r => `<tr>
       <td><button class="name-link" data-act="psychOpen" data-row="${r.row}">${esc(r.name)}</button></td>
-      <td>${(c => `<button class="pe-reason ${c.reason ? '' : 'none'}" data-act="candTodoOpen" data-row="${r.row}" title="${c.reason ? esc(c.reason) + ': what to do' : 'What to do'}">${c.reason ? esc(reasonShort(c.reason)) : '–'}</button>`)(candOf(r))}</td>${['med', 'medRe', 'trauma', 'traumaRe'].map(k => `<td>${sel(r, k)}</td>`).join('')}
+      <td>${(c => `<button class="pe-reason ${c.reason ? '' : 'none'}" data-act="candTodoOpen" data-row="${r.row}" title="${c.reason ? esc(c.reason) + ': what to do' : 'What to do'}">${c.reason ? esc(reasonShort(c.reason)) : '–'}</button>`)(candOf(r))}</td>${['med', 'trauma'].map(st => `<td><button class="r-cell pe-res" data-act="psychOpen" data-row="${r.row}" data-part="results" title="${PSY_LABEL[st]}: pick their station and result">${psychNow(r, st) ? psyLabel(r, st) : '<span class="r-no">–</span>'}</button></td>`).join('')}
       <td>${note(r)}</td></tr>`).join('')}</tbody></table>` : `<p class="muted small pe-none">None yet.</p>`}</section>`;
 }
 // The pop-up: Medical, Retest, Trauma, Retest, Notes (S.psychEd = { row } or { sid }).
@@ -3202,7 +3201,7 @@ function psychEdModal() {
     if (n === 1) return pick(st, PSY_LABEL[st], 0, true, false) + pick(st + 'Re', 'Retest', 0, true, false);
     return [1, 2, 3].slice(0, n).map(i => {
       const mine = set ? set === i : has && i === 1, there = psychRows().find(x => x.row !== r.row && isTesting(x, st) && stationOf(x, st) === i);
-      const lock = !!there && !mine;
+      const lock = !!there; // (someone else is testing there now, even if it was their station last time)
       return pick(st, PSY_LABEL[st] + ' ' + i, i, mine, lock) + pick(st + 'Re', 'Retest', i, mine, lock)
         + (lock ? `<p class="psy-inuse muted small">in use: ${esc(shortName(there.name))}</p>` : '');
     }).join('');
@@ -4796,7 +4795,9 @@ async function act(a, el = {}, e) {
         }
         break;
       case 'cellEdClose': cellEdClose(); break;
-      case 'psychOpen': S.psychEd = d.sid ? { sid: d.sid } : { row: /^p:/.test(d.row) ? d.row : Number(d.row) }; render(); break;
+      case 'psychOpen': S.psychEd = d.sid ? { sid: d.sid } : { row: /^p:/.test(d.row) ? d.row : Number(d.row) }; render();
+        if (d.part === 'results') setTimeout(() => { const g = document.querySelector('.psy-grid'); if (g) g.scrollIntoView({ block: 'center' }); }, 0); // (a candidate's Medical / Trauma cell: straight to the stations)
+        break;
       case 'psychClose': S.psychEd = null; Object.keys(S.drafts).filter(k => /^psy-notes-/.test(k)).forEach(k => delete S.drafts[k]); render(); break;
       case 'peToggle': S.peOpen = !(S.peOpen ?? (todayIso() === psychDayIso())); render(); break;
       case 'peAddToggle': S.peAddOpen = !S.peAddOpen; if (!S.peAddOpen) delete S.drafts['pe-add']; render(); if (S.peAddOpen) setTimeout(() => { const i = document.getElementById('pe-add'); if (i) i.focus(); }); break;
