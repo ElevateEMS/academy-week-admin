@@ -1662,6 +1662,7 @@ html:has(.ql-wrap), html:has(.calls-wrap) { touch-action: pan-x pan-y; }
 .field > span.ql-amount { position: relative; display: block; }
 .ql-amount i { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); font-style: normal; color: var(--muted); pointer-events: none; }
 .field .ql-amount input { padding-left: 24px; }
+.field .ql-amount.miles input { padding-left: 10px; } /* (Mileage: no $ in front) */
 /* Date and Amount side by side: the same height and text size */
 .ql-wrap .date-btn, .ql-wrap .ql-amount input, .modal .ql-amount input, .modal .inq-fields .date-btn { height: 42px; box-sizing: border-box; }
 .ql-wrap .date-btn { font-size: 16px; }

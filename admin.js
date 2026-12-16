@@ -188,17 +188,17 @@ async function qlLoad() {
 function qlForm() {
   const q = S.ql, v = k => esc(S.drafts['ql-' + k] ?? '');
   const cats = [...new Set([...q.cats, S.drafts['ql-cat']].filter(Boolean))];
-  const kind = qlKind();
+  const kind = qlKind(), miles = /mileage/i.test(S.drafts['ql-cat'] || ''); // (Mileage: a number of miles, not $; the sheet does the math)
   const pick = (k, label, icon) => `<button class="ql-k ${kind === k ? 'on' : ''}" data-act="qlKind" data-k="${k}" aria-pressed="${kind === k}">${icon}<span>${label}</span></button>`;
   return `<div class="ql-kind" role="group" aria-label="Expense or income">${pick('Expenses', 'Expense', RECEIPT_ICON)}${pick('Income', 'Income', CASH_ICON)}</div>
     ${q.err ? `<p class="em-note">${esc(q.err)}</p>` : ''}
     ${q.done ? `<p class="ql-done">✓ ${esc(q.done)}</p>` : ''}
     <div class="inq-fields two">
       <div class="field">Date<span class="ai-date">${datePicker('ql-date', { title: 'Date of the expense' })}</span></div>
-      <label class="field">Amount<span class="ql-amount"><i>$</i><input id="ql-amount" data-draft="ql-amount" value="${v('amount')}" inputmode="decimal" placeholder="0.00" autocomplete="off"></span></label>
+      <label class="field">${miles ? 'Miles' : 'Amount'}<span class="ql-amount ${miles ? 'miles' : ''}">${miles ? '' : '<i>$</i>'}<input id="ql-amount" data-draft="ql-amount" value="${v('amount')}" inputmode="decimal" placeholder="${miles ? '0' : '0.00'}" autocomplete="off"></span></label>
     </div>
     <label class="field">Category<select id="ql-cat" data-draft="ql-cat"><option value="">${q.loading && !cats.length ? 'Loading…' : 'Pick a category'}</option>${cats.map(c => `<option ${S.drafts['ql-cat'] === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
-    <label class="field">Notes<input id="ql-notes" data-draft="ql-notes" value="${v('notes')}" placeholder="${kind === 'Income' ? 'Who and what for, e.g. Beeson - deposit' : 'What it was, e.g. Amazon folders x10'}" autocomplete="off"></label>
+    <label class="field">Notes<input id="ql-notes" data-draft="ql-notes" value="${v('notes')}" placeholder="${kind === 'Income' ? 'Who and what for, e.g. Beeson - deposit' : miles ? 'Where to, e.g. ODEMSA round trip' : 'What it was, e.g. Amazon folders x10'}" autocomplete="off"></label>
     <div class="field"><span>${kind === 'Income' ? 'Photo' : 'Receipt'} (optional)</span>
       ${q.photo ? `<div class="ql-photo">${q.photo.preview ? `<img src="${q.photo.preview}" alt="Receipt">` : `<span class="muted small">${esc(q.photo.name)}</span>`}
           <button class="link" data-act="qlPhotoClear">Remove</button></div>`
@@ -1566,7 +1566,7 @@ function adminModals() {
 }
 function adminInput(t) {
   // Dropdowns that change the window: Other / Type another… opens its box; the status changes the follow-up hint.
-  if (['pt-type', 'pt-status', 'ie2-cohort', 'ie2-status'].includes(t.id)) {
+  if (['pt-type', 'pt-status', 'ie2-cohort', 'ie2-status', 'ql-cat'].includes(t.id)) { // (ql-cat: Mileage swaps Amount for Miles)
     S.drafts[t.id] = t.value; render();
     const box = { 'pt-type': 'pt-type-other', 'ie2-cohort': 'ie2-cohort-other' }[t.id];
     if (box && (t.value === 'Other' || t.value === '__other')) setTimeout(() => { const el = document.getElementById(box); if (el) el.focus(); }, 0);
