@@ -1014,6 +1014,7 @@ function shell() {
   ${S.packet ? packetModal() : ''}
   ${S.cert ? certModal() : ''}
   ${S.paper ? paperModal() : ''}
+  ${S.trf ? trfModal() : ''}
   ${S.bp ? bpModal() : ''}
   ${S.roster ? rosterModal() : ''}
   ${S.resetAsk ? resetModal() : ''}
@@ -3015,29 +3016,39 @@ function candTodo(r, c) {
   const copy = (v, what) => `<button class="copy-btn" data-act="copyText" data-text="${esc(v)}" data-what="${what}" title="Copy ${what.toLowerCase()}" aria-label="Copy">${COPY_ICON}</button>`;
   const pick = `<label class="cand-f cand-send"><span>Sending as <span class="muted">(their EC # goes on the PDF)</span></span><select data-change="candField" data-k="sendAs" data-row="${r.row}">
       ${Object.entries(EC_PEOPLE).map(([k, p]) => `<option value="${k}" ${candSender(c) === p ? 'selected' : ''}>${p.name.split(' ')[0]} · EC ${p.ec}</option>`).join('')}</select></label>`;
-  const steps = nre ? [
-      'Test day: record each station’s result and evaluator under <b>Attempts</b>.',
+  const forms = 'Before test day: <b>Print TR-20 &amp; TR-21</b> (below, filled in with what we know). The examiner scores a TR-20 for each station; the candidate writes their address and signs TR-21; you sign the EC lines.';
+  const upload = 'After: <b>upload the completed TR-20s and TR-21</b> (scans or photos) below.';
+  const steps = nre ? [forms,
+      'Test day: record each station’s result and evaluator under <b>Attempts</b>.', upload,
       '<b>Export for NREMT</b> (the PDF has their NREMT / EMS ID # and the EC # below).',
-      `Email the PDF to <b>exams@nremt.org</b> from the email on ${who.name.split(' ')[0] === 'Nick' ? 'Nick’s' : 'your'} NREMT account, with their NREMT or EMS ID # and the EC #: copy the parts below.`]
+      `Email exams@nremt.org with the results PDF, both TR-20s and the TR-21: <b>Make Gmail draft</b> (your Gmail, everything attached), or copy the parts below to send from ${who.name.split(' ')[0] === 'Nick' ? 'Nick’s' : 'your'} NREMT account email.`]
     : [`Before the exam: <b>OEMS Portal → Course Request</b>: announce an <b>EMT Psychomotor Competency Verification</b> session${date ? ' for ' + esc(date) : ''} (your medical director verifies it). One session covers every VAOEMS tester that day.`,
-      'Enroll them like an EMT course: issue the <b>PIN</b> and send it to them (only eligible candidates can enroll).',
-      'Test day: record each station’s result and evaluator under <b>Attempts</b>.',
-      'After: <b>Export for VAOEMS</b>, then upload the PDF to that course in the OEMS Portal and <b>submit results</b>.',
+      'Enroll them like an EMT course: issue the <b>PIN</b> and send it to them (only eligible candidates can enroll).', forms,
+      'Test day: record each station’s result and evaluator under <b>Attempts</b>.', upload,
+      'Then: <b>Export for VAOEMS</b>, and upload the results PDF <b>with the TR-20s and TR-21</b> to that course in the OEMS Portal; <b>submit results</b>.',
       'OEMS releases them to test NREMT.'];
+  const trs = c.trForms || [];
+  const formsBox = `<div class="cand-trf"><button class="btn tiny" data-act="trfOpen" data-row="${r.row}">${PRINTER_SMALL} Print TR-20 &amp; TR-21</button>
+      <label class="btn tiny cand-up">${S.candBusy === 'trform' + r.row ? 'Uploading…' : '+ Add completed TR forms'}<input type="file" class="cand-file" data-kind="trform" data-row="${r.row}" accept="application/pdf,image/*" multiple hidden></label>
+      ${trs.length ? `<ul class="cand-files">${trs.map((f, i) => `<li><span class="em-yes">✓</span> <a href="${esc(f.url)}" target="_blank" rel="noopener" data-chrome>${esc(f.name)} ↗</a> <button class="x" data-act="candTrX" data-row="${r.row}" data-i="${i}" aria-label="Remove from the list">×</button></li>`).join('')}</ul>` : '<p class="muted small">No completed TR forms uploaded yet.</p>'}</div>`;
   let mail = '';
   if (nre) {
     const id = c.nremtId || String(c.vaoems || '').replace(/^\s*nremt\s*#?\s*/i, '');
     const res = ['med', 'trauma'].map(st => { const v = r[st + 'Re'] || r[st]; return PSY_LABEL[st] + ': ' + (v || '–'); }).join(', ');
     const subject = 'Psychomotor Exam Results – ' + shortName(r.name);
-    const body = `Hello,\n\nAttached are the BLS psychomotor exam results for ${shortName(r.name)}.\n\nCandidate: ${shortName(r.name)}\nNREMT / EMS ID #: ${id || '[their number]'}\n`
+    const body = `Hello,\n\nAttached are the BLS psychomotor exam results for ${shortName(r.name)}, with the TR-20 Scenario Evaluations (Medical and Trauma) and the TR-21 BLS Psychomotor Competency Verification Form.\n\nCandidate: ${shortName(r.name)}\nNREMT / EMS ID #: ${id || '[their number]'}\n`
       + `Test date: ${date || '[date]'}\nResults: ${res}\nEducation Coordinator: ${who.name}, EMS EC # ${who.ec}\n\nThank you,\n${who.name}\nElevate EMS, LLC`;
-    mail = `<div class="cand-mail"><p><span class="muted small">To</span> exams@nremt.org ${copy('exams@nremt.org', 'Address')}</p>
+    const ready = !!c.export && trs.length > 0;
+    mail = `<div class="cand-mail"><p class="cand-draft"><button class="btn small primary" data-act="candDraft" data-row="${r.row}" data-subject="${esc(subject)}" data-body="${esc(body)}" ${!ready || S.candBusy === 'draft' + r.row ? 'disabled' : ''}>${S.candBusy === 'draft' + r.row ? 'Making the draft…' : 'Make Gmail draft'}</button>
+        <span class="muted small">${ready ? 'Results PDF + ' + trs.length + ' TR form file' + (trs.length === 1 ? '' : 's') + ' attached, in your Gmail Drafts' : !c.export ? 'Export for NREMT first' : 'Upload the completed TR forms first'}${c.draft ? ` · <a href="${esc(c.draft.url)}" target="_blank" rel="noopener" data-chrome>Draft made ${esc(monthDay(c.draft.at))} ↗</a>` : ''}</span></p>
+      <p class="muted small">Or copy and paste:</p>
+      <p><span class="muted small">To</span> exams@nremt.org ${copy('exams@nremt.org', 'Address')}</p>
       <p><span class="muted small">Subject</span> ${esc(subject)} ${copy(subject, 'Subject')}</p>
       <p><span class="muted small">Email</span> ${copy(body, 'Email')}</p><pre class="cand-mail-body">${esc(body)}</pre>
-      <p class="muted small">${c.export ? `Attach the <a href="${esc(c.export.pdfUrl)}" target="_blank" rel="noopener" data-chrome>results PDF ↗</a>.` : 'Export for NREMT first, then attach the PDF.'}</p></div>`;
+      <p class="muted small">${c.export ? `Attach the <a href="${esc(c.export.pdfUrl)}" target="_blank" rel="noopener" data-chrome>results PDF ↗</a> and the completed TR forms.` : 'Export for NREMT first, then attach the PDF and the completed TR forms.'}</p></div>`;
   }
   return `<div class="cand-card cand-todo"><h3>What to do <span class="muted small">${nre ? 'NREMT' : 'VAOEMS (OEMS Portal)'}${c.reason ? '' : ' · pick their reason to be sure'}</span></h3>
-      <ol>${steps.map(x => `<li>${x}</li>`).join('')}</ol>${pick}${mail}</div>`;
+      <ol>${steps.map(x => `<li>${x}</li>`).join('')}</ol>${pick}${formsBox}${mail}</div>`;
 }
 function candSections(r) {
   const c = candOf(r), sc = c.scen || {}, field = (k, label, ph = '', type = 'text') => `<label class="cand-f"><span>${label}${(k === 'email' || k === 'phone') && c[k] ? ' ' + copy(c[k], label) : ''}</span>
@@ -3115,7 +3126,9 @@ async function candMove(r, to) {
 }
 // A file picked in a candidate's pop-up: their eligibility letter, or a VAOEMS scenario (into their Drive folder).
 async function candUpload(input) {
-  const r = candRow(input.dataset.row), kind = input.dataset.kind, f = input.files[0]; input.value = '';
+  const r = candRow(input.dataset.row), kind = input.dataset.kind, f = input.files[0];
+  if (kind === 'trform') { const list = [...input.files]; input.value = ''; return trUpload(r, list); }
+  input.value = '';
   if (!r || !f) return;
   if (f.size > 10 * 1024 * 1024) { toast('That file is over 10 MB.'); return; }
   S.candBusy = kind + r.row; render();
@@ -3125,6 +3138,22 @@ async function candUpload(input) {
     const c = candOf(r);
     await Store.set(candPath(r), kind === 'letter' ? { letter: out.file, folderUrl: out.folderUrl } : { scen: { files: [...((c.scen || {}).files || []), out.file] }, folderUrl: out.folderUrl });
     toast(kind === 'letter' ? 'Eligibility letter saved.' : 'Scenario file saved.');
+  } catch (e) { toast(e.message); }
+  S.candBusy = null; render();
+}
+// Completed TR-20s / TR-21 (scans or photos, one or several): into their Drive folder, listed as trForms.
+async function trUpload(r, files) {
+  if (!r || !files.length) return;
+  if (files.some(f => f.size > 10 * 1024 * 1024)) { toast('A file is over 10 MB.'); return; }
+  S.candBusy = 'trform' + r.row; render();
+  try {
+    const added = [];
+    for (const f of files) {
+      const data = await new Promise((ok, bad) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = () => bad(fr.error); fr.readAsDataURL(f); });
+      const out = await Sheets.psychFile(r.priv ? '' : S.cohortKey, r.name, 'trform', { name: f.name, type: f.type, data });
+      added.push(out.file); await Store.set(candPath(r), { trForms: [...(candOf(r).trForms || []), ...added], folderUrl: out.folderUrl });
+    }
+    toast(added.length === 1 ? 'TR form saved in their folder.' : added.length + ' TR form files saved in their folder.');
   } catch (e) { toast(e.message); }
   S.candBusy = null; render();
 }
@@ -4639,6 +4668,7 @@ document.addEventListener('keydown', e => {
     if (S.evalsOpen) { S.evalsOpen = false; render(); return; }
     if (S.stationAsk) { S.stationAsk = null; render(); return; }
     if (S.cert && !S.cert.busy) { certClose(); return; }
+    if (S.trf) { act('trfClose'); return; }
     if (S.paper && !S.paper.busy) { paperClose(); return; }
     if (S.candMoveOpen != null) { S.candMoveOpen = null; render(); return; }
     if (S.candTodo != null) { S.candTodo = null; render(); return; }
@@ -4753,6 +4783,19 @@ async function act(a, el = {}, e) {
       case 'candArchive': { const r = candRow(d.row); if (r) { await Store.set(candPath(r), { archived: true }); S.psychEd = null; toast(shortName(r.name) + ' is off the Bulletin (their folder stays in Drive).'); render(); } break; }
       case 'candFileX': { const r = candRow(d.row); if (!r) break; const files = ((candOf(r).scen || {}).files || []).filter((_, i) => i !== Number(d.i));
         await Store.set(candPath(r), { scen: { files } }); toast('Taken off the list (the file stays in their Drive folder).'); break; }
+      case 'candTrX': { const r = candRow(d.row); if (!r) break; const list = (candOf(r).trForms || []).filter((_, i) => i !== Number(d.i));
+        await Store.set(candPath(r), { trForms: list }); toast('Taken off the list (the file stays in their Drive folder).'); break; }
+      case 'candDraft': { // NREMT: a Gmail draft (in your Gmail) to exams@nremt.org with the results PDF + the completed TR forms attached
+        const r = candRow(d.row); if (!r) break; const c = candOf(r), idOf = u => (String(u || '').match(/\/d\/([\w-]+)/) || [])[1] || '';
+        const ids = [idOf(c.export && c.export.pdfUrl), ...(c.trForms || []).map(f => f.id)].filter(Boolean);
+        S.candBusy = 'draft' + r.row; render();
+        try {
+          const out = await Sheets.psychDraft(r.priv ? '' : S.cohortKey, r.name, { to: 'exams@nremt.org', subject: d.subject, body: d.body, fileIds: ids });
+          await Store.set(candPath(r), { draft: { at: todayIso(), url: out.url } });
+          toast('Draft made in your Gmail (Drafts), with ' + ids.length + ' attachment' + (ids.length === 1 ? '' : 's') + '.');
+        } catch (e) { toast(e.message); }
+        S.candBusy = null; render(); break;
+      }
       case 'candExport': {
         const r = candRow(d.row); if (!r) break;
         const c = candOf(r), sc = c.scen || {}, att = [];

@@ -208,6 +208,7 @@ document.addEventListener('focusin', e => { if (e.target.matches && e.target.mat
 
 async function paperAct(a, el = {}) {
   const d = el.dataset || {};
+  if (/^trf/.test(a)) return trfAct(a, d); // (TR-20 & TR-21 for a psychomotor candidate)
   switch (a) {
     case 'paperOpen': S.paper = { counts: {}, busy: false, err: '' }; render(); return true;
     case 'paperClose': if (S.paper && S.paper.busy) return true; paperClose(); return true;
@@ -224,6 +225,71 @@ async function paperAct(a, el = {}) {
       return true;
     }
     case 'schedPrintAll': await printDays(weekDays().map(x => x.n)); return true;
+  }
+  return false;
+}
+
+/* ---------- TR-20 & TR-21 for an Additional Psychomotor Exam candidate (VA re-entry and NREMT) ----------
+   The state's blank forms (tr20.pdf: Virginia Competency-based Scenario Evaluation, 2 pages; tr21.pdf: BLS Psychomotor
+   Competency Verification Form, 1 page) aren't fillable, so what we know is typed onto their lines (pdf-lib):
+   TR-20, one per station: candidate, test date, examiner (that station's first evaluator), scenario name; scored by hand.
+   TR-21: name, EMT ticked, phone, email, the "I verify that" name, exam location (the cohort's), verification date (test
+   date), the EC's printed name and number (whoever's sending), title. Address and signatures are written in by hand.
+   Positions are in PDF points from the bottom left (Letter 612 x 792). S.trf = { row, busy, err, url }. */
+const TR20_AT = { cand: [86, 668, 190], exam: [340, 668, 234], date: [63, 648, 148], scen: [301, 648, 272] }; // [x, baseline, max width]
+const TR21_AT = { name: [80, 606, 210], phone: [80, 518, 128], email: [253, 518, 234], verify: [150, 342, 165],
+  where: [46, 226, 245], vdate: [328, 226, 160], ec: [46, 188, 245], title: [328, 188, 160], emt: [466.5, 607.5] };
+async function trFormsMake(r) {
+  const c = candOf(r), who = candSender(c), PDFLib = await loadPdfLib();
+  const load = async f => { const x = await fetch(f); if (!x.ok) throw new Error('Couldn’t load ' + f + '.'); return x.arrayBuffer(); };
+  const [b20, b21] = await Promise.all([load('tr20.pdf'), load('tr21.pdf')]);
+  const out = await PDFLib.PDFDocument.create(), font = await out.embedFont(PDFLib.StandardFonts.Helvetica), ink = PDFLib.rgb(0.05, 0.12, 0.23);
+  const put = (page, [x, y, max], text, size = 11) => { // (shrinks a long one to fit its line)
+    text = String(text || '').trim(); if (!text) return;
+    while (size > 7 && font.widthOfTextAtSize(text, size) > max) size -= 0.5;
+    page.drawText(text, { x, y, size, font, color: ink });
+  };
+  const date = c.testDate ? longDate(c.testDate).replace(/^\w+, /, '') : '';
+  const name = shortName(r.name), sc = c.scen || {};
+  for (const st of ['med', 'trauma']) {
+    const src = await PDFLib.PDFDocument.load(b20), pages = await out.copyPages(src, src.getPageIndices());
+    const ev = (((c.attempts || {})[st] || {})[1] || {}).evaluator || '';
+    put(pages[0], TR20_AT.cand, name); put(pages[0], TR20_AT.exam, ev); put(pages[0], TR20_AT.date, date);
+    put(pages[0], TR20_AT.scen, PSY_LABEL[st] + (sc[st] ? ': ' + sc[st] : ''));
+    pages.forEach(pg => out.addPage(pg));
+  }
+  const src21 = await PDFLib.PDFDocument.load(b21), [p21] = await out.copyPages(src21, [0]);
+  put(p21, TR21_AT.name, name); put(p21, TR21_AT.phone, c.phone, 10); put(p21, TR21_AT.email, c.email, 10); put(p21, TR21_AT.verify, name);
+  put(p21, TR21_AT.where, r.priv ? '' : courseExtra().awLocation || ''); put(p21, TR21_AT.vdate, date);
+  put(p21, TR21_AT.ec, who.name + ' · EMS EC # ' + who.ec); put(p21, TR21_AT.title, 'Education Coordinator');
+  p21.drawText('X', { x: TR21_AT.emt[0], y: TR21_AT.emt[1], size: 12, font, color: ink }); // (Application Type: EMT)
+  out.addPage(p21);
+  out.setTitle(name + ' TR-20 & TR-21');
+  return URL.createObjectURL(new Blob([await out.save()], { type: 'application/pdf' }));
+}
+function trfModal() {
+  const t = S.trf, r = candRow(t.row), nm = r ? shortName(r.name) : '';
+  return `<div class="overlay" data-act="trfClose"><div class="modal pdf packet-view" data-stop>
+    <div class="modal-head"><h2>TR-20 &amp; TR-21 <span class="muted small">${esc(nm)}</span></h2>
+      <span class="panel-actions">${t.url ? `<a class="btn small" href="${t.url}" target="_blank" rel="noopener" data-chrome>Open in new tab ↗</a>
+      <button class="btn small primary" data-act="trfPrint">${PRINTER_SMALL} Print</button>` : ''}
+      <button class="x big" data-act="trfClose" aria-label="Close">×</button></span></div>
+    ${t.url ? `<p class="bp-note">Print <b>double-sided</b> (TR-20 is 2 pages each: Medical, then Trauma), then TR-21. The examiner scores TR-20 by hand; the candidate writes their address and signs TR-21, and you sign the EC lines.</p>
+      <iframe id="trfFrame" src="${t.url}" title="TR-20 and TR-21"></iframe>`
+      : t.err ? `<div class="modal-body"><div class="alert">${esc(t.err)}</div></div>` : '<div class="modal-body"><p class="loading">Filling in the forms…</p></div>'}
+  </div></div>`;
+}
+async function trfAct(a, d) {
+  switch (a) {
+    case 'trfOpen': {
+      const r = candRow(d.row); if (!r) return true;
+      S.trf = { row: r.row, busy: true, err: '', url: '' }; render();
+      try { const url = await trFormsMake(r); if (S.trf && S.trf.row === r.row) S.trf.url = url; }
+      catch (e) { if (S.trf) S.trf.err = e.message; }
+      if (S.trf) S.trf.busy = false; render(); return true;
+    }
+    case 'trfClose': if (S.trf && S.trf.url) URL.revokeObjectURL(S.trf.url); S.trf = null; render(); return true;
+    case 'trfPrint': { const f = document.getElementById('trfFrame'); try { f.contentWindow.focus(); f.contentWindow.print(); } catch { window.open(S.trf.url, '_blank'); } return true; }
   }
   return false;
 }

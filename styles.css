@@ -3662,3 +3662,9 @@ p.tw-owed { display: block; background: none; padding: 0; }
 .signoff-table tr.faded td { color: var(--muted); }
 .signoff-table tr.short td { background: var(--honey-soft); color: #6e5326; }
 .signoff-table .togo { font-size: 12px; white-space: nowrap; }
+/* Psychomotor candidates: TR-20 & TR-21 (print + completed uploads) and the NREMT Gmail draft. */
+.cand-trf { border-top: 1px solid var(--line-soft); margin-top: 10px; padding-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cand-trf .cand-up { margin-left: 0; }
+.cand-trf > .cand-files, .cand-trf > p { flex-basis: 100%; margin: 4px 0 0; }
+.cand-draft { gap: 10px !important; }
+#trfFrame { width: 100%; flex: 1; min-height: 70vh; border: 0; }
