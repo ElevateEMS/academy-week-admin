@@ -248,6 +248,7 @@ const Sheets = (() => {
     confirmRideAlong: async (key, raKey, row, done) => { const r = await viaOutbox('confirmRideAlong', { cohort: key, raKey, row, done }, () => ({ queued: true })); return r.live || r.queued; },
     // The outbox: how many are waiting, the first one's error (if the sheet turned it down), send now, drop the stuck one.
     outbox: () => { const l = readBox(); return { count: l.length, err: l[0] && l[0].err || '', flushing }; },
+    outboxOps: () => readBox().map(o => ({ action: o.action, params: o.params })), // (what's waiting: laid on top of a fresh copy)
     flushOutbox,
     dropFirstOutbox: () => { writeBox(readBox().slice(1)); render(); },
     resetTestCohort: (key, typed) => call('resetTestCohort', { cohort: key, confirm: typed }), // { docs, trashed, sheetsCleared }

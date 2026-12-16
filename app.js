@@ -686,6 +686,18 @@ function sheetCopy(key, data) {
     localStorage.setItem(sheetCopyKey(key), JSON.stringify(data));
   } catch { return null; }
 }
+// What you see stays what you see: a change made in the app goes into the saved copy too (shown first next time), and a
+// fresh copy from the sheet gets anything still waiting in the outbox laid back on top (roster boxes, psychomotor results).
+let copySaveT = 0;
+function keepSheetCopy() { clearTimeout(copySaveT); copySaveT = setTimeout(() => { if (S.sheet && S.cohortKey) sheetCopy(S.cohortKey, S.sheet); }, 300); }
+function pendingOnTop(key, data) {
+  const ops = Sheets.outboxOps ? Sheets.outboxOps() : [];
+  ops.filter(o => o.params && o.params.cohort === key).forEach(o => {
+    const p = o.params;
+    if (o.action === 'setRosterCells') { const st = (data.students || []).find(x => x.row === p.row && x.name === p.name); if (st) st.cells = { ...(st.cells || {}), ...p.cells }; }
+    if (o.action === 'setPsychCells' && data.psych) { const pr = (data.psych.rows || []).find(x => x.row === p.row); if (pr) Object.assign(pr, p.cells); }
+  });
+}
 function clearSheetCopies() { // (signing out also clears the other saved copies below)
   try { Object.keys(localStorage).filter(k => k.startsWith('aw-sheet-') || k.startsWith('aw-copy-')).forEach(k => localStorage.removeItem(k)); } catch {}
 }
@@ -755,6 +767,7 @@ async function loadSheet() {
   try {
     const data = await Sheets.loadCohort(key);
     if (key !== S.cohortKey) return;
+    pendingOnTop(key, data); // (changes still waiting to sync stay on screen)
     S.sheet = data; setTimeout(fixCandNames, 0); // (a renamed psychomotor candidate's info follows)
     sheetCopy(key, data);
     pickDay(key);
@@ -2903,7 +2916,7 @@ async function setPsych(row, cells, station) {
   for (const [st, n] of Object.entries(retest)) await Store.set('cohorts/' + S.cohortKey, { psychRetests: { [row]: { [st]: n } } });
   Object.entries(cells).forEach(([k, v]) => { if (/^(med|trauma)(Re)?$/.test(k)) recordAttempt(r, k, v); }); // (candidates: each attempt kept)
   const before = { ...r };
-  Object.assign(r, cells); render();
+  Object.assign(r, cells); keepSheetCopy(); render();
   try { await Sheets.setPsych(S.cohortKey, row, r.name, cells); }
   catch (e) { Object.assign(r, before); toast(e.message); render(); return; }
   // Both stations passed: the roster's Psychomotor Exam to Pass (a class student only).
@@ -2995,10 +3008,11 @@ async function fixCandNames() {
 }
 const candPath = r => r.priv ? 'privatePsych/' + r.id : 'cohorts/' + S.cohortKey + '/psychCands/' + slug(r.name);
 const candOf = r => (r.priv ? (S.privPsych || {})[r.id] : (S.psychCands || {})[slug(r.name)]) || {};
-const evaluatorNames = () => {
-  if (staffReady() && !S.staffAll) loadStaffAll();
-  const list = ((S.staffAll && S.staffAll.people) || []).filter(p => p.role !== 'Patient').map(p => p.name);
-  return [...new Set(['Nick Brown', 'Bella Brown', ...list])];
+// Evaluator suggestions: the instructors (and ECs) on Scheduling for the psychomotor exam day (the class's last
+// Academy Week day), plus Bella and Nick if they aren't on it. A private exam: just Bella and Nick. Any name can be typed.
+const evaluatorNames = r => {
+  const day = r && !r.priv ? dayInstructors(psychDayIso()) : [];
+  return [...day, ...['Bella Brown', 'Nick Brown'].filter(n => !day.some(x => sameStaff(x, n)))];
 };
 // A private tester's results (no sheet, no stations): saved on their document, with the same 3-attempt rule.
 async function setPrivPsych(r, cells) {
@@ -3077,7 +3091,7 @@ function candSections(r) {
  <input id="cand-${k}-${r.row}" type="${type}" data-change="candField" data-k="${k}" data-row="${r.row}" value="${esc(c[k] || '')}" placeholder="${esc(ph)}" autocomplete="off"></label>`;
   const copy = (v, what) => v ? `<button class="copy-btn" data-act="copyText" data-text="${esc(v)}" data-what="${what}" title="Copy ${what.toLowerCase()}" aria-label="Copy">${COPY_ICON}</button>` : '';
   const up = (kind, label) => `<label class="btn tiny cand-up">${S.candBusy === kind + r.row ? 'Uploading…' : label}<input type="file" class="cand-file" data-kind="${kind}" data-row="${r.row}" accept="application/pdf,image/*,.doc,.docx" hidden></label>`;
-  const names = evaluatorNames();
+  const names = evaluatorNames(r);
   const tries = st => { const n = Math.max(1, retestsOf(r, st) + 1, ...Object.keys((c.attempts || {})[st] || {}).map(Number));
     return Array.from({ length: Math.min(3, n) }, (_, i) => { const a = (((c.attempts || {})[st] || {})[i + 1]) || {};
       const shown = a.result || (i === 0 ? r[st] : i === retestsOf(r, st) ? r[st + 'Re'] : '') || '';
@@ -3209,12 +3223,16 @@ function psychEdModal() {
   const dk = 'psy-notes-' + (r ? r.row : 0);
   const body = !(r && r.priv) && !(S.sheet && S.sheet.psych) ? '<p class="muted">This cohort’s sheet has no Psychomotor Exam tab.</p>'
     : !r ? `<p class="muted">${esc(name)} isn’t on the Psychomotor Exam tab.</p><div class="ce-save"><button class="btn small primary" data-act="psychAddMe" data-sid="${s.sid}">Add them to it</button></div>`
-    : (cand => (cand ? candSections(r).split('<!--results-->')[0] : '') + `<div class="${cand ? 'cand-card' : ''}">${cand ? '<h3>Results</h3>' : ''}<div class="psy-grid">${stationRows('med')}${stationRows('trauma')}</div></div>`
-      + (cand ? candSections(r).split('<!--results-->')[1] : ''))(!s) + `
+    // A candidate: their Medical / Trauma cell opens just the stations (like a student's); their name opens their info,
+    // with no Results section (a private exam keeps it: it has no table cells to click).
+    : (cand => { const grid = `<div class="psy-grid">${stationRows('med')}${stationRows('trauma')}</div>`;
+        if (!cand || ed.part === 'results') return grid;
+        const [top, rest] = candSections(r).split('<!--results-->');
+        return top + (r.priv ? `<div class="cand-card"><h3>Results</h3>${grid}</div>` : '') + rest; })(!s) + `
       <label class="sp-note-label">Notes <span class="muted small">just for you</span></label><textarea id="${dk}" data-draft="${dk}" rows="3" class="ce-note">${esc(S.drafts[dk] ?? r.notes ?? '')}</textarea>
       <div class="ce-save"><button class="btn small" data-act="psychNoteSave" data-row="${r.row}">Save note</button></div>
       ${s ? `<div class="psy-result">${ceLine(s, ['V', 'Psychomotor Exam (roster)', 'select'])}<p class="muted small">Sets itself to Pass once both stations pass. Change it here if needed.</p></div>` : ''}`;
-  return `<div class="overlay" data-act="psychClose"><div class="modal confirm cell-ed ${!s && r ? 'cand-modal' : ''}" data-stop>
+  return `<div class="overlay" data-act="psychClose"><div class="modal confirm cell-ed ${!s && r && ed.part !== 'results' ? 'cand-modal' : ''}" data-stop>
     <div class="modal-head"><h2>Psychomotor exam <span class="muted small">${nmH(name)}</span></h2><button class="x big" data-act="psychClose" aria-label="Close">×</button></div>
     <div class="modal-body">${body}</div></div></div>`;
 }
@@ -3430,7 +3448,7 @@ async function setCells(sid, cells) {
   const before = { cells: { ...(raw.cells || {}) }, ...Object.fromEntries(Object.values(CELL_FIELDS).map(f => [f, raw[f]])) };
   raw.cells = { ...(raw.cells || {}), ...cells };
   Object.entries(cells).forEach(([L, v]) => { if (CELL_FIELDS[L]) raw[CELL_FIELDS[L]] = v === true; });
-  render();
+  keepSheetCopy(); render();
   try { await Sheets.setCells(S.cohortKey, raw, cells); }
   catch (e) { Object.assign(raw, before); toast(e.message); render(); }
 }
@@ -3850,7 +3868,7 @@ async function changePc(sid, by, { now = false } = {}) {
   if (!s || !by || (by < 0 && s.contacts <= 0)) return;
   by = Math.max(-s.contacts, by);
   const p = S.pcPend[sid] = S.pcPend[sid] || { by: 0, timer: 0 };
-  p.by += by; s.contacts += by; render();
+  p.by += by; s.contacts += by; keepSheetCopy(); render();
   clearTimeout(p.timer);
   p.timer = setTimeout(() => flushPc(sid), now ? 0 : 900);
 }
@@ -4798,9 +4816,7 @@ async function act(a, el = {}, e) {
         }
         break;
       case 'cellEdClose': cellEdClose(); break;
-      case 'psychOpen': S.psychEd = d.sid ? { sid: d.sid } : { row: /^p:/.test(d.row) ? d.row : Number(d.row) }; render();
-        if (d.part === 'results') setTimeout(() => { const g = document.querySelector('.psy-grid'); if (g) g.scrollIntoView({ block: 'center' }); }, 0); // (a candidate's Medical / Trauma cell: straight to the stations)
-        break;
+      case 'psychOpen': S.psychEd = d.sid ? { sid: d.sid } : { row: /^p:/.test(d.row) ? d.row : Number(d.row), part: d.part || '' }; render(); break; // (part 'results': a candidate's Medical / Trauma cell)
       case 'psychClose': S.psychEd = null; Object.keys(S.drafts).filter(k => /^psy-notes-/.test(k)).forEach(k => delete S.drafts[k]); render(); break;
       case 'peToggle': S.peOpen = !(S.peOpen ?? (todayIso() === psychDayIso())); render(); break;
       case 'peAddToggle': S.peAddOpen = !S.peAddOpen; if (!S.peAddOpen) delete S.drafts['pe-add']; render(); if (S.peAddOpen) setTimeout(() => { const i = document.getElementById('pe-add'); if (i) i.focus(); }); break;
