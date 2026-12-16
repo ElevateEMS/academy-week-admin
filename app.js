@@ -2867,10 +2867,10 @@ const privRow = id => { const c = (S.privPsych || {})[id]; return c ? { priv: tr
 // A pop-up's row from data-row: a number (the cohort's Psychomotor Exam tab) or "p:<id>" (a private exam).
 const candRow = v => /^p:/.test(String(v)) ? privRow(String(v).slice(2)) : psychRows().find(x => x.row === Number(v));
 // One station's result for the Academy Week view: Testing / Retesting / Retesting (final), Pass / Fail with which retest under it.
-function psyLabel(r, st, { inline = false } = {}) {
+function psyLabel(r, st, { inline = false, plain = false } = {}) { // (plain: just Pass / Fail, no retest note: the table columns)
   const v = psychNow(r, st), n = retestsOf(r, st);
   if (!v) return '<span class="r-no">–</span>';
-  const sub = t => t ? (inline ? ` <span class="psy-sub">(${t})</span>` : `<span class="psy-sub">${t}</span>`) : '';
+  const sub = t => t && !plain ? (inline ? ` <span class="psy-sub">(${t})</span>` : `<span class="psy-sub">${t}</span>`) : '';
   if (/^testing$/i.test(v)) return `<span class="psy testing">${!n ? 'Testing' : n === 1 ? 'Retesting' : 'Retesting (final)'}</span>`;
   if (/^pass$/i.test(v)) return psychMark(v) + sub(n === 1 ? 'retest' : n === 2 ? 'retest 2' : '');
   if (/^fail$/i.test(v)) return psychMark(v) + sub(n === PSY_RETESTS ? 'no attempts left' : n === 1 ? 'retest' : '');
@@ -2954,7 +2954,7 @@ function psychExtras() {
     ${S.peAddOpen ? `<div class="pe-add"><input id="pe-add" data-draft="pe-add" placeholder="Last, First" value="${esc(S.drafts['pe-add'] || '')}" autocomplete="off"><button class="btn small primary" data-act="psychAdd">Add</button><button class="link" data-act="peAddToggle">Cancel</button></div>` : ''}
     ${!open ? '' : extras.length ? `<table class="pe-table"><colgroup><col style="width:20%"><col style="width:12%"><col style="width:15%"><col style="width:15%"><col></colgroup><thead><tr><th>Name</th><th>Reason</th><th>Medical</th><th>Trauma</th><th>Notes</th></tr></thead><tbody>${extras.map(r => `<tr>
       <td><button class="name-link" data-act="psychOpen" data-row="${r.row}">${esc(r.name)}</button></td>
-      <td>${(c => `<button class="pe-reason ${c.reason ? '' : 'none'}" data-act="candTodoOpen" data-row="${r.row}" title="${c.reason ? esc(c.reason) + ': what to do' : 'What to do'}">${c.reason ? esc(reasonShort(c.reason)) : '–'}</button>`)(candOf(r))}</td>${['med', 'trauma'].map(st => `<td><button class="r-cell pe-res" data-act="psychOpen" data-row="${r.row}" data-part="results" title="${PSY_LABEL[st]}: pick their station and result">${psychNow(r, st) ? psyLabel(r, st) : '<span class="r-no">–</span>'}</button></td>`).join('')}
+      <td>${(c => `<button class="pe-reason ${c.reason ? '' : 'none'}" data-act="candTodoOpen" data-row="${r.row}" title="${c.reason ? esc(c.reason) + ': what to do' : 'What to do'}">${c.reason ? esc(reasonShort(c.reason)) : '–'}</button>`)(candOf(r))}</td>${['med', 'trauma'].map(st => `<td><button class="r-cell pe-res" data-act="psychOpen" data-row="${r.row}" data-part="results" title="${PSY_LABEL[st]}: pick their station and result">${psychNow(r, st) ? psyLabel(r, st, { plain: true }) : '<span class="r-no">–</span>'}</button></td>`).join('')}
       <td>${note(r)}</td></tr>`).join('')}</tbody></table>` : `<p class="muted small pe-none">None yet.</p>`}</section>`;
 }
 // The pop-up: Medical, Retest, Trauma, Retest, Notes (S.psychEd = { row } or { sid }).
@@ -3424,6 +3424,9 @@ const CELL_FIELDS = { D: 'textbook', E: 'paidNext', F: 'paidFinal', G: 'fcp', H:
 async function setCells(sid, cells) {
   const raw = S.sheet && S.sheet.students.find(x => slug(x.name) === sid);
   if (!raw) return;
+  // A dropdown column: the roster's own spelling of the choice (its PASS / FAIL, not "Pass").
+  cells = Object.fromEntries(Object.entries(cells).map(([L, v]) => { const list = ((S.sheet.choices || {})[L]) || [];
+    const hit = typeof v === 'string' && v && list.find(x => String(x).toLowerCase() === v.toLowerCase()); return [L, hit || v]; }));
   const before = { cells: { ...(raw.cells || {}) }, ...Object.fromEntries(Object.values(CELL_FIELDS).map(f => [f, raw[f]])) };
   raw.cells = { ...(raw.cells || {}), ...cells };
   Object.entries(cells).forEach(([L, v]) => { if (CELL_FIELDS[L]) raw[CELL_FIELDS[L]] = v === true; });
@@ -3517,7 +3520,7 @@ function rosterCell(s, k) {
   }
   if (k === 'psyMed' || k === 'psyTrauma') { // the Academy Week view: one station per column
     const r = psychRowOf(s), st = k === 'psyMed' ? 'med' : 'trauma', v = r ? psychNow(r, st) : '';
-    const inner = v ? psyLabel(r, st) : /^pass$/i.test(c.V || '') ? psychMark('Pass') : no;
+    const inner = v ? psyLabel(r, st, { plain: true }) : /^pass$/i.test(c.V || '') ? psychMark('Pass') : no;
     return `<button class="r-cell" data-act="psychOpen" data-sid="${s.sid}" title="Psychomotor exam: ${st === 'med' ? 'Medical' : 'Trauma'}">${inner}</button>`;
   }
   if (k === 'awW') return btn(c.W ? yes : no, '', 'Last class signatures');
