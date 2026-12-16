@@ -2971,7 +2971,8 @@ const PSY_REASONS = ['VA-EMT Re-entry', 'Challenge', 'Legal Recognition and Reci
 const reasonShort = v => /nremt/i.test(v) ? 'NREMT Re-Entry' : /va.?emt|re-?entry/i.test(v) ? 'VA Re-entry' : /legal/i.test(v) ? 'Legal Rec.' : /challenge/i.test(v) ? 'Challenge' : v;
 const candRoute = c => c.reason ? (/nremt/i.test(c.reason) ? 'nremt' : 'vaoems') : /nremt/i.test(c.vaoems || '') ? 'nremt' : 'vaoems';
 // Who's sending the results (their EMS EC number goes on the PDF and the NREMT email).
-const EC_PEOPLE = { Bella: { name: 'Gabriella Brown', ec: '201600639' }, Nick: { name: 'Nick Brown', ec: '201600733' } };
+// (Full legal names: they go with the EC # on the TR forms, the results PDF and the NREMT email.)
+const EC_PEOPLE = { Bella: { name: 'Gabriella Brown', ec: '201600639', short: 'Gabriella' }, Nick: { name: 'Nicholas Brown', ec: '201600733', short: 'Nick' } };
 const candSender = c => EC_PEOPLE[c.sendAs] || null; // (picked per candidate in their pop-up; nothing until then)
 // A name typed "First Last" → "Last, First" (like the roster and the Tally sign-ups); one with a comma stays as typed.
 const toLastFirst = n => { n = String(n || '').replace(/\s+/g, ' ').trim(); const w = n.split(' '); return n.includes(',') || w.length < 2 ? n : w[w.length - 1] + ', ' + w.slice(0, -1).join(' '); };
@@ -3035,14 +3036,14 @@ function candTodo(r, c) {
   const nre = candRoute(c) === 'nremt', who = candSender(c), date = c.testDate ? monthDay(c.testDate) + ', ' + c.testDate.slice(0, 4) : '';
   const copy = (v, what) => `<button class="copy-btn" data-act="copyText" data-text="${esc(v)}" data-what="${what}" title="Copy ${what.toLowerCase()}" aria-label="Copy">${COPY_ICON}</button>`;
   const pick = `<label class="cand-f cand-send ${who ? '' : 'need'}"><span>EC on the forms <span class="muted">(their name and EC # go on the TR forms, the results PDF and the NREMT email)</span></span><select data-change="candField" data-k="sendAs" data-row="${r.row}">
-      <option value="" ${who ? '' : 'selected'}>Pick the EC…</option>${Object.entries(EC_PEOPLE).map(([k, p]) => `<option value="${k}" ${who === p ? 'selected' : ''}>${p.name.split(' ')[0]} · EC ${p.ec}</option>`).join('')}</select></label>`;
+      <option value="" ${who ? '' : 'selected'}>Pick the EC…</option>${Object.entries(EC_PEOPLE).map(([k, p]) => `<option value="${k}" ${who === p ? 'selected' : ''}>${p.short} · EC ${p.ec}</option>`).join('')}</select></label>`;
   const ecFirst = who ? '' : '<p class="muted small cand-need">Pick the EC first.</p>';
   const forms = 'Before test day: <b>Print TR-20 &amp; TR-21</b> (below, filled in with what we know). The examiner scores a TR-20 for each station; the candidate writes their address and signs TR-21; you sign the EC lines.';
   const upload = 'After: <b>upload the completed TR-20s and TR-21</b> (scans or photos) below.';
   const steps = nre ? [forms,
       'Test day: record each station’s result and evaluator under <b>Attempts</b>.', upload,
       '<b>Export for NREMT</b> (the PDF has their NREMT / EMS ID # and the EC # below).',
-      `Email exams@nremt.org with the results PDF, both TR-20s and the TR-21: <b>Make Gmail draft</b> (your Gmail, everything attached), or copy the parts below to send from ${who && who.name.split(' ')[0] === 'Nick' ? 'Nick’s' : 'your'} NREMT account email.`]
+      `Email exams@nremt.org with the results PDF, both TR-20s and the TR-21: <b>Make Gmail draft</b> (your Gmail, everything attached), or copy the parts below to send from ${who === EC_PEOPLE.Nick ? 'Nick’s' : 'your'} NREMT account email.`]
     : [`Before the exam: <b>OEMS Portal → Course Request</b>: announce an <b>EMT Psychomotor Competency Verification</b> session${date ? ' for ' + esc(date) : ''} (your medical director verifies it). One session covers every VAOEMS tester that day.`,
       'Enroll them like an EMT course: issue the <b>PIN</b> and send it to them (only eligible candidates can enroll).', forms,
       'Test day: record each station’s result and evaluator under <b>Attempts</b>.', upload,
