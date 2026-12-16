@@ -3685,3 +3685,7 @@ p.tw-owed { display: block; background: none; padding: 0; }
 .cand-results .psy-try { display: block; margin-top: 2px; }
 .cand-results tr.cr-busy td { color: var(--muted); }
 .modal.cell-ed:has(.cand-results) { max-width: 760px; }
+/* In-Person header pop-ups: Last Class Paperwork / Final Disposition for everyone. */
+.bulk-list { display: grid; gap: 2px; max-height: 50vh; overflow-y: auto; margin-top: 8px; }
+.bulk-row { display: flex; align-items: center; gap: 10px; padding: 5px 4px; border-bottom: 1px dotted var(--line); cursor: pointer; }
+.bulk-row > span:nth-of-type(1) { flex: 1; } .bulk-row.done > span:first-of-type { color: var(--muted); }

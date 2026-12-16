@@ -1020,6 +1020,7 @@ function shell() {
   ${S.bagEd ? bagEdModal() : ''}
   ${S.skillsSheet ? skillsSheetModal() : ''}
   ${S.evalsOpen ? evalsModal() : ''}
+  ${S.bulk ? bulkModal() : ''}
   ${S.schTplOpen ? schTplModal() : ''}
   ${S.binderOpen ? binderModal() : ''}
   ${S.planOpen ? planModal() : ''}
@@ -3238,6 +3239,26 @@ function candResults(r, CHOICES) {
   return `<table class="cand-results"><thead><tr><th>Station</th><th>Result</th><th>Evaluator</th><th class="cr-re">Retest</th><th class="cr-re">Retest evaluator</th></tr></thead>
     <tbody>${rows('med')}${rows('trauma')}</tbody></table>`;
 }
+// In-Person headers: Last Class Paperwork → tick it for everyone checked; Final Disposition → one VAOEMS and one NREMT
+// value (the roster's own dropdown choices) for everyone checked. S.bulk = { kind 'lcp'|'dispo', on: { sid: true }, X, Y, busy }.
+// Each student's change goes through setCells (the sync queue), the same as changing it in their row.
+function bulkModal() {
+  const b = S.bulk, list = attending(), lcp = b.kind === 'lcp', ch = (S.sheet && S.sheet.choices) || {};
+  const done = s => lcp ? !!cellsOf(s).W : !!(cellsOf(s).X || cellsOf(s).Y);
+  const sel = (L, label) => `<label class="ce-row"><span>${label}</span><select data-change="bulkSel" data-l="${L}"><option value="">–</option>${(ch[L] || []).map(o => `<option value="${esc(o)}" ${b[L] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
+  const n = list.filter(s => b.on[s.sid]).length;
+  return `<div class="overlay" data-act="bulkClose"><div class="modal confirm bulk-modal" data-stop>
+    <div class="modal-head"><h2>${lcp ? 'Last Class Paperwork' : 'Final Disposition'}</h2><button class="x big" data-act="bulkClose" aria-label="Close">×</button></div>
+    <div class="modal-body">
+      ${lcp ? '<p class="muted small">Everyone checked gets Last Class Paperwork marked received. Uncheck anyone you don’t have it from.</p>'
+        : `${sel('X', 'VAOEMS')}${sel('Y', 'NREMT')}<p class="muted small">Everyone checked gets these. Students who already have a disposition start unchecked.</p>`}
+      <div class="bulk-list">${list.map(s => `<label class="bulk-row ${done(s) ? 'done' : ''}">${circle(!!b.on[s.sid], `data-act="bulkTick" data-sid="${s.sid}"`)}<span>${nmH(s.name)}</span>
+        <span class="muted small">${lcp ? (cellsOf(s).W ? '✓ received' : '') : [cellsOf(s).X, cellsOf(s).Y].filter(Boolean).map(esc).join(' · ')}</span></label>`).join('')}</div>
+    </div>
+    <div class="modal-foot"><button class="link" data-act="bulkAll">${n === list.length ? 'Uncheck all' : 'Check all'}</button>
+      <button class="btn primary" data-act="bulkApply" ${b.busy || !n || (!lcp && !b.X && !b.Y) ? 'disabled' : ''}>${b.busy ? 'Saving…' : lcp ? `Mark received (${n})` : `Apply to ${n}`}</button></div>
+  </div></div>`;
+}
 function psychEdModal() {
   const ed = S.psychEd; if (!ed) return '';
   const s = ed.sid ? studentBySid(ed.sid) : null, r = s ? psychRowOf(s) : candRow(ed.row);
@@ -3331,7 +3352,7 @@ function awStudentsView() {
   <section class="box table-box" data-keep-scroll="awTable">
     <table class="roster aw-table phone-cols ${pre ? 'enroll-table' : ''} ${hasPeer ? 'has-peer' : ''}">
       <thead>${(rs => `<tr><th ${rs}>#</th><th ${rs}>Student</th>${pre ? `<th class="c${o('textbook')}" data-k="textbook">Textbook</th><th class="c${o('next')}" data-k="next">Next</th><th class="c${o('final')}" data-k="final">Final</th><th class="c${o('orient')}" data-k="orient">Orientation</th><th class="c${o('due')}" data-k="due">Due: Next / Final</th>`
-        : `<th class="c${o('pc')}" data-k="pc" ${rs}>Patient contacts</th><th class="c${o('skills')}" data-k="skills" ${rs}>Skills</th><th class="c psy-head psy-col${o('psy')}" data-k="psy" colspan="2"><button class="psy-head-btn" data-act="stationsOpen" title="Set stations: how many Medical and Trauma stations are running">Psychomotor Exam</button></th><th class="c${o('awW')}" data-k="awW" ${rs} title="${ROSTER_TIPS.awW}">Last Class Paperwork</th><th class="c${o('dispo')}" data-k="dispo" ${rs} title="${ROSTER_TIPS.dispo}">Final Disposition</th>`}${hasPeer ? `<th class="c${o('peers')}" data-k="peers" ${rs}>Peer evals</th>` : ''}<th class="c${o('conduct')}" data-k="conduct" ${rs}>Conduct</th></tr>
+        : `<th class="c${o('pc')}" data-k="pc" ${rs}>Patient contacts</th><th class="c${o('skills')}" data-k="skills" ${rs}>Skills</th><th class="c psy-head psy-col${o('psy')}" data-k="psy" colspan="2"><button class="psy-head-btn" data-act="stationsOpen" title="Set stations: how many Medical and Trauma stations are running">Psychomotor Exam</button></th><th class="c${o('awW')}" data-k="awW" ${rs} title="${ROSTER_TIPS.awW}"><button class="psy-head-btn" data-act="bulkOpen" data-k="lcp" title="Mark Last Class Paperwork received for everyone">Last Class Paperwork</button></th><th class="c${o('dispo')}" data-k="dispo" ${rs} title="${ROSTER_TIPS.dispo}"><button class="psy-head-btn" data-act="bulkOpen" data-k="dispo" title="Set the final disposition for everyone">Final Disposition</button></th>`}${hasPeer ? `<th class="c${o('peers')}" data-k="peers" ${rs}>Peer evals</th>` : ''}<th class="c${o('conduct')}" data-k="conduct" ${rs}>Conduct</th></tr>
       ${pre ? '' : `<tr class="sub-head"><th class="c psy-col${o('psy')}" data-k="psy">Medical</th><th class="c psy-col${o('psy')}" data-k="psy">Trauma</th></tr>`}`)(pre ? '' : 'rowspan="2"')}</thead>
       <tbody>${shown.map(s => `<tr class="${s.out ? 'out' : ''}" data-act="openStudent" data-sid="${s.sid}">
         <td class="muted">${s.out ? '' : all.indexOf(s) + 1}</td>
@@ -4694,6 +4715,7 @@ document.addEventListener('change', async e => {
     return;
   }
   if (t.classList && t.classList.contains('cand-file') && t.files && t.files[0]) { candUpload(t); return; }
+  if (t.dataset.change === 'bulkSel' && S.bulk) { S.bulk[t.dataset.l] = t.value; render(); return; } // (Final Disposition pop-up)
   if (t.dataset.change === 'candMoveSel' && t.value) { S.candMoveOpen = null; candMove(candRow(t.dataset.row), t.value); return; }
   if (t.dataset.change === 'psyStation') { Store.set('cohorts/' + S.cohortKey, { [stationKey(t.dataset.st)]: { [t.dataset.row]: Number(t.value) } }).then(render); return; }
   if (t.dataset.change === 'psychSel' && t.dataset.n) { // a station's row in the pop-up: that's their station
@@ -4748,6 +4770,7 @@ document.addEventListener('keydown', e => {
     if (S.guardianAsk) { guardianClose(); return; }
     if (S.watchAsk) { S.watchAsk = null; render(); return; }
     if (S.evalsOpen) { S.evalsOpen = false; render(); return; }
+    if (S.bulk) { act('bulkClose'); return; }
     if (S.stationAsk) { S.stationAsk = null; render(); return; }
     if (S.cert && !S.cert.busy) { certClose(); return; }
     if (S.trf) { act('trfClose'); return; }
@@ -4855,6 +4878,18 @@ async function act(a, el = {}, e) {
         }
         break;
       case 'cellEdClose': cellEdClose(); break;
+      case 'bulkOpen': { const lcp = d.k === 'lcp';
+        S.bulk = { kind: d.k, X: '', Y: '', busy: false, on: Object.fromEntries(attending().filter(s => lcp ? !cellsOf(s).W : !(cellsOf(s).X || cellsOf(s).Y)).map(s => [s.sid, true])) }; render(); break; }
+      case 'bulkClose': if (S.bulk && !S.bulk.busy) { S.bulk = null; render(); } break;
+      case 'bulkTick': if (S.bulk) { S.bulk.on[d.sid] = !S.bulk.on[d.sid]; render(); } break;
+      case 'bulkAll': if (S.bulk) { const all = attending(), every = all.every(s => S.bulk.on[s.sid]); S.bulk.on = every ? {} : Object.fromEntries(all.map(s => [s.sid, true])); render(); } break;
+      case 'bulkApply': {
+        const b = S.bulk; if (!b || b.busy) break;
+        const cells = b.kind === 'lcp' ? { W: true } : Object.fromEntries([['X', b.X], ['Y', b.Y]].filter(([, v]) => v));
+        const who = attending().filter(s => b.on[s.sid]); b.busy = true; render();
+        for (const s of who) await setCells(s.sid, cells);
+        S.bulk = null; toast(b.kind === 'lcp' ? `Last Class Paperwork marked for ${who.length}.` : `Final disposition set for ${who.length}.`); render(); break;
+      }
       case 'psychOpen': S.psychEd = d.sid ? { sid: d.sid } : { row: /^p:/.test(d.row) ? d.row : Number(d.row), part: d.part || '' }; render(); break; // (part 'results': a candidate's Medical / Trauma cell)
       case 'psychClose': S.psychEd = null; Object.keys(S.drafts).filter(k => /^psy-notes-/.test(k)).forEach(k => delete S.drafts[k]); render(); break;
       case 'peToggle': S.peOpen = !(S.peOpen ?? (todayIso() === psychDayIso())); render(); break;
