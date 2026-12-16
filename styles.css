@@ -3668,3 +3668,5 @@ p.tw-owed { display: block; background: none; padding: 0; }
 .cand-trf > .cand-files, .cand-trf > p { flex-basis: 100%; margin: 4px 0 0; }
 .cand-draft { gap: 10px !important; }
 #trfFrame { width: 100%; flex: 1; min-height: 70vh; border: 0; }
+
+.cand-send.need select { border-color: var(--rose, #c97b72); } .cand-need { margin: 4px 0 0; color: #8d4f48; }

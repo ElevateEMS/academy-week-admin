@@ -240,7 +240,9 @@ const TR20_AT = { cand: [86, 668, 190], exam: [340, 668, 234], date: [63, 648, 1
 const TR21_AT = { name: [80, 606, 210], phone: [80, 518, 128], email: [253, 518, 234], verify: [150, 342, 165],
   where: [46, 226, 245], vdate: [328, 226, 160], ec: [46, 188, 245], title: [328, 188, 160], emt: [466.5, 607.5] };
 async function trFormsMake(r) {
-  const c = candOf(r), who = candSender(c), PDFLib = await loadPdfLib();
+  const c = candOf(r), who = candSender(c);
+  if (!who) throw new Error('Pick the EC first (What to do → EC on the forms).');
+  const PDFLib = await loadPdfLib();
   const load = async f => { const x = await fetch(f); if (!x.ok) throw new Error('Couldn’t load ' + f + '.'); return x.arrayBuffer(); };
   const [b20, b21] = await Promise.all([load('tr20.pdf'), load('tr21.pdf')]);
   const out = await PDFLib.PDFDocument.create(), font = await out.embedFont(PDFLib.StandardFonts.Helvetica), ink = PDFLib.rgb(0.05, 0.12, 0.23);
