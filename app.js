@@ -698,6 +698,22 @@ function pendingOnTop(key, data) {
     if (o.action === 'setPsychCells' && data.psych) { const pr = (data.psych.rows || []).find(x => x.row === p.row); if (pr) Object.assign(pr, p.cells); }
   });
 }
+// The Additional Psychomotor Exam Candidates table lines up under the In-Person table: its Medical / Trauma under the
+// students' Medical / Trauma (Name under # + Student, Reason up to the psychomotor columns, Notes the rest). Measured
+// after each draw; nothing to line up with (Roster view, phones) = its own widths.
+function alignCandTable() {
+  const pe = document.querySelector('.pe-table'), aw = document.querySelector('.roster.aw-table');
+  if (!pe) return;
+  const cols = pe.querySelectorAll('col'), subs = aw ? aw.querySelectorAll('thead tr.sub-head th.psy-col') : [];
+  if (!aw || subs.length < 2 || innerWidth < 720) { cols.forEach(c => c.style.removeProperty('width')); return; }
+  const L = pe.getBoundingClientRect().left, W = pe.getBoundingClientRect().width, at = el => el.getBoundingClientRect();
+  const pc = aw.querySelector('thead th[data-k="pc"]'), med = at(subs[0]), tr = at(subs[1]);
+  const w = [ (pc ? at(pc).left : med.left) - L, med.left - (pc ? at(pc).left : med.left), med.width, tr.width ];
+  if (w.some(x => !(x > 0))) return;
+  cols[0].style.width = w[0] + 'px'; cols[1].style.width = w[1] + 'px'; cols[2].style.width = w[2] + 'px'; cols[3].style.width = w[3] + 'px';
+  cols[4].style.width = Math.max(80, W - w.reduce((a, b) => a + b, 0)) + 'px';
+}
+addEventListener('resize', alignCandTable);
 function clearSheetCopies() { // (signing out also clears the other saved copies below)
   try { Object.keys(localStorage).filter(k => k.startsWith('aw-sheet-') || k.startsWith('aw-copy-')).forEach(k => localStorage.removeItem(k)); } catch {}
 }
@@ -887,7 +903,7 @@ function render() {
       const el = document.querySelector('[data-edit]');
       if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
     }
-    fitBoard();
+    fitBoard(); alignCandTable();
     syncDue(); // template to-dos' due dates follow Course Details
     syncRosters(); syncOrientTodos(); seedVaoems(); seedBinderPrep(); seedCertPrep(); seedPaperPrep(); seedEmailExtras(); seedStaffingTodo(); fixFemurAddon(); // orientation roster to-dos (roster.js); the VAOEMS item on older cohorts' Setup Checklists
     document.querySelectorAll('textarea[data-notes]').forEach(t => { const b = document.querySelector(`[data-back="${t.id}"]`); if (b) b.scrollTop = t.scrollTop; });
@@ -2965,9 +2981,9 @@ function psychExtras() {
   const open = S.peOpen ?? (todayIso() === psychDayIso());
   return `<section class="box psych-extras ${open ? 'open' : ''}"><div class="pe-head"><button class="pe-toggle" data-act="peToggle" aria-expanded="${open}"><h3>Additional Psychomotor Exam Candidates</h3><span class="muted small">${extras.length}</span></button><button class="pe-plus" data-act="peAddToggle" title="Add a candidate" aria-label="Add a candidate">+</button></div>
     ${S.peAddOpen ? `<div class="pe-add"><input id="pe-add" data-draft="pe-add" placeholder="Last, First" value="${esc(S.drafts['pe-add'] || '')}" autocomplete="off"><button class="btn small primary" data-act="psychAdd">Add</button><button class="link" data-act="peAddToggle">Cancel</button></div>` : ''}
-    ${!open ? '' : extras.length ? `<table class="pe-table"><colgroup><col style="width:20%"><col style="width:12%"><col style="width:15%"><col style="width:15%"><col></colgroup><thead><tr><th>Name</th><th>Reason</th><th>Medical</th><th>Trauma</th><th>Notes</th></tr></thead><tbody>${extras.map(r => `<tr>
+    ${!open ? '' : extras.length ? `<table class="pe-table"><colgroup><col style="width:20%"><col style="width:20%"><col style="width:9%"><col style="width:9%"><col></colgroup><thead><tr><th>Name</th><th>Reason</th><th class="psy-col c">Medical</th><th class="psy-col c">Trauma</th><th>Notes</th></tr></thead><tbody>${extras.map(r => `<tr>
       <td><button class="name-link" data-act="psychOpen" data-row="${r.row}">${esc(r.name)}</button></td>
-      <td>${(c => `<button class="pe-reason ${c.reason ? '' : 'none'}" data-act="candTodoOpen" data-row="${r.row}" title="${c.reason ? esc(c.reason) + ': what to do' : 'What to do'}">${c.reason ? esc(reasonShort(c.reason)) : '–'}</button>`)(candOf(r))}</td>${['med', 'trauma'].map(st => `<td><button class="r-cell pe-res" data-act="psychOpen" data-row="${r.row}" data-part="results" title="${PSY_LABEL[st]}: pick their station and result">${psychNow(r, st) ? psyLabel(r, st, { plain: true }) : '<span class="r-no">–</span>'}</button></td>`).join('')}
+      <td>${(c => `<button class="pe-reason ${c.reason ? '' : 'none'}" data-act="candTodoOpen" data-row="${r.row}" title="${c.reason ? esc(c.reason) + ': what to do' : 'What to do'}">${c.reason ? esc(reasonShort(c.reason)) : '–'}</button>`)(candOf(r))}</td>${['med', 'trauma'].map(st => `<td class="psy-col c"><button class="r-cell pe-res" data-act="psychOpen" data-row="${r.row}" data-part="results" title="${PSY_LABEL[st]}: pick their station and result">${psychNow(r, st) ? psyLabel(r, st, { plain: true }) : '<span class="r-no">–</span>'}</button></td>`).join('')}
       <td>${note(r)}</td></tr>`).join('')}</tbody></table>` : `<p class="muted small pe-none">None yet.</p>`}</section>`;
 }
 // The pop-up: Medical, Retest, Trauma, Retest, Notes (S.psychEd = { row } or { sid }).
@@ -3125,10 +3141,7 @@ function candSections(r) {
             .map(x => `<option value="${esc(x)}" ${x.toLowerCase() === String(c.reason || '').toLowerCase() ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label></div>
 </div>
     ${candTodo(r, c)}
-    <div class="cand-card"><h3>VAOEMS scenarios</h3>
-      <div class="cand-grid">${['med', 'trauma'].map(st => `<label class="cand-f"><span>${PSY_LABEL[st]}</span><input id="cand-scen-${st}-${r.row}" data-change="candScen" data-k="${st}" data-row="${r.row}" value="${esc(sc[st] || '')}" placeholder="Scenario name or number" autocomplete="off"></label>`).join('')}</div>
-      <ul class="cand-files">${(sc.files || []).map((f, i) => `<li><a href="${esc(f.url)}" target="_blank" rel="noopener" data-chrome>${esc(f.name)} ↗</a> <button class="x" data-act="candFileX" data-row="${r.row}" data-i="${i}" aria-label="Remove from the list">×</button></li>`).join('')}</ul>
-      ${up('scenario', '+ Attach a scenario file')}</div>`
+    `
     + `<datalist id="cand-evals">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>`
     + `<!--results-->`
     + `<div class="cand-card"><h3>Attempts <span class="muted small">for VAOEMS</span></h3><table class="cand-tries"><thead><tr><th>Station</th><th>Attempt</th><th>Result</th><th>Evaluator</th><th>Date</th></tr></thead><tbody>${tries('med')}${tries('trauma')}</tbody></table></div>
@@ -3200,6 +3213,31 @@ function candTodoModal() {
     <div class="modal-head"><h2>${esc(shortName(r.name))} <span class="muted small">${esc(candOf(r).reason || 'no reason picked yet')}</span></h2><button class="x big" data-act="candTodoClose" aria-label="Close">×</button></div>
     <div class="modal-body">${candTodo(r, candOf(r))}</div></div></div>`;
 }
+// A candidate's results (their Medical / Trauma cell): one row per station, Result · Evaluator · Retest · Retest
+// evaluator. The retest columns stay greyed until that station's result is Fail (or a retest has started). The
+// evaluators go into their Attempts (first try = attempt 1; the retest = the current retest's attempt).
+function candResults(r, CHOICES) {
+  const c = candOf(r), names = evaluatorNames(r);
+  const evOf = (st, n) => ((((c.attempts || {})[st] || {})[n]) || {}).evaluator || '';
+  const res = (k, n, cur, off) => `<select data-change="psychSel" data-row="${r.row}" data-k="${k}" ${n ? `data-n="${n}"` : ''} ${off ? 'disabled' : ''} aria-label="Result">${['', ...CHOICES].map(o =>
+    `<option value="${esc(o)}" ${o === cur ? 'selected' : ''}>${o ? esc(o) : '–'}</option>`).join('')}</select>`;
+  const evSel = (st, n, off) => { const cur = evOf(st, n), list = cur && !names.some(x => sameStaff(x, cur)) ? [...names, cur] : names;
+    return `<select data-change="candEval" data-row="${r.row}" data-st="${st}" data-n="${n}" ${off ? 'disabled' : ''} aria-label="Evaluator"><option value="">${off ? '' : 'Evaluator'}</option>${list.map(x => `<option value="${esc(x)}" ${cur && sameStaff(x, cur) ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`; };
+  const row = (st, i, label) => {
+    const count = stationCount(st), set = stationSet(r, st), has = !!(r[st] || r[st + 'Re']);
+    const mine = count === 1 || (set ? set === i : has && i === 1);
+    const there = count > 1 ? psychRows().find(x => x.row !== r.row && isTesting(x, st) && stationOf(x, st) === i) : null;
+    if (there) return `<tr class="cr-busy"><td>${label}</td><td colspan="4" class="muted small">in use: ${esc(shortName(there.name))}</td></tr>`;
+    const main = mine ? r[st] || '' : '', re = mine ? r[st + 'Re'] || '' : '';
+    const reOn = mine && (/^fail$/i.test(main) || !!re), reN = Math.max(2, retestsOf(r, st) + 1);
+    return `<tr><td>${label}</td><td>${res(st, count > 1 ? i : 0, main, false)}</td><td>${evSel(st, 1, !mine || !main)}</td>
+      <td class="${reOn ? '' : 'cr-off'}">${res(st + 'Re', count > 1 ? i : 0, re, !reOn)}${reOn && retestsOf(r, st) ? `<span class="psy-try muted small">Attempt ${retestsOf(r, st) + 1} of 3</span>` : ''}</td>
+      <td class="${reOn ? '' : 'cr-off'}">${evSel(st, reN, !reOn || !re)}</td></tr>`;
+  };
+  const rows = st => { const n = stationCount(st); return n === 1 ? row(st, 1, PSY_LABEL[st]) : [1, 2, 3].slice(0, n).map(i => row(st, i, PSY_LABEL[st] + ' ' + i)).join(''); };
+  return `<table class="cand-results"><thead><tr><th>Station</th><th>Result</th><th>Evaluator</th><th class="cr-re">Retest</th><th class="cr-re">Retest evaluator</th></tr></thead>
+    <tbody>${rows('med')}${rows('trauma')}</tbody></table>`;
+}
 function psychEdModal() {
   const ed = S.psychEd; if (!ed) return '';
   const s = ed.sid ? studentBySid(ed.sid) : null, r = s ? psychRowOf(s) : candRow(ed.row);
@@ -3226,7 +3264,8 @@ function psychEdModal() {
     // A candidate: their Medical / Trauma cell opens just the stations (like a student's); their name opens their info,
     // with no Results section (a private exam keeps it: it has no table cells to click).
     : (cand => { const grid = `<div class="psy-grid">${stationRows('med')}${stationRows('trauma')}</div>`;
-        if (!cand || ed.part === 'results') return grid;
+        if (cand && ed.part === 'results') return candResults(r, CHOICES);
+        if (!cand) return grid;
         const [top, rest] = candSections(r).split('<!--results-->');
         return top + (r.priv ? `<div class="cand-card"><h3>Results</h3>${grid}</div>` : '') + rest; })(!s) + `
       <label class="sp-note-label">Notes <span class="muted small">just for you</span></label><textarea id="${dk}" data-draft="${dk}" rows="3" class="ce-note">${esc(S.drafts[dk] ?? r.notes ?? '')}</textarea>
@@ -4849,7 +4888,7 @@ async function act(a, el = {}, e) {
         S.candBusy = 'export' + r.row; render();
         try {
           const out = await Sheets.psychExport(r.priv ? '' : S.cohortKey, r.name, { name: r.name, email: c.email || '', phone: c.phone || '', vaoems: c.vaoems || '', nremtId: c.nremtId || '', reason: c.reason || '',
-            testDate: c.testDate ? monthDay(c.testDate) + ', ' + c.testDate.slice(0, 4) : '', testTime: c.testTime || '', route: candRoute(c), ec: candSender(c), cohort: r.priv ? '' : S.cohortKey, scenarios: { med: sc.med || '', trauma: sc.trauma || '', files: (sc.files || []).map(f => f.name) }, attempts: att });
+            testDate: c.testDate ? monthDay(c.testDate) + ', ' + c.testDate.slice(0, 4) : '', testTime: c.testTime || '', route: candRoute(c), ec: candSender(c), cohort: r.priv ? '' : S.cohortKey, scenarios: null, attempts: att });
           await Store.set(candPath(r), { export: { at: todayIso(), pdfUrl: out.pdfUrl, folderUrl: out.folderUrl }, folderUrl: out.folderUrl });
           toast('Results PDF saved in their Drive folder.');
         } catch (e) { toast(e.message); }

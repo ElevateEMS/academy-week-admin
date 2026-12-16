@@ -257,7 +257,7 @@ async function trFormsMake(r) {
     const src = await PDFLib.PDFDocument.load(b20), pages = await out.copyPages(src, src.getPageIndices());
     const ev = (((c.attempts || {})[st] || {})[1] || {}).evaluator || '';
     put(pages[0], TR20_AT.cand, name); put(pages[0], TR20_AT.exam, ev); put(pages[0], TR20_AT.date, date);
-    put(pages[0], TR20_AT.scen, PSY_LABEL[st] + (sc[st] ? ': ' + sc[st] : ''));
+    // (Scenario Name: written in by hand at the exam.)
     pages.forEach(pg => out.addPage(pg));
   }
   const src21 = await PDFLib.PDFDocument.load(b21), [p21] = await out.copyPages(src21, [0]);

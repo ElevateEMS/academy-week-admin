@@ -3671,3 +3671,17 @@ p.tw-owed { display: block; background: none; padding: 0; }
 #trfFrame { width: 100%; flex: 1; min-height: 70vh; border: 0; }
 
 .cand-send.need select { border-color: var(--rose, #c97b72); } .cand-need { margin: 4px 0 0; color: #8d4f48; }
+/* Additional candidates: Medical / Trauma under the students' columns, the same yellow. */
+.pe-table .psy-col { background: rgba(242, 193, 78, .09); text-align: center; }
+.pe-table thead .psy-col { background: rgba(242, 193, 78, .2); }
+.pe-table .pe-res { margin: 0 auto; }
+/* A candidate's results pop-up: Station · Result · Evaluator · Retest · Retest evaluator (retest greyed until a Fail). */
+.cand-results { width: 100%; border-collapse: collapse; font-size: 14px; }
+.cand-results th { text-align: left; font-weight: 500; font-size: 12.5px; color: var(--muted); padding: 4px 6px; }
+.cand-results td { padding: 5px 6px; border-top: 1px dotted var(--line); vertical-align: middle; }
+.cand-results select { width: 100%; min-width: 0; }
+.cand-results td.cr-off, .cand-results td.cr-off select { opacity: .45; }
+.cand-results th.cr-re { color: var(--muted); }
+.cand-results .psy-try { display: block; margin-top: 2px; }
+.cand-results tr.cr-busy td { color: var(--muted); }
+.modal.cell-ed:has(.cand-results) { max-width: 760px; }
