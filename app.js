@@ -3072,8 +3072,8 @@ function candTodo(r, c) {
   const upload = 'After: <b>upload the completed TR-20s and TR-21</b> (scans or photos) below.';
   const steps = nre ? [forms,
       'Test day: record each station’s result and evaluator under <b>Attempts</b>.', upload,
-      '<b>Export for NREMT</b> (the PDF has their NREMT / EMS ID # and the EC # below).',
-      `Email exams@nremt.org with the results PDF, both TR-20s and the TR-21: <b>Make Gmail draft</b> (your Gmail, everything attached), or copy the parts below to send from ${who === EC_PEOPLE.Nick ? 'Nick’s' : 'your'} NREMT account email.`]
+      'Optional: <b>Export for NREMT</b> (a one-page summary of the results, with their NREMT / EMS ID # and the EC # below; attached to the draft if you make it).',
+      `Email exams@nremt.org with both TR-20s and the TR-21 (and the summary, if you made one): <b>Make Gmail draft</b> (your Gmail, everything attached), or copy the parts below to send from ${who === EC_PEOPLE.Nick ? 'Nick’s' : 'your'} NREMT account email.`]
     : [`Before the exam: <b>OEMS Portal → Course Request</b>: announce an <b>EMT Psychomotor Competency Verification</b> session${date ? ' for ' + esc(date) : ''} (your medical director verifies it). One session covers every VAOEMS tester that day.`,
       'Enroll them like an EMT course: issue the <b>PIN</b> and send it to them (only eligible candidates can enroll).', forms,
       'Test day: record each station’s result and evaluator under <b>Attempts</b>.', upload,
@@ -3091,14 +3091,14 @@ function candTodo(r, c) {
     const subject = 'Psychomotor Exam Results – ' + shortName(r.name);
     const body = `Hello,\n\nAttached are the BLS psychomotor exam results for ${shortName(r.name)}, with the TR-20 Scenario Evaluations (Medical and Trauma) and the TR-21 BLS Psychomotor Competency Verification Form.\n\nCandidate: ${shortName(r.name)}\nNREMT / EMS ID #: ${id || '[their number]'}\n`
       + `Test date: ${date || '[date]'}\nResults: ${res}\nEducation Coordinator: ${who.name}, EMS EC # ${who.ec}\n\nThank you,\n${who.name}\nElevate EMS, LLC`;
-    const ready = !!c.export && trs.length > 0;
+    const ready = trs.length > 0; // (the results summary is optional: attached when it's been exported)
     mail = `<div class="cand-mail"><p class="cand-draft"><button class="btn small primary" data-act="candDraft" data-row="${r.row}" data-subject="${esc(subject)}" data-body="${esc(body)}" ${!ready || S.candBusy === 'draft' + r.row ? 'disabled' : ''}>${S.candBusy === 'draft' + r.row ? 'Making the draft…' : 'Make Gmail draft'}</button>
-        <span class="muted small">${ready ? 'Results PDF + ' + trs.length + ' TR form file' + (trs.length === 1 ? '' : 's') + ' attached, in your Gmail Drafts' : !c.export ? 'Export for NREMT first' : 'Upload the completed TR forms first'}${c.draft ? ` · <a href="${esc(c.draft.url)}" target="_blank" rel="noopener" data-chrome>Draft made ${esc(monthDay(c.draft.at))} ↗</a>` : ''}</span></p>
+        <span class="muted small">${ready ? trs.length + ' TR form file' + (trs.length === 1 ? '' : 's') + (c.export ? ' + results summary' : '') + ' attached, in your Gmail Drafts' : 'Upload the completed TR forms first'}${c.draft ? ` · <a href="${esc(c.draft.url)}" target="_blank" rel="noopener" data-chrome>Draft made ${esc(monthDay(c.draft.at))} ↗</a>` : ''}</span></p>
       <p class="muted small">Or copy and paste:</p>
       <p><span class="muted small">To</span> exams@nremt.org ${copy('exams@nremt.org', 'Address')}</p>
       <p><span class="muted small">Subject</span> ${esc(subject)} ${copy(subject, 'Subject')}</p>
       <p><span class="muted small">Email</span> ${copy(body, 'Email')}</p><pre class="cand-mail-body">${esc(body)}</pre>
-      <p class="muted small">${c.export ? `Attach the <a href="${esc(c.export.pdfUrl)}" target="_blank" rel="noopener" data-chrome>results PDF ↗</a> and the completed TR forms.` : 'Export for NREMT first, then attach the PDF and the completed TR forms.'}</p></div>`;
+      <p class="muted small">${c.export ? `Attach the completed TR forms and the <a href="${esc(c.export.pdfUrl)}" target="_blank" rel="noopener" data-chrome>results summary ↗</a>.` : 'Attach the completed TR forms.'}</p></div>`;
   }
   return `<div class="cand-card cand-todo"><h3>What to do <span class="muted small">${nre ? 'NREMT' : 'VAOEMS (OEMS Portal)'}${c.reason ? '' : ' · pick their reason to be sure'}</span></h3>
       <ol>${steps.map(x => `<li>${x}</li>`).join('')}</ol>${pick}${ecFirst}${formsBox}${mail}</div>`;
@@ -4902,7 +4902,7 @@ async function act(a, el = {}, e) {
         await Store.set(candPath(r), { scen: { files } }); toast('Taken off the list (the file stays in their Drive folder).'); break; }
       case 'candTrX': { const r = candRow(d.row); if (!r) break; const list = (candOf(r).trForms || []).filter((_, i) => i !== Number(d.i));
         await Store.set(candPath(r), { trForms: list }); toast('Taken off the list (the file stays in their Drive folder).'); break; }
-      case 'candDraft': { // NREMT: a Gmail draft (in your Gmail) to exams@nremt.org with the results PDF + the completed TR forms attached
+      case 'candDraft': { // NREMT: a Gmail draft (in your Gmail) to exams@nremt.org with the completed TR forms (+ the results summary, if exported) attached
         const r = candRow(d.row); if (!r) break; const c = candOf(r), idOf = u => (String(u || '').match(/\/d\/([\w-]+)/) || [])[1] || '';
         const ids = [idOf(c.export && c.export.pdfUrl), ...(c.trForms || []).map(f => f.id)].filter(Boolean);
         S.candBusy = 'draft' + r.row; render();

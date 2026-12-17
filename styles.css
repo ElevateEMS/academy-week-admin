@@ -3679,7 +3679,8 @@ p.tw-owed { display: block; background: none; padding: 0; }
 .cand-results { width: 100%; border-collapse: collapse; font-size: 14px; }
 .cand-results th { text-align: left; font-weight: 500; font-size: 12.5px; color: var(--muted); padding: 4px 6px; }
 .cand-results td { padding: 5px 6px; border-top: 1px dotted var(--line); vertical-align: middle; }
-.cand-results select { width: 100%; min-width: 0; }
+.cand-results select { width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 5px 28px 5px 9px;
+  background-color: var(--paper); font: inherit; font-size: 14px; color: var(--ink); }
 .cand-results td.cr-off, .cand-results td.cr-off select { opacity: .45; }
 .cand-results th.cr-re { color: var(--muted); }
 .cand-results .psy-try { display: block; margin-top: 2px; }
