@@ -313,15 +313,15 @@ function courseworkTodo(p) {
   const c = cellsOf(s), n = s.contacts || 0, out = [];
   out.push('Chapter quizzes: [[which ones, or delete this line]]');
   out.push('Module exams: [[which ones, or delete this line]]');
-  if (!c.I) out.push('**CPR card** upload');
-  if (!c.N) out.push('**Vital Signs Practice Assignment**, which was to be submitted before beginning any patient contacts.');
-  if (!c.O) {
+  if (!c[RC.cpr]) out.push('**CPR card** upload');
+  if (!c[RC.vitals]) out.push('**Vital Signs Practice Assignment**, which was to be submitted before beginning any patient contacts.');
+  if (!c[RC.clear]) {
     out.push('**Ride Along Readiness Quiz**, ' + TODO_BEFORE + ' [[check JBL: delete this line if it’s done]]');
     out.push('**Clinical Clearance Attestation**, ' + TODO_BEFORE);
   }
   if (n < CONTACTS_MIN) out.push(`**Patient contacts:** the Student Portal currently shows **${n} of ${CONTACTS_DONE}**. You must have a minimum of ${CONTACTS_MIN} by Academy Week, and as your patient contact instructions explain, they need to be uploaded to the Student Portal for us to review before we can clear you for Academy Week.`);
-  if (!c.R) out.push('**Test Prep Practice Quiz**');
-  if (!c.Q) out.push('**Academy Week Readiness & Compliance Attestation**');
+  if (!c[RC.prep]) out.push('**Test Prep Practice Quiz**');
+  if (!c[RC.comp]) out.push('**Academy Week Readiness & Compliance Attestation**');
   return out.map(x => '- ' + x).join('\n');
 }
 // → { subject, body, missing: [fill-ins that came out TBD] }
@@ -543,7 +543,7 @@ function emStuEditModal() {
     title = 'Payments';
     const dk = S.drafts[k('dkind')] || 'none', inp = (x, ph, w) => `<input id="${k(x)}" data-draft="${k(x)}" data-disc="${p.sid}" class="disc-in" style="width:${w}px" inputmode="decimal" placeholder="${ph}" value="${esc(S.drafts[k(x)] ?? '')}" autocomplete="off">`;
     const chip = (v, l) => `<button class="chip ${dk === v ? 'on' : ''}" data-act="emDiscKind" data-sid="${p.sid}" data-v="${v}">${l}</button>`;
-    body = `<p class="mini-head">Paid</p>${(st => st ? ceLine(st, ['E', 'Next installment paid']) + ceLine(st, ['F', 'Final installment paid']) : '')(studentBySid(p.sid))}
+    body = `<p class="mini-head">Paid</p>${(st => st ? ceLine(st, [RC.next, 'Next installment paid']) + ceLine(st, [RC.final, 'Final installment paid']) : '')(studentBySid(p.sid))}
       <p class="mini-head">Due dates</p><p class="muted small">${esc(p.name)}’s payment deadlines. Change only the one you’re extending; their reminders move to the new date.</p>
       <div class="em-ext-fields"><span>Next installment</span>${datePicker(k('next'), { optional: true, empty: 'TBD', title: 'Next installment due' })}
         <span class="muted small">usually ${due.next ? monthDay(due.next) : 'TBD'}</span>

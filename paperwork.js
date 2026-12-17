@@ -25,7 +25,7 @@ const PAPER_LIST = [
   // CPR skills check-off: each form its own sheet (Infant front/back; Adult and BLS each with a blank back). Starts at
   // the attending students whose CPR Sign-Up (roster J, from the Student Hub) is "Academy".
   { pdf: 'cpr-infant.pdf', files: ['cpr-infant.pdf', 'cpr-adult.pdf', 'cpr-bls.pdf'], name: 'CPR skills check-off sheets', note: '1 set per student checking off at Academy Week · Infant, Adult/AED, BLS',
-    def: () => attending().filter(s => /^academy/i.test(String(cellsOf(s).J || '').trim())).length },
+    def: () => attending().filter(s => /^academy/i.test(String(cellsOf(s)[RC.cprSign] || '').trim())).length },
   { pdf: 'pharm-key.pdf', name: 'Pharmacology answer key', note: '1 per student + 1', def: n => n + 1 },
   { pdf: 'peer-eval.pdf', name: 'Peer evaluations', note: '1 per student', def: n => n },
   { pdf: 'student-feedback.pdf', name: 'Student feedback (instructor reviews)', note: '1 per student', def: n => n },

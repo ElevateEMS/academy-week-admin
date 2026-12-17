@@ -55,8 +55,8 @@
    Each student comes with their email (C), Textbook (D), Next (E) and Final (F) installment checkboxes, and
    their first class assignments: First Class Paperwork (G) as fcp, Orientation Roster (H) as orientRoster,
    Ride Along Agreement (L) as rideAgreement.
-   Each student also has cells: every roster column the Students page shows, by letter (D–AC; checkboxes true/false),
-   and loadCohort sends choices: { V, X, Y, Z, AA, AB } (the sheet's own dropdown options).
+   Each student also has cells: every roster column the Students page shows, by letter (D–AD, see RC in defaults.js; checkboxes true/false),
+   and loadCohort sends choices: { P, W, Y, Z, AA, AB, AC } (the sheet's own dropdown options).
    loadCohort also brings the cohort's settings box (AF/AG: JBL code, dates, Meet link,
    review dates, and the VAOEMS course # in AF4 / late course # in AG4) as `info`, plus its status and links
    to its sheet and folder.
@@ -282,12 +282,15 @@ function sampleSheets() {
   const samplePsych = (() => { try { return JSON.parse(localStorage.getItem(KEY + '-psych')) || {}; } catch { return {}; } })();
   // Pretend roster boxes (D–AC) for the Students page, plus whatever's been changed here.
   const sampleCellStore = (() => { try { return JSON.parse(localStorage.getItem(KEY + '-cells')) || {}; } catch { return {}; } })();
-  const sampleCells = (name, i) => ({
-    D: i % 3 === 0, E: i % 4 !== 1, F: i % 5 === 0, G: i % 3 !== 1, H: i % 6 !== 2, I: i % 2 === 0, J: i % 2 ? '9/13/2026' : '', K: i % 5 !== 3,
-    L: i % 4 !== 2, M: i % 3 === 0, N: i % 2 === 0, O: i % 3 !== 2, P: String(counts[name] ?? [10, 7, 3, 10, 5, 0, 12, 9][i % 8]), Q: i % 4 === 0,
-    R: i % 3 === 0, S: i % 5 === 0 ? '84' : '', T: ['91', '86', '76', '', '88', '94', '79', ''][i % 8], U: i % 4 === 0, V: i % 4 === 0 ? 'Pass' : '',
-    W: false, X: i % 7 === 0 ? 'Submitted' : '', Y: '', Z: i % 9 === 0 ? 'Pass' : '', AA: '', AB: '',
-    AC: i === 3 ? 'Paid for alternative orientation' : i === 5 ? 'With a rescue squad, getting their own CPR' : '', AE: i % 3 === 0,
+  const sampleCells = (name, i) => ({ // (by RC: the Dec 2026 roster layout)
+    [RC.book]: i % 3 === 0, [RC.next]: i % 4 !== 1, [RC.final]: i % 5 === 0, [RC.fcp]: i % 3 !== 1, [RC.orient]: i % 6 !== 2, [RC.cpr]: i % 2 === 0,
+    [RC.cprSign]: i % 2 ? '9/13/2026' : '', [RC.fp]: i % 5 !== 3, [RC.agree]: i % 4 !== 2, [RC.vitals]: i % 2 === 0, [RC.review]: i % 3 === 0,
+    [RC.clear]: i % 3 !== 2, [RC.sched]: i % 3 === 0 ? 'Requested' : i % 3 === 1 ? 'Self Scheduled' : '',
+    [RC.contacts]: String(counts[name] ?? [10, 7, 3, 10, 5, 0, 12, 9][i % 8]), [RC.comp]: i % 4 === 0, [RC.prep]: i % 3 === 0,
+    [RC.finalExam]: i % 5 === 0 ? '84' : '', [RC.grade]: ['91', '86', '76', '', '88', '94', '79', ''][i % 8], [RC.skills]: i % 4 === 0,
+    [RC.psych]: i % 4 === 0 ? 'Pass' : '', [RC.lcp]: false, [RC.vaoems]: i % 7 === 0 ? 'Submitted' : '', [RC.nremtDispo]: '',
+    [RC.n1]: i % 9 === 0 ? 'Pass' : '', [RC.n2]: '', [RC.n3]: '',
+    [RC.notes]: i === 3 ? 'Paid for alternative orientation' : i === 5 ? 'With a rescue squad, getting their own CPR' : '',
     ...(sampleCellStore[name] || {}),
   });
   const start = new Date(); start.setDate(start.getDate() - 1); // "today" is Day 2 in sample mode
@@ -359,8 +362,8 @@ function sampleSheets() {
       psych: { choices: ['Testing', 'Pass', 'Fail'], rows: [...names.map((name, i) => ({ row: i + 5, name, med: '', medRe: '', trauma: '', traumaRe: '', notes: '', ...(samplePsych[i + 5] || {}) })),
         { row: 23, name: 'Redden, Scarlet', med: '', medRe: '', trauma: '', traumaRe: '', notes: 'Registered to join testing day', ...(samplePsych[23] || {}) },
         ...Object.entries(samplePsych).filter(([r, o]) => o.name && Number(r) > 23).map(([r, o]) => ({ row: Number(r), med: '', medRe: '', trauma: '', traumaRe: '', notes: '', ...o }))] },
-      choices: { V: ['Pass', 'Fail', 'Retest'], X: ['Pending', 'Submitted', 'Complete'], Y: ['Pending', 'Submitted', 'Complete'],
-        Z: ['Pass', 'Fail', 'Scheduled'], AA: ['Pass', 'Fail', 'Scheduled'], AB: ['Pass', 'Fail', 'Scheduled'] },
+      choices: { [RC.sched]: ['Requested', 'Self Scheduled'], [RC.psych]: ['Pass', 'Fail', 'Retest'], [RC.vaoems]: ['Pending', 'Submitted', 'Complete'], [RC.nremtDispo]: ['Pending', 'Submitted', 'Complete'],
+        [RC.n1]: ['Pass', 'Fail', 'Scheduled'], [RC.n2]: ['Pass', 'Fail', 'Scheduled'], [RC.n3]: ['Pass', 'Fail', 'Scheduled'] },
       days: labels.map((label, i) => ({ n: i + 1, label, sub: subs[i] })),
       staff,
     }); },

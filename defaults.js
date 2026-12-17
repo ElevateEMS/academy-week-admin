@@ -1,3 +1,12 @@
+/* The Student Roster's columns, by what they hold (Dec 2026 layout). The app knows a student's roster cells by letter
+   (student.cells.M …); every spot in the app goes through this list, so a layout change is this one place (and the
+   Admin script's ROSTER_EDIT_COLS, which must match). */
+const RC = {
+  book: 'D', next: 'E', final: 'F', fcp: 'G', orient: 'H', cpr: 'I', cprSign: 'J', fp: 'K', agree: 'L',
+  vitals: 'M', review: 'N', clear: 'O', sched: 'P', contacts: 'Q', comp: 'R', prep: 'S', finalExam: 'T', grade: 'U',
+  skills: 'V', psych: 'W', lcp: 'X', vaoems: 'Y', nremtDispo: 'Z', n1: 'AA', n2: 'AB', n3: 'AC', notes: 'AD', status: 'AE'
+};
+
 /* Starting lists. Everything here can be changed in the app's Setup page;
    these are only used until something is saved there. */
 const DEFAULTS = {
