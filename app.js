@@ -1357,9 +1357,9 @@ addEventListener('scroll', e => { const t = e.target; if (t && t.dataset && t.da
 function payBtns(t) {
   const s = students().find(x => x.name === t.payFor);
   if (!s) return '';
-  const paused = /^paused$/i.test(s.status);
+  const paused = /^(paused|limited)$/i.test(s.status);
   return `<span class="ship-btns"><button class="btn tiny" data-act="payEmail" data-sid="${s.sid}" title="A Payment overdue email in your Gmail Drafts">Email</button>`
-    + `<button class="btn tiny" data-act="portalStatus" data-sid="${s.sid}" data-id="${t.id}" ${S.portalBusy === s.sid ? 'disabled' : ''}>${paused ? 'Unpause' : 'Pause portal'}</button></span>`;
+    + `<button class="btn tiny" data-act="portalStatus" data-sid="${s.sid}" data-id="${t.id}" ${S.portalBusy === s.sid ? 'disabled' : ''}>${paused ? 'Full access' : 'Limit access'}</button></span>`;
 }
 function circle(checked, attrs, extra = '') {
   return `<input type="checkbox" class="circle" ${attrs} ${checked ? 'checked' : ''} ${extra}>`;
@@ -1570,12 +1570,12 @@ function infoBox() {
   const upcoming = (i.reviews || []).filter(v => isIsoDate(v) && v >= todayIso());
   // Enrolled includes paused students. Dropped = the dropped list under the roster (B37 down) + Blocked still on it
   // + Not attending / Dropped · Day N in the app (not counted as enrolled).
-  const list = attending(), paused = list.filter(x => /paused/i.test(x.status)).length;
+  const list = attending(), paused = list.filter(x => /^(paused|limited)$/i.test(x.status)).length;
   const dropped = students().filter(x => x.out).length + S.sheet.students.filter(x => /^blocked$/i.test(x.status)).length + (S.sheet.dropped || []).length;
   const row = (label, val) => `<div class="info-row"><span>${label}</span><b>${val}</b></div>`;
   return `<div class="info-rows">
     ${row('Season', esc(seasonText()))}
-    ${row('Students', `<button class="cell-link info-go" data-act="view" data-v="students" title="Open the Students page">${list.length} enrolled${paused ? ` · ${paused} paused` : ''}${dropped ? ` · ${dropped} dropped` : ''}</button>`)}
+    ${row('Students', `<button class="cell-link info-go" data-act="view" data-v="students" title="Open the Students page">${list.length} enrolled${paused ? ` · ${paused} limited` : ''}${dropped ? ` · ${dropped} dropped` : ''}</button>`)}
     ${row(ph('VAOEMS Course No.', 'VAOEMS No.'), i.courseNos ? esc(courseNoText(i.courseNos)) : tbd)}
     ${row('Orientation', isIsoDate(i.firstDay) ? ph(date(i.firstDay) + ' · ' + esc(x.orientTime), esc(revDay(i.firstDay)) + (x.orientTime ? ' · ' + esc(shortT(x.orientTime)) : '')) : date(i.firstDay))}
     ${row('Review sessions', rev.length ? (() => { // one tap (icon or words) opens the pop-up; it lists every date
@@ -1666,7 +1666,9 @@ function revDeepLink() {
    Readiness Quiz lock 24 hours before Academy Week starts (8:00 AM the day before). Custom (Hatzalah-style: their schedule
    is the real schedule): each one's own date and time; blank = standard. Clinical Readiness ('ride') sits after Module 2.
    One student's extension: students/{sid}.qzExt = { key: { due, was, note, at, by } }.
-   The Student Portal reads all of this (Student Hub script, after Dec 16). Switching to Custom also changes the cohort's
+   cohorts/{key}.qzOn = true: "Quizzes in the portal" is On (top of the pop-up). Only classes whose First Day is in 2027 or
+   later (and Test / QA classes) ever get portal quizzes; Off hides them for this class until it's switched on.
+   The Student Portal reads all of this (the quiz Cloud Function, "Elevate EMS Admin/Cloud Functions"). Switching to Custom also changes the cohort's
    schedule doc heading to "Course Schedule" (the portal's Resources card follows the mode); Standard changes it back. */
 const QZ_KEYS = (() => { const out = []; Object.entries(TB_MODULES).forEach(([m, [a, b]]) => {
   for (let n = a; n <= Math.min(b, 38); n++) { out.push(String(n).padStart(2, '0')); if (n === 12) out.push('pharm'); } out.push('exam-' + m); if (m === '2') out.push('ride'); }); return out; })();
@@ -1684,11 +1686,13 @@ const qzWhen = v => { if (!v) return 'TBD'; const [day, t] = v.split('T'), [h, m
   return parseIso(day).toLocaleDateString('en-US', { weekday: 'short', month: 'numeric', day: 'numeric' }) + ' · ' + ((h % 12) || 12) + (m ? ':' + String(m).padStart(2, '0') : '') + (h < 12 ? ' AM' : ' PM'); };
 const qzLong = v => { const [day, t] = v.split('T'), [h, m] = (t || '23:59').split(':').map(Number);
   return parseIso(day).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + ' at ' + ((h % 12) || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' AM' : ' PM'); };
+const qzPortalClass = () => isTestCohort(S.cohortKey) || (isIsoDate(cohortInfo().firstDay) && cohortInfo().firstDay >= '2027-01-01');
 function qzDlRow() {
   const d = qzDl(), std = qzStandard();
   let t;
   if (d.mode === 'custom') { const next = QZ_KEYS.map(k => qzDueOf(k)).filter(v => v && v >= qzNow()).sort()[0]; t = next ? 'Custom · next due ' + qzWhen(next) : 'Custom · all past'; }
   else t = std ? 'Standard · ' + qzWhen(std) : 'Standard · needs Academy Week start';
+  if (qzPortalClass() && (S.cohortDoc || {}).qzOn !== true) t = 'Quizzes off · ' + t;
   return `<button class="rv-row" data-act="qzdOpen" title="When quizzes and exams lock" aria-label="Quiz and exam deadlines">${CAL_ICON}<span class="rv-row-t">${esc(t)}</span></button>`;
 }
 function qzDlModal() {
@@ -1704,6 +1708,9 @@ function qzDlModal() {
   return `<div class="overlay" data-act="qzdClose"><div class="modal small-modal qzd-modal" data-stop>
     <div class="modal-head"><h2>Quiz &amp; Exam Deadlines</h2><button class="x big" data-act="qzdClose" aria-label="Close">×</button></div>
     <div class="modal-body pad-top" data-keep-scroll="qzd">
+      ${qzPortalClass() ? `<div class="qzd-on"><span><b>Quizzes in the portal</b><span class="muted small">${m.on ? 'Students in this class see their quizzes in the Student Portal.' : 'Hidden from this class’s students until you switch it on.'}</span></span>
+        <div class="seg">${[['off', 'Off'], ['on', 'On']].map(([k, l]) => `<button class="${(m.on ? 'on' : 'off') === k ? 'on' + (k === 'on' ? ' ok' : '') : ''}" data-act="qzdOn" data-v="${k}">${l}</button>`).join('')}</div></div>`
+      : `<p class="muted small qzd-on-old">This class started before 2027, so it doesn’t get quizzes in the Student Portal.</p>`}
       <div class="seg wide">${[['standard', 'Standard'], ['custom', 'Custom']].map(([k, l]) => `<button class="${m.mode === k ? 'on' : ''}" data-act="qzdMode" data-v="${k}">${l}</button>`).join('')}</div>
       ${custom ? `<p>Each quiz and exam gets its own deadline, and the schedule says “Course Schedule” instead of “Suggested Schedule” in the Student Portal.</p>
         <p class="muted small">No date = the standard deadline (${esc(std ? qzWhen(std) : 'Academy Week start not set')}).</p>
@@ -1762,11 +1769,13 @@ async function qzdSave() {
   const m = S.qzDlEd, key = S.cohortKey, was = qzDl().mode === 'custom', custom = m.mode === 'custom';
   m.busy = true; render();
   const due = {}; QZ_KEYS.forEach(k => { due[k] = custom && m.due[k] ? m.due[k] : null; });
-  try { await Store.set('cohorts/' + key, { qzDeadlines: { mode: m.mode, due, at: Date.now(), by: meName() } }); }
+  const onWas = (S.cohortDoc || {}).qzOn === true, onNow = !!m.on;
+  try { await Store.set('cohorts/' + key, Object.assign({ qzDeadlines: { mode: m.mode, due, at: Date.now(), by: meName() } }, onNow !== onWas ? { qzOn: onNow } : {})); }
   catch (err) { m.busy = false; render(); toast('Couldn’t save: ' + (err.message || err)); return; }
   S.qzDlEd = null; render();
-  if (was === custom) { toast('Deadlines saved.'); return; }
-  Sheets.setScheduleTitle(key, custom).then(r => toast(`Deadlines saved. The schedule now says “${custom ? 'Course Schedule' : 'Suggested Course Schedule'}”.`
+  const onMsg = onNow === onWas ? '' : onNow ? ' Quizzes are now on in the Student Portal for this class.' : ' Quizzes are now hidden in the Student Portal for this class.';
+  if (was === custom) { toast('Deadlines saved.' + onMsg); return; }
+  Sheets.setScheduleTitle(key, custom).then(r => toast(`Deadlines saved. The schedule now says “${custom ? 'Course Schedule' : 'Suggested Course Schedule'}”.${onMsg}`
       + (r && r.syllabus ? ` The syllabus mentions “suggested schedule” ${r.syllabus === 1 ? 'once' : r.syllabus + ' times'}: change it there if you want.` : '')))
     .catch(err => toast('Deadlines saved, but the schedule’s heading didn’t change: ' + (err.message || err)));
 }
@@ -3414,7 +3423,7 @@ function awStudentsView() {
       ${pre ? '' : `<tr class="sub-head"><th class="c psy-col${o('psy')}" data-k="psy">Medical</th><th class="c psy-col${o('psy')}" data-k="psy">Trauma</th></tr>`}`)(pre ? '' : 'rowspan="2"')}</thead>
       <tbody>${shown.map(s => `<tr class="${s.out ? 'out' : ''}" data-act="openStudent" data-sid="${s.sid}">
         <td class="muted">${s.out ? '' : all.indexOf(s) + 1}</td>
-        <td>${nameCell(s)}${minorTag(s)}${/paused/i.test(s.status) ? ' <span class="tag">Paused</span>' : ''}${s.out ? ` <span class="tag">${outLabel(s)}</span>` : ''}${s.out ? '' : enrollTags(s, { enroll: pre })}</td>
+        <td>${nameCell(s)}${minorTag(s)}${/^(paused|limited)$/i.test(s.status) ? ' <span class="tag">Limited</span>' : ''}${s.out ? ` <span class="tag">${outLabel(s)}</span>` : ''}${s.out ? '' : enrollTags(s, { enroll: pre })}</td>
         ${pre ? (p => `<td class="c${o('textbook')}" data-k="textbook">${yes(p.textbook)}</td><td class="c${o('next')}" data-k="next">${yes(p.paidNext)}</td><td class="c${o('final')}" data-k="final">${yes(p.paidFinal)}</td>
         <td class="c${o('orient')}" data-k="orient"><button class="cell-link" data-act="emLateOpen" data-sid="${p.sid}" title="Late enrollee: their own orientation">${p.orient ? monthDay(p.orient) + (p.late ? ' · ' + esc(p.time || 'time?') : '') : 'TBD'}</button></td>
         <td class="c${o('due')}" data-k="due"><button class="cell-link" data-act="emExtOpen" data-sid="${p.sid}" title="Extension: different payment deadlines">${p.next ? monthDay(p.next) : 'TBD'} / ${p.final ? monthDay(p.final) : 'TBD'}</button></td>`)(emPerson(s))
@@ -3518,15 +3527,15 @@ const meName = () => /^nbrown@/i.test((S.user && S.user.email) || '') ? 'Nick' :
 const shortWhen = v => { if (!v) return ''; const d = typeof v === 'number' ? new Date(v) : isIsoDate(v) ? parseIso(v) : new Date(v); return isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
 // Where they're doing their clinical shifts: Elevate EMS (a Clinical Request; the site once you know it) or their own agency.
 function siteText(s) {
-  const r = (S.studentsDoc[s.sid] || {}).rideAlongs;
-  if (!r || !r.how) return '<span class="muted">Not scheduled yet</span>';
+  const r = (S.studentsDoc[s.sid] || {}).rideAlongs || { how: cellsOf(s)[RC.sched] || '' }; // (column P when the app has nothing)
+  if (!r.how) return '<span class="muted">Not scheduled yet</span>';
   const where = r.how === 'Requested' ? 'Elevate EMS' + (r.agency ? ' · ' + esc(r.agency) : '') : (r.agency ? esc(r.agency) : 'Self-scheduled');
   return where + (r.date ? ` <span class="muted small">· ${esc(shortWhen(r.date))}</span>` : '');
 }
 // Change how their clinical shifts are scheduled (in the Clinical Clearance pop-up and the Ride alongs pop-up).
 function raEditor(s) {
   const r = (S.studentsDoc[s.sid] || {}).rideAlongs || {}, dk = x => 'ce-ra' + x + '-' + s.sid;
-  const how = S.drafts[dk('h')] ?? r.how ?? '', agency = S.drafts[dk('a')] ?? r.agency ?? '';
+  const how = S.drafts[dk('h')] ?? r.how ?? cellsOf(s)[RC.sched] ?? '', agency = S.drafts[dk('a')] ?? r.agency ?? '';
   const howLabel = { Requested: 'Elevate EMS (Clinical Request)', 'Self Scheduled': 'Their own agency (self-scheduled)' };
   return `<div class="ra-ed"><p class="mini-head">Clinical site</p>
     <label class="ce-row"><span>Through</span><select id="${dk('h')}" data-draft="${dk('h')}"><option value="">Not scheduled yet</option>${RA_HOWS.map(h => `<option value="${h}" ${h === how ? 'selected' : ''}>${howLabel[h]}</option>`).join('')}</select></label>
@@ -3940,7 +3949,7 @@ function cellEdModal() {
   if (!s || !CELL_EDITS[ed.k]) return '';
   const [title, rows] = CELL_EDITS[ed.k], c = cellsOf(s), dk = x => 'ce-' + x + '-' + s.sid;
   let body = rows.map(r => ceLine(s, r)).join('');
-  if (ed.k === 'ride') body = clearItems().map(([L, l]) => ceLine(s, [L, { [RC.cpr]: 'CPR card uploaded', [RC.fp]: 'Background check (FieldPrint)', [RC.clear]: 'Clinical Readiness (attestation)', [RC.review]: 'Review session: demonstrated an assessment' }[L] || l])).join('') + ceLine(s, [RC.sched, 'Clinicals scheduled', 'select']); // (P: Requested / Self Scheduled)
+  if (ed.k === 'ride') body = clearItems().map(([L, l]) => ceLine(s, [L, { [RC.cpr]: 'CPR card uploaded', [RC.fp]: 'Background check (FieldPrint)', [RC.clear]: 'Clinical Readiness (attestation)', [RC.review]: 'Review session: demonstrated an assessment' }[L] || l])).join('');
   if (ed.k === 'ride') body = `<p class="clr-sum ${isCleared(s) ? 'on' : ''}">${isCleared(s) ? '✓ Cleared for clinicals' : `${clearDone(s)} of ${clearItems().length} done · not cleared yet`}</p>` + body + raEditor(s);
   if (ed.k === 'raSched') body = raEditor(s);
   if (ed.k === 'pay') body += `<button class="link ce-more" data-act="emExtOpen" data-sid="${s.sid}">Due dates and discount…</button>`;
@@ -4124,7 +4133,7 @@ function drawer() {
       </section>` : ''}
       ${part ? '<button class="link show-all" data-act="openAll">Show everything</button>' : `<section class="drop-sec">
         <button class="btn small watch-foot ${watchOf(s) ? 'on' : ''}" data-act="watchAsk" data-sid="${s.sid}" title="${esc(watchOf(s) ? 'Monitoring: ' + (watchOf(s).why || 'no note') : 'Monitor this student')}">${FLAG_ICON}${watchOf(s) ? 'Monitoring' : 'Monitor<span class="off-phone"> student</span>'}</button>
-        <button class="btn small" data-act="portalStatus" data-sid="${s.sid}" ${S.portalBusy === s.sid ? 'disabled' : ''}>${/^paused$/i.test(s.status) ? SP_ICONS.play + 'Unpause<span class="off-phone"> portal</span>' : SP_ICONS.pause + 'Pause<span class="off-phone"> portal</span>'}</button>
+        <button class="btn small" data-act="portalStatus" data-sid="${s.sid}" ${S.portalBusy === s.sid ? 'disabled' : ''}>${/^(paused|limited)$/i.test(s.status) ? SP_ICONS.play + 'Full<span class="off-phone"> access</span>' : SP_ICONS.pause + 'Limit<span class="off-phone"> access</span>'}</button>
         <button class="btn small" data-act="recordSave" data-sid="${s.sid}" ${S.recordBusy ? 'disabled' : ''} title="Save a PDF of everything about ${esc(firstName(s.name))} (incl. monitoring notes) in the Admin folder">${SP_ICONS.record}${S.recordBusy === s.sid ? 'Saving…' : 'Save<span class="off-phone"> record</span>'}</button>
         <button class="btn small drop-btn" data-act="dropAsk" data-sid="${s.sid}">${SP_ICONS.leave}Drop<span class="off-phone"> / Withdraw</span></button>
       </section>`}
@@ -5047,8 +5056,9 @@ async function act(a, el = {}, e) {
       case 'raSave': {
         const s = studentBySid(d.sid); if (!s) break;
         const dk = x => 'ce-ra' + x + '-' + s.sid, r = (S.studentsDoc[s.sid] || {}).rideAlongs || {};
-        const how = S.drafts[dk('h')] ?? r.how ?? '', agency = String(S.drafts[dk('a')] ?? r.agency ?? '').trim();
+        const how = S.drafts[dk('h')] ?? r.how ?? cellsOf(s)[RC.sched] ?? '', agency = String(S.drafts[dk('a')] ?? r.agency ?? '').trim();
         await Store.set(P('students/' + s.sid), { rideAlongs: how ? { how, agency, date: todayIso(), by: meName() } : null });
+        if ((cellsOf(s)[RC.sched] || '') !== how) await setCells(s.sid, { [RC.sched]: how }); // (column P says the same: Requested / Self Scheduled / blank)
         delete S.drafts[dk('h')]; delete S.drafts[dk('a')]; cellEdClose(); toast('Saved.'); break;
       }
       case 'pwUndo': delete S.drafts['pw-' + d.sid]; delete S.drafts['pwn-' + d.sid]; render(); break;
@@ -5134,15 +5144,15 @@ async function act(a, el = {}, e) {
       case 'portalStatus': {
         const s = studentBySid(d.sid), key = S.cohortKey;
         if (!s || S.portalBusy) return;
-        const pause = !/^paused$/i.test(s.status);
-        if (!confirm(pause ? `Pause ${s.name}'s Student Hub access?\n\nThey won't be able to log in until you unpause them${d.id ? ' or their payment is ticked in the sheet' : ''}.`
-          : `Unpause ${s.name}? They'll be able to log in to the Student Hub again.`)) return;
+        const pause = !/^(paused|limited)$/i.test(s.status);
+        if (!confirm(pause ? `Limit ${s.name}'s Student Hub access?\n\nThey'll only see the Assignments page until you give them full access again${d.id ? ' or their payment is ticked in the sheet' : ''}.`
+          : `Give ${s.name} full Student Hub access again?`)) return;
         S.portalBusy = s.sid; render();
         try {
-          const res = await Sheets.setPortalStatus(key, s, pause ? 'Paused' : 'Active', d.id || '');
+          const res = await Sheets.setPortalStatus(key, s, pause ? 'Limited' : 'Active', d.id || '');
           const row = S.sheet && S.sheet.students.find(x => x.name === s.name);
           if (row && key === S.cohortKey) { row.status = res.status; sheetCopy(key, S.sheet); }
-          toast(pause ? `${s.name} is paused. They can't log in to the Student Hub.` : `${s.name} can log in again.`);
+          toast(pause ? `${s.name} is limited: Assignments page only.` : `${s.name} has full access again.`);
         } catch (err) {
           toast(err.message + (/unknown request/i.test(err.message) ? ' (the Admin Apps Script needs its new version deployed)' : ''));
         }
@@ -5318,7 +5328,8 @@ async function act(a, el = {}, e) {
       case 'hideDone': pref('hide-' + d.k, hidden(d.k) ? '0' : '1'); render(); break;
       case 'revPop': S.revPop = true; revLoad(true); render(); break; // (opens with the kept list; a fresh read follows)
       case 'revPopClose': S.revPop = false; render(); break;
-      case 'qzdOpen': { const d = qzDl(); S.qzDlEd = { mode: d.mode === 'custom' ? 'custom' : 'standard', due: Object.fromEntries(Object.entries(d.due || {}).filter(([, v]) => v)) }; render(); break; }
+      case 'qzdOpen': { const d = qzDl(); S.qzDlEd = { mode: d.mode === 'custom' ? 'custom' : 'standard', due: Object.fromEntries(Object.entries(d.due || {}).filter(([, v]) => v)), on: (S.cohortDoc || {}).qzOn === true }; render(); break; }
+      case 'qzdOn': S.qzDlEd.on = d.v === 'on'; render(); break;
       case 'qzdClose': if (!S.qzDlEd || !S.qzDlEd.busy) { S.qzDlEd = null; render(); } break;
       case 'qzdMode': S.qzDlEd.mode = d.v; S.qzDlEd.note = ''; render(); break;
       case 'qzdClear': delete S.qzDlEd.due[d.k]; render(); break;
