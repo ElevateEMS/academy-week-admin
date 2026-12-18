@@ -3385,9 +3385,6 @@ table.roster thead [data-tip]:hover::after { content: attr(data-tip); position: 
 .qzd-modal .modal-body { max-height: min(70vh, 720px); overflow: auto; }
 .qzd-modal .seg.wide { margin-bottom: 10px; }
 .qzd-tools { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 10px; }
-.qzd-on { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
-.qzd-on > span { display: flex; flex-direction: column; gap: 2px; }
-.qzd-on-old { margin: 0 0 10px; }
 .qzd-note { background: var(--soft, #f4f1ea); border-radius: 8px; padding: 8px 12px; font-size: 13px; line-height: 1.45; }
 .qzd-h { margin: 14px 0 4px; font-size: 14px; }
 .qzd-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto 26px; gap: 6px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line, #e6e0d4); }
