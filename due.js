@@ -75,6 +75,19 @@ function dueBits(kind, t, done) {
   const label = days === 0 ? 'due today' : days === 1 ? 'due tomorrow' : 'due ' + dueDay(due);
   return `<button class="due-chip ${!done && days <= 2 ? 'soon' : ''} ${!done && days < 0 ? 'late' : ''}" ${attrs} title="Change the due date"><span class="due-txt">${label}</span></button>`;
 }
+// The Setup Checklist's "Flip upcoming cohort to active" line: due the day before orientation while the class is
+// still Upcoming. Worked out, never saved (the app ticks that line itself, so a saved date would stay overdue in the
+// Morning Email; the Morning Email works out the same reminder). Its chip isn't a button.
+function activeFlipDue(t) {
+  const f = cohortInfo().firstDay;
+  if (!/active/i.test(t.text) || !/(upcoming|flip|this)/i.test(t.text) || !/upcoming/i.test((S.sheet && S.sheet.status) || '') || !isIsoDate(f)) return '';
+  const d = parseIso(f); d.setDate(d.getDate() - 1); return isoOf(d);
+}
+function activeFlipChip(due, done) {
+  const days = Math.round((parseIso(due) - parseIso(todayIso())) / 864e5);
+  const label = days === 0 ? 'due today' : days === 1 ? 'due tomorrow' : 'due ' + dueDay(due);
+  return `<span class="due-chip ${!done && days <= 2 ? 'soon' : ''} ${!done && days < 0 ? 'late' : ''}" title="The day before orientation (automatic)"><span class="due-txt">${label}</span></span>`;
+}
 const dueDay = iso => { const d = parseIso(iso); return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }); };
 
 function dueItem(kind, id) { return (kind === 'admin' ? S.adminTodos : kind === 'upd' ? S.updates : kind === 'prev' ? S.prevTodos : kind === 'anext' ? S.adminNext || [] : S.todos).find(x => x.id === id); }
