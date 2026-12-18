@@ -1050,6 +1050,7 @@ function shell() {
   ${S.resetAsk ? resetModal() : ''}
   ${S.dropAsk ? dropModal() : ''}
   ${S.removeAsk ? removeModal() : ''}
+  ${S.mciAsk ? mciModal() : ''}
   ${S.renameAsk ? renameModal() : ''}
   ${S.guardianAsk ? guardianModal() : ''}
   ${S.cellEd && !S.emailStu && !S.guardianAsk ? cellEdModal() : ''}
@@ -2504,7 +2505,64 @@ function finalLineBtn(x) {
   if (isExportLine(x.text)) return exportBtn('tiny');
   if (isFlipLine(x.text)) return cohortFormer() || !S.cohortKey ? '' : statusBtn(S.cohortKey, 'Former');
   if (isRemoveLine(x.text)) return S.cohortKey && !isTestCohort(S.cohortKey) && !(S.cohortDoc || {}).removedAt ? `<button class="btn tiny remove-btn" data-act="removeAsk">Remove from app</button>` : '';
+  if (isMciLine(x.text)) { const dr = ((S.cohortDoc || {}).mci || {}).draft;
+    return S.cohortKey ? `${dr ? `<span class="mci-made">Draft made ${esc(monthDay(dr.at))}</span>` : ''}<button class="btn tiny mci-btn" data-act="mciOpen" title="Email the MCI rosters to VDH (a Gmail draft with the file attached)">${MAIL}Email</button>` : ''; }
   return '';
+}
+
+/* ---------- MCI rosters email (Finalize → Final Steps → Submit MCI rosters) ----------
+   One file (the registrations + course roster, scanned together) goes in the cohort's Admin folder (Sheets.adminFile,
+   kind "mci": replaces the last one); Make Gmail draft = a draft in your Gmail with it attached (Sheets.psychDraft, the
+   same Code.gs piece as the NREMT email; your Gmail signature gets added as usual). cohorts/{key}.mci = { file, draft }.
+   To / subject / message are saved for every cohort in meta/settings.mciEmail when a draft is made; {cohort} fills in. */
+const isMciLine = t => /^submit mci rosters/i.test(String(t || '').trim());
+const MCI_EMAIL = { to: 'eopstraining@vdh.virginia.gov', subject: '{cohort} – MCIM I Student Registrations & Course Roster',
+  body: 'Hello,\n\nI have attached the Mass Casualty Incident Management I student registrations and course roster for our {cohort} EMT program. The education coordinator (EC) is Nicholas Brown.\n\nPlease let me know if you have any questions. Thank you so much for your assistance.' };
+const mciSaved = () => ({ ...MCI_EMAIL, ...((S.settings || {}).mciEmail || {}) });
+const mciVal = f => S.drafts['mci-' + f] ?? mciSaved()[f];
+const mciFill = t => String(t || '').replace(/\{cohort\}/g, cname());
+function mciModal() {
+  const m = (S.cohortDoc || {}).mci || {}, f = m.file, busy = S.mciBusy;
+  return `<div class="overlay" data-act="mciClose"><div class="modal confirm mci-modal" data-stop>
+    <div class="modal-head"><h2>MCI Rosters Email</h2><button class="x big" data-act="mciClose" aria-label="Close">×</button></div>
+    <div class="modal-body">
+      <label class="field"><span>To</span><input id="mci-to" data-draft="mci-to" data-mci value="${esc(mciVal('to'))}" autocomplete="off"></label>
+      <label class="field"><span>Subject <em class="muted">({cohort} = ${esc(cname())})</em></span><input id="mci-subject" data-draft="mci-subject" data-mci value="${esc(mciVal('subject'))}" autocomplete="off"></label>
+      <label class="field"><span>Message <em class="muted">(your Gmail signature gets added)</em></span><textarea id="mci-body" data-draft="mci-body" data-mci rows="8">${esc(mciVal('body'))}</textarea></label>
+      <div class="mci-file"><span class="mci-lbl">Attachment</span>
+        ${f ? `<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)} ↗</a>` : '<span class="muted">No file yet</span>'}
+        <label class="btn tiny">${busy === 'file' ? 'Uploading…' : f ? 'Replace' : '+ Attach file'}<input type="file" id="mci-file" accept="application/pdf,image/*" hidden ${busy ? 'disabled' : ''}></label></div>
+      ${m.draft ? `<p class="mci-done">Draft made ${esc(monthDay(m.draft.at))} · <a href="${esc(m.draft.url)}" target="_blank" rel="noopener">Open draft ↗</a></p>` : ''}
+    </div>
+    <div class="modal-foot"><button class="btn" data-act="mciClose">Close</button>
+      <button class="btn primary" data-act="mciDraft" ${!f || busy ? 'disabled' : ''} title="${f ? '' : 'Attach the file first'}">${busy === 'draft' ? 'Making the draft…' : m.draft ? 'Make another draft' : 'Make Gmail draft'}</button></div>
+  </div></div>`;
+}
+async function mciUpload(input) {
+  const f = input.files[0]; input.value = '';
+  if (!f || !S.cohortKey) return;
+  if (f.size > 10 * 1024 * 1024) { toast('That file is over 10 MB.'); return; }
+  const key = S.cohortKey; S.mciBusy = 'file'; render();
+  try {
+    const data = await new Promise((ok, bad) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = () => bad(fr.error); fr.readAsDataURL(f); });
+    const out = await Sheets.adminFile(key, 'mci', { name: f.name, type: f.type, data });
+    await Store.set('cohorts/' + key, { mci: { file: out.file } });
+    toast('Saved in the ' + key + ' Admin folder.');
+  } catch (e) { toast('Couldn’t upload: ' + e.message + (/unknown request/i.test(e.message) ? ' (the Admin Apps Script needs its new version deployed)' : '')); }
+  S.mciBusy = null; render();
+}
+async function mciDraft() {
+  const key = S.cohortKey, f = (((S.cohortDoc || {}).mci) || {}).file; if (!key || !f) return;
+  const w = { to: mciVal('to').trim(), subject: mciVal('subject'), body: mciVal('body') };
+  if (!w.to) { toast('Who’s it to?'); return; }
+  S.mciBusy = 'draft'; render();
+  try {
+    const out = await Sheets.psychDraft(key, '', { to: w.to, subject: mciFill(w.subject), body: mciFill(w.body), fileIds: [f.id] });
+    await Store.set('cohorts/' + key, { mci: { draft: { at: todayIso(), url: out.url } } });
+    await Store.set('meta/settings', { mciEmail: w });
+    toast('Draft made in your Gmail (Drafts) with the file attached.');
+  } catch (e) { toast(e.message); }
+  S.mciBusy = null; render();
 }
 
 /* ---------- Remove from app (Finalize → Final Steps, last line) ----------
@@ -4639,6 +4697,7 @@ addEventListener('resize', fitBoard);
 document.addEventListener('change', e => { if (e.target.id === 'ql-file') adminInput(e.target); }); // (some phones only send change for a photo)
 document.addEventListener('input', e => {
   const t = e.target, k = t.dataset.draft;
+  if (t.dataset.mci != null) { S.drafts[k] = t.value; return; } // MCI rosters email: typing waits for Make Gmail draft
   if (t.id === 'remove-name') { // Remove from app: the same, without a re-render (so typing isn't interrupted)
     S.drafts['remove-name'] = t.value;
     const b = document.querySelector('[data-act="removeGo"]'); if (b) b.disabled = t.value.trim() !== S.cohortKey;
@@ -4715,6 +4774,7 @@ document.addEventListener('change', async e => {
     return;
   }
   if (t.classList && t.classList.contains('cand-file') && t.files && t.files[0]) { candUpload(t); return; }
+  if (t.id === 'mci-file' && t.files && t.files[0]) { mciUpload(t); return; }
   if (t.dataset.change === 'bulkSel' && S.bulk) { S.bulk[t.dataset.l] = t.value; render(); return; } // (Final Disposition pop-up)
   if (t.dataset.change === 'candMoveSel' && t.value) { S.candMoveOpen = null; candMove(candRow(t.dataset.row), t.value); return; }
   if (t.dataset.change === 'psyStation') { Store.set('cohorts/' + S.cohortKey, { [stationKey(t.dataset.st)]: { [t.dataset.row]: Number(t.value) } }).then(render); return; }
@@ -5038,6 +5098,9 @@ async function act(a, el = {}, e) {
         render(); break;
       case 'statusMenu': S.statusMenu = !S.statusMenu; render(); break;
       case 'removeAsk': S.removeAsk = true; S.drafts['remove-name'] = ''; render(); break;
+      case 'mciOpen': S.mciAsk = true; ['to', 'subject', 'body'].forEach(f => delete S.drafts['mci-' + f]); render(); break;
+      case 'mciClose': if (S.mciBusy) return; S.mciAsk = false; render(); break;
+      case 'mciDraft': await mciDraft(); break;
       case 'removeClose': if (S.removeBusy) return; S.removeAsk = false; delete S.drafts['remove-name']; render(); break;
       case 'removeGo': {
         const key = S.cohortKey, typed = String(S.drafts['remove-name'] || '').trim();

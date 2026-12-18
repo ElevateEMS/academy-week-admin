@@ -191,6 +191,7 @@ const Sheets = (() => {
     psychFile: (key, person, kind, f) => call('psychFile', { cohort: key, person, kind, fileName: f.name, mime: f.type, data: f.data }),
     psychExport: (key, person, info) => call('psychExport', { cohort: key, person, info }),
     psychDraft: (key, person, draft) => call('psychDraft', { cohort: key, person, draft }), // (NREMT email as a Gmail draft, attachments included)
+    adminFile: (key, kind, f) => call('adminFile', { cohort: key, kind, fileName: f.name, mime: f.type, data: f.data }), // (the MCI rosters file, into the cohort's Admin folder)
     psychMove: (from, to, person) => call('psychMove', { from, to, person }),
     exportCohort: (key, tabs) => call('exportCohort', { cohort: key, tabs }),
     saveStudentRecord: (key, name, html) => call('saveStudentRecord', { cohort: key, name, html }),
@@ -452,6 +453,7 @@ function sampleSheets() {
     async removeCohortData() { throw new Error('Sample mode has nothing to remove.'); },
     async saveStudentRecord(key, name, html) { console.log('Sample mode: the record PDF would be made for', name); window.__lastRecord = html; return wait({ name: name + ' - Student Record (sample).pdf', url: 'https://drive.google.com/' }); },
     async exportCohort(key, tabs) { console.log('Sample mode: the export would have these tabs', tabs); window.__lastExport = tabs; return wait({ name: key + ' Cohort Files (sample).zip', url: 'https://drive.google.com/', sheets: 0, skipped: [], zip: '' }); },
+    async adminFile(key, kind, f) { return wait({ file: { id: 'sample-' + Date.now(), url: 'https://drive.google.com/', name: key + ' MCI rosters - ' + f.name } }); },
     async psychDraft(key, person, draft) { console.log('Sample mode: a Gmail draft would be made', draft); return wait({ url: 'https://mail.google.com/', attached: (draft.fileIds || []).length }); },
     async psychExport(key, person, info) { console.log('Sample mode: the results PDF would be made with', info); return wait({ pdfUrl: 'https://drive.google.com/', folderUrl: 'https://drive.google.com/' }); },
     async addPsychTester(key, name) { const row = 24 + Object.keys(samplePsych).filter(r => Number(r) > 23).length; samplePsych[row] = { name }; try { localStorage.setItem(KEY + '-psych', JSON.stringify(samplePsych)); } catch {} return wait({ row, name }); },
