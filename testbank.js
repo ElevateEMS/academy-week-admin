@@ -639,9 +639,11 @@ function tbPracSave(mode, label, result, answers) {
 async function tbStudyStart(o) {
   const P = tbPrac(), pool = tbPracPool();
   const chosen = pool.filter(x => (o.by === 'cat' ? o.cats.includes(x.cat) : o.chapters.includes(x.cid)) && (o.cases || !x.fancy)); // (Specialty-style off: no cases, select-all, drag & drop or dropdowns)
-  // New ones first (plus ones missed before, if asked), then the rest.
+  // New ones first (plus ones missed before, if asked), then the rest. "Right ones too": everything mixed (missed ones
+  // still first if asked). (The quiz server's practiceStudy does the same: keep them in step.)
   const units = tbUnits(chosen), first = [], rest = [];
-  units.forEach(u => (u.every(x => !(x.id in P.seen)) || (o.wrong && u.some(x => P.seen[x.id] === false)) ? first : rest).push(u));
+  const missed = u => u.some(x => P.seen[x.id] === false), fresh = u => u.every(x => !(x.id in P.seen));
+  units.forEach(u => ((o.right ? o.wrong && missed(u) : fresh(u) || (o.wrong && missed(u))) ? first : rest).push(u));
   const want = o.count || chosen.length, pick = [];
   for (const u of [...tbShuffle(first), ...tbShuffle(rest)]) { if (pick.length + u.length <= want) pick.push(...u); if (pick.length >= want) break; }
   if (!pick.length) { toast('Nothing to study there.'); return; }
