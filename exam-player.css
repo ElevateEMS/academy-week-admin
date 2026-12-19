@@ -25,6 +25,7 @@ body.xp-open { overflow: hidden; }
 .xp-agree { display: flex; gap: 10px; align-items: flex-start; line-height: 1.45; cursor: pointer; font-weight: 600; }
 .xp-agree input { width: 18px; height: 18px; margin-top: 2px; flex-shrink: 0; }
 .xp-intro-btns { display: flex; justify-content: space-between; gap: 12px; margin-top: 24px; flex-wrap: wrap; }
+.xp-err { background: #fdecea; color: #8a2a1c; border-radius: 6px; padding: 10px 14px; margin: 14px 0 0; line-height: 1.45; }
 .xp-preview-tag { background: #fff4d6; color: #7a5a12; border-radius: 6px; padding: 6px 12px; font-size: 14px; margin: 0 0 14px; }
 .xp-score { display: grid; gap: 4px; text-align: center; padding: 18px; border-radius: 10px; background: #f4f7fb; margin: 8px 0 12px; }
 .xp-score b { font-size: 44px; color: #0b4f9c; }
@@ -428,3 +429,5 @@ body.pr-open { overflow: hidden; }
   .xp-foot { padding: 10px 48px 10px 128px; }
   .xp-btn { padding: 10px 20px; font-size: 14px; }
 }
+/* The hidden trap choice on module exams (see exam-player.js): off screen, never seen, never tabbed to. */
+.xp-choice.xp-dc{ position:absolute !important; left:-10000px !important; top:auto !important; width:1px !important; height:1px !important; overflow:hidden !important; }

@@ -3743,9 +3743,36 @@ table.gb td.gb-sum.fail b { color: #b42318; }
 .gbd-list b { margin-right: 8px; }
 .gbd-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .gbd-form input { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
-.gbd-form input:first-child { width: 120px; }
+.gbd-form input:first-child { width: 150px; } /* ("Grade (0–100)" shows in full) */
 .gbd-form input:nth-child(2) { flex: 1 1 200px; }
 .gbd-log { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--muted); display: grid; gap: 3px; }
+/* Module exams: ⚑ flags, the flag review cards, retake, Module evaluations (Phase 3 Step 4) */
+.gb-flag { margin-left: 3px; font-size: 11px; color: var(--muted); }
+.gb-flag.new { color: #b42318; font-weight: 700; }
+.gbf { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 0 0 10px; }
+.gbf.new { border-color: #e8b4ad; background: #fdf3f1; }
+.gbf-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.gbf-st { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; }
+.gbf-st.new { background: #f8d7d2; color: #8a2a1c; }
+.gbf-st.conf { background: #8a2a1c; color: #fff; }
+.gbf-st.clr { background: rgba(0,0,0,.06); color: var(--muted); }
+.gbf-list { margin: 6px 0; padding-left: 4px; list-style: none; font-size: 13px; display: grid; gap: 2px; }
+.gbf-ev { font-size: 12.5px; margin: 4px 0; }
+.gbf-ev summary { cursor: pointer; color: var(--muted); }
+.gbf-ev ol { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 2px; }
+.gbf-ev ol span { display: inline-block; min-width: 92px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.gbf-in { margin: 4px 0; }
+.gbf-form { margin-top: 6px; }
+.gbf-form input:first-child { width: auto; flex: 1 1 200px; }
+.btn.gbf-conf { border-color: #b42318; color: #b42318; }
+.btn.gbf-conf:hover { background: #b42318; color: #fff; }
+.gbd-rt { margin: 0; font-size: 13.5px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.modal.gbe { width: min(760px, 94vw); max-width: none; }
+.gbe-tabs { margin-bottom: 12px; flex-wrap: wrap; }
+.gbe-tabs button.on { background: var(--taupe-dark); color: #fff; }
+.gbe-tabs button.on .muted { color: rgba(255,255,255,.8); }
+.gbe-card { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin: 0 0 10px; font-size: 13.5px; }
+.gbe-card p { margin: 0 0 5px; line-height: 1.45; }
 @media (max-width: 600px) {
   .gb-btn span { display: none; }
   .stu-top .stu-top-right > .gb-btn { grid-area: right; justify-self: center; }

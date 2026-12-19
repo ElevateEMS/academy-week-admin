@@ -752,7 +752,7 @@ async function selectCohort(key, { keepView = false } = {}) {
   unwatchCohort.forEach(u => u()); unwatchCohort = [];
   Object.assign(S, { sheet: null, cohortDoc: null, studentsDoc: {}, contacts: [], warnings: [], days: {}, staff: {}, todos: [], packing: [], schedule: {}, open: null, day: null,
     evals: [], emailLog: [], emailDraft: null, emailPick: null, emailStu: null, rosterDocs: {}, rosterSigs: {}, roster: null, todosLoaded: false,
-    studentsLoaded: false, rostersLoaded: false, psychCands: {}, grades: {}, qzScores: {}, gb: null });
+    studentsLoaded: false, rostersLoaded: false, psychCands: {}, grades: {}, qzScores: {}, examFlags: [], moduleEvals: [], gb: null });
   sidePickedFor = keepView ? key : null; // keepView: stay on the page you're on (a cohort you just made opens on Course)
   watchPrev();
   const base = 'cohorts/' + key;
@@ -772,6 +772,8 @@ async function selectCohort(key, { keepView = false } = {}) {
   w(base + '/psychCands', list => { S.psychCands = Object.fromEntries(list.map(d => [d.id, d])); fixCandNames(); }); // Additional Psychomotor Exam Candidates
   w(base + '/grades', list => { S.grades = Object.fromEntries(list.map(d => [d.id, d])); }); // (the quiz server's grade worker: Gradebook)
   w(base + '/qzScores', list => { S.qzScores = Object.fromEntries(list.map(d => [d.id, d])); });
+  w(base + '/examFlags', list => { S.examFlags = list; }); // (flagged module exams: Gradebook)
+  w(base + '/moduleEvals', list => { S.moduleEvals = list; }); // (module evaluations from the portal, anonymous: Gradebook)
   w(base + '/rosters', list => { S.rosterDocs = Object.fromEntries(list.map(d => [d.id, d])); S.rostersLoaded = true; });
   await loadSheet();
 }
@@ -1038,6 +1040,7 @@ function shell() {
   ${S.qzDlEd ? qzDlModal() : ''}
   ${S.gb ? gbModal() : ''}
   ${S.gb && S.gb.cell ? gbDetailModal() : ''}
+  ${S.gb && S.gb.evals ? gbEvalsModal() : ''}
   ${S.tbRegrade ? tbRegradeModal() : ''}
   ${S.newCohort ? newCohortModal() : ''}
   ${emailModals()}
@@ -1874,21 +1877,33 @@ function prCard(s) {
    one place for the math) from cohorts/{key}/qzScores/{sid} { quizzes: { key: { best, tries } }, exams, ovr: { key: {
    score, note, at, by } } }; the final exam is typed in here as always (students/{sid}.grade). Click a grade: that
    student's attempts at it, and change it by hand (an override, with a note; logged in cohorts/{key}/gradeLog).
-   Sync now copies everything to the roster spreadsheet (column U + a Grades tab); the Admin script also does it nightly. */
+   Sync now copies everything to the roster spreadsheet (column U + a Grades tab); the Admin script also does it nightly.
+   Module exams (Phase 3 Step 4): key "exam-1"…"exam-5", scores in qzScores.exams["1"…] { best, tries, retake, open }.
+   ⚑ on a cell = a flagged attempt (cohorts/{key}/examFlags/{attemptId}, written by the quiz server, which also emails
+   Bella and Nick); red until someone Confirms or Clears it in the exam's pop-up. Confirm also adds an "Exam flag
+   confirmed" note to their record (warnings). The pop-up also has Allow one retake (exams.retake = 'unlocked'; the quiz
+   server makes it 'used' when it starts) and Release device (an open attempt stuck on another device: device = null,
+   the next device to open it takes it over, same clock). Module evaluations (the portal asks before each module's
+   first exam; anonymous, no names): the Module evaluations button. */
 const GB_ICON = '<svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M4 9h16M9 9v11.5M4 14.5h16"/></svg>';
 const gbBtn = () => svPortalClass() ? `<button class="btn small gb-btn" data-act="gbOpen" title="Gradebook: every student's quiz and exam grades">${GB_ICON}<span>Gradebook</span></button>` : '';
 const GB_PASS = { pharm: 80, ride: 90 };
 const gbPass = k => ((tb().sets || {})[k] || {}).pass || GB_PASS[k] || PASS_MARK;
+const gbExam = k => /^exam-\d$/.test(k);
 function gbEff(sid, k) {
-  const sc = (S.qzScores || {})[sid] || {}, o = (sc.ovr || {})[k], q = (sc.quizzes || {})[k] || {};
-  return { v: o && o.score != null ? o.score : q.best ?? null, ovr: o && o.score != null ? o : null, best: q.best ?? null, tries: q.tries || 0 };
+  const sc = (S.qzScores || {})[sid] || {}, o = (sc.ovr || {})[k], q = (gbExam(k) ? (sc.exams || {})[k.slice(5)] : (sc.quizzes || {})[k]) || {};
+  return { v: o && o.score != null ? o.score : q.best ?? null, ovr: o && o.score != null ? o : null, best: q.best ?? null, tries: q.tries || 0, retake: q.retake || '', open: q.open || null };
 }
 const gbClosed = (k, sid) => { const due = qzDueOf(k, sid); return !!due && due < qzNow(); };
+const gbFlags = (sid, k) => (S.examFlags || []).filter(f => f.sid === sid && f.key === k).sort((a, b) => (a.at || 0) - (b.at || 0));
 function gbCell(s, k) {
-  const e = gbEff(s.sid, k), pass = /^\d+$/.test(k) ? PASS_MARK : gbPass(k);
-  const missed = e.v == null && gbClosed(k, s.sid);
+  const e = gbEff(s.sid, k), pass = /^\d+$/.test(k) || gbExam(k) ? PASS_MARK : gbPass(k);
+  const missed = e.v == null && !e.open && e.retake !== 'unlocked' && gbClosed(k, s.sid);
+  const fl = gbExam(k) ? gbFlags(s.sid, k).filter(f => f.status !== 'cleared') : [], flNew = fl.some(f => f.status === 'new');
+  const flag = fl.length ? `<span class="gb-flag ${flNew ? 'new' : ''}" title="${flNew ? 'Flagged: not reviewed yet' : 'Flag confirmed'}">⚑</span>` : '';
+  if (e.open && e.v == null) return `<td><button class="gb-c" data-act="gbCell" data-sid="${s.sid}" data-k="${k}" title="${esc(qzLabel(k))} · in progress">…</button></td>`;
   const txt = e.v != null ? gradeNum(e.v) : missed ? '0' : '–', cls = e.v != null ? (e.v < pass ? 'low' : 'ok') : missed ? 'miss' : '';
-  return `<td><button class="gb-c ${cls}" data-act="gbCell" data-sid="${s.sid}" data-k="${k}" title="${esc(qzLabel(k))}${e.tries ? ' · ' + e.tries + (e.tries === 1 ? ' attempt' : ' attempts') : ''}${e.ovr ? ' · ✎ changed by hand' : missed ? ' · closed, never taken' : ''}">${txt}${e.ovr ? '<sup>✎</sup>' : ''}</button></td>`;
+  return `<td><button class="gb-c ${cls}" data-act="gbCell" data-sid="${s.sid}" data-k="${k}" title="${esc(qzLabel(k))}${e.tries ? ' · ' + e.tries + (e.tries === 1 ? ' attempt' : ' attempts') : ''}${e.ovr ? ' · ✎ changed by hand' : missed ? ' · closed, never taken' : ''}">${txt}${e.ovr ? '<sup>✎</sup>' : ''}${flag}</button></td>`;
 }
 function gbModal() {
   const list = students().filter(s => !s.out), chs = Array.from({ length: 38 }, (_, i) => String(i + 1).padStart(2, '0'));
@@ -1900,12 +1915,13 @@ function gbModal() {
     return `<tr><th class="gb-name"><button class="link" data-act="gbStudent" data-sid="${s.sid}">${esc(s.name)}</button></th>
       <td class="gb-sum ${done ? (pass ? 'pass' : 'fail') : ''}"><b>${num(course)}</b></td><td class="gb-sum">${num(gr.counted)}</td>
       <td class="gb-sum gb-last" title="Quizzes ${num(g.quizAvg)} · Exams ${num(g.examAvg)}">${num(gr.coursework)}${g.missed ? `<em class="gb-miss" title="${g.missed} closed without being taken (0)">${g.missed} missed</em>` : ''}</td>
-      ${[1, 2, 3, 4, 5].map(m => `<td><span class="gb-c none" title="Module ${m} Exam (Phase 3 Step 4)">${num((((S.qzScores || {})[s.sid] || {}).exams || {})[m]?.best)}</span></td>`).join('')}
+      ${[1, 2, 3, 4, 5].map(m => gbCell(s, 'exam-' + m)).join('')}
       ${gbCell(s, 'pharm')}${gbCell(s, 'ride')}${chs.map(k => gbCell(s, k)).join('')}</tr>`;
   }).join('');
   return `<div class="overlay" data-act="gbClose"><div class="modal gb-modal" data-stop>
     <div class="modal-head"><h2>Gradebook <span class="muted small">${esc(cname(S.cohortKey))}</span></h2>
-      <span class="gb-head-r"><span class="muted small">${sync ? `Sheet updated ${esc(when(sync.at))}${sync.by && sync.by !== 'nightly' ? ' by ' + esc(sync.by) : ' (nightly)'}` : 'Sheet not updated yet'}</span>
+      <span class="gb-head-r"><button class="btn small" data-act="gbEvals" title="What students said about each module (anonymous)">Module evaluations <span class="muted">(${(S.moduleEvals || []).length})</span></button>
+      <span class="muted small">${sync ? `Sheet updated ${esc(when(sync.at))}${sync.by && sync.by !== 'nightly' ? ' by ' + esc(sync.by) : ' (nightly)'}` : 'Sheet not updated yet'}</span>
       <button class="btn small" data-act="gbSync" ${S.gb.syncing ? 'disabled' : ''}>${S.gb.syncing ? 'Updating…' : 'Sync now'}</button></span>
       <button class="x big" data-act="gbClose" aria-label="Close">×</button></div>
     <div class="modal-body">
@@ -1924,17 +1940,81 @@ function gbDetailModal() {
   return `<div class="overlay gb-top" data-act="gbCellClose"><div class="modal small-modal gbd" data-stop>
     <div class="modal-head"><h2>${esc(qzLabel(c.k))} <span class="muted small">${nmH(s.name)}</span></h2><button class="x big" data-act="gbCellClose" aria-label="Close">×</button></div>
     <div class="modal-body pad-top">
-      <p class="gbd-now">Grade that counts: <b>${e.v == null ? (gbClosed(c.k, c.sid) ? '0 (closed, never taken)' : 'not taken yet') : gradeNum(e.v) + '%'}</b>
+      <p class="gbd-now">Grade that counts: <b>${e.v == null ? (e.open ? 'in progress' : e.retake !== 'unlocked' && gbClosed(c.k, c.sid) ? '0 (closed, never taken)' : 'not taken yet') : gradeNum(e.v) + '%'}</b>
         ${e.ovr ? `<span class="gbd-ovr">changed by hand${e.best != null ? ` (their best was ${gradeNum(e.best)}%)` : ''} · ${esc(e.ovr.by || '')} ${e.ovr.at ? esc(when(e.ovr.at)) : ''}${e.ovr.note ? ` · “${esc(e.ovr.note)}”` : ''}</span>` : ''}</p>
       <h3 class="gbd-h">Attempts</h3>
       ${att === undefined ? '<p class="muted small">Loading…</p>' : !att.length ? '<p class="muted small">No attempts yet.</p>'
-        : `<ol class="gbd-list">${att.map(a => `<li><span>${esc(when(a.startedAt))}</span><b>${a.submittedAt ? gradeNum(a.pct) + '%' : '<span class="muted">not turned in</span>'}</b>
-            <span class="muted small">${a.submittedAt ? `${a.score}/${a.total} · ${mins(a.seconds)}${a.timeUp ? ' · time ran out' : ''}${a.regradedAt ? ' · regraded' : ''}` : ''}</span></li>`).join('')}</ol>`}
+        : `<ol class="gbd-list">${att.map(a => `<li><span>${esc(when(a.startedAt))}</span><b>${a.submittedAt ? gradeNum(a.pct) + '%' : a.kind === 'exam' && a.endsAt > Date.now() ? 'in progress' : '<span class="muted">not turned in</span>'}</b>
+            <span class="muted small">${a.submittedAt ? `${a.score}/${a.total} · ${mins(a.seconds)}${a.timeUp ? ' · time ran out' : ''}${a.late ? ' · last autosave scored' : ''}${a.retake ? ' · retake' : ''}${a.regradedAt ? ' · regraded' : ''}${(a.flags || []).length ? ` · <span class="gb-flag new">⚑ ${a.flags.length}</span>` : ''}`
+              : a.kind === 'exam' && a.endsAt > Date.now() ? `ends ${esc(new Date(a.endsAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }))}${a.device ? '' : ' · released: the next device to open it takes over'}` : ''}</span>
+            ${a.kind === 'exam' && !a.submittedAt && a.endsAt > Date.now() && a.device ? `<button class="link" data-act="gbRelease" data-id="${a.id}" title="Use when the exam is stuck on a device (a dead laptop): the next device they open it on takes it over, same timer, saved answers">Release device</button>` : ''}</li>`).join('')}</ol>`}
+      ${gbExam(c.k) ? gbExamExtras(c, s, e, att) : ''}
       <h3 class="gbd-h">Change it by hand</h3>
       <div class="gbd-form"><input id="${dk('v')}" data-draft="${dk('v')}" inputmode="decimal" placeholder="Grade (0–100)" value="${esc(S.drafts[dk('v')] ?? '')}">
         <input id="${dk('n')}" data-draft="${dk('n')}" placeholder="Why (required)" value="${esc(S.drafts[dk('n')] ?? '')}">
         <button class="btn small primary" data-act="gbOvrSave">Save</button>${e.ovr ? '<button class="link" data-act="gbOvrDel">Remove (go back to their best)</button>' : ''}</div>
-      ${c.log && c.log.length ? `<h3 class="gbd-h">Changes</h3><ul class="gbd-log">${c.log.map(l => `<li>${esc(when(l.at))} · ${esc(l.by || '')}: ${l.kind === 'regrade' ? 'regraded after an answer fix' : l.kind === 'override removed' ? 'removed the change' : 'changed by hand'} ${l.before == null ? '–' : gradeNum(l.before)} → ${l.after == null ? '–' : gradeNum(l.after)}${l.note ? ` · “${esc(l.note)}”` : ''}</li>`).join('')}</ul>` : ''}
+      ${c.log && c.log.length ? `<h3 class="gbd-h">Changes</h3><ul class="gbd-log">${c.log.map(l => `<li>${esc(when(l.at))} · ${esc(l.by || '')}: ${/^retake/.test(l.kind) ? (l.kind === 'retake unlocked' ? 'allowed one retake' : 'took the retake back') : `${l.kind === 'regrade' ? 'regraded after an answer fix' : l.kind === 'override removed' ? 'removed the change' : 'changed by hand'} ${l.before == null ? '–' : gradeNum(l.before)} → ${l.after == null ? '–' : gradeNum(l.after)}`}${l.note ? ` · “${esc(l.note)}”` : ''}</li>`).join('')}</ul>` : ''}
+    </div></div></div>`;
+}
+// Module exams: flags to review (Confirm / Clear, with what happened during the exam) and the one retake.
+const GB_EVENT = { left: 'left the exam screen', back: 'came back', fsExit: 'left full screen', fsBack: 'back in full screen', noFs: 'full screen not available',
+  copy: 'tried to copy', paste: 'tried to paste', menu: 'right-clicked', shot: 'screenshot keys', small: 'window small / split', untrusted: 'fake click or key press' };
+function gbExamExtras(c, s, e, att) {
+  const flags = gbFlags(c.sid, c.k), byId = Object.fromEntries((att || []).map(a => [a.id, a]));
+  const day = ms => new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const clock = ms => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+  const fl = flags.map(f => {
+    const a = byId[f.id] || {}, ev = (a.events || []).filter(x => GB_EVENT[x.t]), dk = 'gbf-' + f.id;
+    const st = f.status === 'confirmed' ? `<span class="gbf-st conf">Confirmed</span>` : f.status === 'cleared' ? `<span class="gbf-st clr">Cleared</span>` : `<span class="gbf-st new">Not reviewed</span>`;
+    return `<div class="gbf ${f.status || 'new'}"><div class="gbf-top"><b>${esc(day(f.at))} · ${gradeNum(f.pct)}%${f.retake ? ' (retake)' : ''}</b>${st}</div>
+      <ul class="gbf-list">${(f.flags || []).map(x => `<li>⚑ ${esc(x.text)}</li>`).join('')}</ul>
+      ${ev.length ? `<details class="gbf-ev"><summary>What happened during the exam (${ev.length})</summary><ol>${ev.map(x => `<li><span>${esc(clock(x.at))}</span> ${esc(GB_EVENT[x.t])}${x.s != null ? ` · ${x.s >= 60 ? Math.floor(x.s / 60) + ' min ' + (x.s % 60) + ' s' : x.s + ' s'}` : ''}${x.d ? ` · ${esc(x.d)}` : ''}</li>`).join('')}</ol></details>` : ''}
+      ${a.input ? `<p class="muted small gbf-in">Input: ${a.input.moves || 0} mouse moves · ${a.input.touches || 0} touches · ${a.input.keys || 0} key presses · ${a.input.clicks || 0} clicks${a.input.untrusted ? ` · <b>${a.input.untrusted} fake</b>` : ''}</p>` : ''}
+      ${f.reviewedBy ? `<p class="muted small">${f.status === 'confirmed' ? 'Confirmed' : 'Cleared'} by ${esc(f.reviewedBy)} ${f.reviewedAt ? esc(day(f.reviewedAt)) : ''}${f.reviewNote ? ` · “${esc(f.reviewNote)}”` : ''}</p>` : ''}
+      <div class="gbd-form gbf-form"><input id="${dk}" data-draft="${dk}" placeholder="Note (optional)" value="${esc(S.drafts[dk] ?? '')}">
+        ${f.status !== 'confirmed' ? `<button class="btn small gbf-conf" data-act="gbFlag" data-id="${f.id}" data-st="confirmed" title="Keep it: it goes on their record">Confirm</button>` : ''}
+        ${f.status !== 'cleared' ? `<button class="btn small" data-act="gbFlag" data-id="${f.id}" data-st="cleared" title="Nothing wrong: kept here as history only">Clear</button>` : ''}</div></div>`;
+  }).join('');
+  const rt = !e.tries ? '' : e.retake === 'unlocked' ? `<p class="gbd-rt">Retake unlocked: waiting for them to take it. <button class="link" data-act="gbRetake" data-on="0">Take it back</button></p>`
+    : e.retake === 'used' ? '<p class="gbd-rt muted">Retake used (the higher score counts).</p>'
+    : `<p class="gbd-rt"><button class="btn small" data-act="gbRetake" data-on="1">Allow one retake</button> <span class="muted small">They can take it once more; the higher score counts.</span></p>`;
+  return `${flags.length ? `<h3 class="gbd-h">Flags <span class="muted small">(the student isn’t told)</span></h3>${fl}` : ''}${rt ? `<h3 class="gbd-h">Retake</h3>${rt}` : ''}`;
+}
+async function gbFlagSet(id, status) {
+  const f = (S.examFlags || []).find(x => x.id === id); if (!f) return;
+  const note = String(S.drafts['gbf-' + id] || '').trim(), upd = { status, reviewedBy: meName(), reviewedAt: Date.now(), reviewNote: note };
+  if (status === 'confirmed' && !f.warnId) {
+    upd.warnId = await Store.add(P('warnings'), { sid: f.sid, date: isoOf(new Date(f.at)), type: 'Exam flag confirmed',
+      note: `Module ${f.module} Exam (${gradeNum(f.pct)}%): ${(f.flags || []).map(x => x.text).join('; ')}${note ? ' · ' + note : ''}`, created: Date.now() });
+  }
+  if (status === 'cleared' && f.warnId) { await Store.del(P('warnings/' + f.warnId)); upd.warnId = null; }
+  await Store.set(P('examFlags/' + id), upd);
+  delete S.drafts['gbf-' + id];
+  toast(status === 'confirmed' ? 'Confirmed: it’s on their record.' : 'Cleared: kept here as history.');
+}
+async function gbRetake(on) {
+  const c = S.gb.cell, s = studentBySid(c.sid), m = c.k.slice(5);
+  await Store.set(P('qzScores/' + c.sid), { exams: { [m]: { retake: on ? 'unlocked' : null } } });
+  await Store.add(P('gradeLog'), { at: Date.now(), by: meName(), sid: c.sid, name: s ? s.name : '', key: c.k, kind: on ? 'retake unlocked' : 'retake taken back', before: null, after: null, note: '' });
+  toast(on ? 'Retake unlocked: it shows on their Course Content now.' : 'Retake taken back.');
+  gbCellOpen(c.sid, c.k);
+}
+async function gbRelease(id) {
+  if (!confirm('Release this exam from the device it’s on? The next device they open it on takes it over (same timer, their saved answers).')) return;
+  await Store.set(P('qzAttempts/' + id), { device: null });
+  toast('Released: they can open it on another device now.');
+  gbCellOpen(S.gb.cell.sid, S.gb.cell.k);
+}
+// Module evaluations (anonymous: no names, the day only), by module.
+function gbEvalsModal() {
+  const all = S.moduleEvals || [], m = S.gb.evals || '1', list = all.filter(x => String(x.module) === m).sort((a, b) => String(b.day || '').localeCompare(String(a.day || '')));
+  const tab = n => { const k = String(n), cnt = all.filter(x => String(x.module) === k).length; return `<button class="${m === k ? 'on' : ''}" data-act="gbEvals" data-m="${k}">Module ${k} <span class="muted">(${cnt})</span></button>`; };
+  return `<div class="overlay gb-top" data-act="gbEvalsClose"><div class="modal gbe" data-stop>
+    <div class="modal-head"><h2>Module evaluations <span class="muted small">${esc(cname(S.cohortKey))} · anonymous</span></h2><button class="x big" data-act="gbEvalsClose" aria-label="Close">×</button></div>
+    <div class="modal-body pad-top"><div class="seg gbe-tabs">${[1, 2, 3, 4, 5].map(tab).join('')}</div>
+      ${list.length ? list.map(x => `<div class="gbe-card"><p class="muted small">${x.day ? esc(monthDay(x.day)) : ''}</p>
+        <p><b>Strongest presentation:</b> ${esc(x.strong || '')}</p><p><b>Weakest, and what could be better:</b> ${esc(x.weak || '')}</p>
+        ${x.other ? `<p><b>Other comments:</b> ${esc(x.other)}</p>` : ''}</div>`).join('') : '<p class="muted">None yet. Students fill it out before their first try at this module’s exam.</p>'}
     </div></div></div>`;
 }
 async function gbCellOpen(sid, k) {
@@ -1973,6 +2053,11 @@ async function gbAct(a, d) {
     case 'gbCellClose': S.gb.cell = null; render(); return true;
     case 'gbOvrSave': await gbOvrSave(false); return true;
     case 'gbOvrDel': await gbOvrSave(true); return true;
+    case 'gbFlag': await gbFlagSet(d.id, d.st); return true;
+    case 'gbRetake': await gbRetake(d.on === '1'); return true;
+    case 'gbRelease': await gbRelease(d.id); return true;
+    case 'gbEvals': S.gb.evals = d.m || '1'; render(); return true;
+    case 'gbEvalsClose': S.gb.evals = null; render(); return true;
     case 'gbStudent': S.gb = null; S.open = d.sid; S.openPart = null; S.spTab = 'course'; render(); return true;
     case 'gbSync': {
       S.gb.syncing = true; render();
