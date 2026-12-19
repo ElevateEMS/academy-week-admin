@@ -2636,6 +2636,12 @@ table.roster thead [data-tip]:hover::after { content: attr(data-tip); position: 
 .roster-main td.col-email { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 .roster-main td.col-email .copy-line > span:first-child { display: inline-block; max-width: 190px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 .enroll-chip { display: inline-flex; align-items: center; gap: 6px; }
+/* Students page top bar: Enrollment (outline) and Gradebook (navy) are soft rectangles, the same height and corners as
+   the Roster / In-Person switch between them (v716; every other button stays a pill). */
+.stu-top .enroll-chip, .stu-top .gb-btn { height: 34px; box-sizing: border-box; border-radius: 10px; padding: 0 14px; font-size: 14px; }
+.stu-top .enroll-chip:not(.on):hover { border-color: var(--taupe); }
+.stu-top .gb-btn { background: var(--taupe-dark); border-color: var(--taupe-dark); color: #fff; font-weight: 500; }
+.stu-top .gb-btn:hover { background: var(--ink); border-color: var(--ink); }
 .late-dot { width: 7px; height: 7px; border-radius: 50%; background: #c9695e; display: inline-block; }
 /* Which side you're on, by Admin: the other side fades (Admin page → ‹ cohort › faded; a cohort's pages → Admin faded).
    Staff and Test Bank: both full. Hovering a faded one brings it back. */
