@@ -1958,13 +1958,15 @@ function gbDetailModal() {
 }
 // Module exams: flags to review (Confirm / Clear, with what happened during the exam) and the one retake.
 const GB_EVENT = { left: 'left the exam screen', back: 'came back', fsExit: 'left full screen', fsBack: 'back in full screen', noFs: 'full screen not available',
-  copy: 'tried to copy', paste: 'tried to paste', menu: 'right-clicked', shot: 'screenshot keys', small: 'window small / split', untrusted: 'fake click or key press' };
+  copy: 'tried to copy', paste: 'tried to paste', menu: 'right-clicked', shot: 'screenshot keys', small: 'window small / split', untrusted: 'fake click or key press',
+  other: 'Student Portal opened on another device', resume: 'reopened the exam on the same device', takeover: 'continued on another device (released by staff)' };
 function gbExamExtras(c, s, e, att) {
   const flags = gbFlags(c.sid, c.k), byId = Object.fromEntries((att || []).map(a => [a.id, a]));
   const day = ms => new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   const clock = ms => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
   const fl = flags.map(f => {
-    const a = byId[f.id] || {}, ev = (a.events || []).filter(x => GB_EVENT[x.t]), dk = 'gbf-' + f.id;
+    const a = byId[f.id] || {}, dk = 'gbf-' + f.id; // (the page's events + what the server noted: other devices, reopen / takeover)
+    const ev = [...(a.events || []), ...(a.others || []).map(o => ({ t: 'other', at: o.at })), ...(a.resumes || [])].filter(x => GB_EVENT[x.t]).sort((x, y) => (x.at || 0) - (y.at || 0));
     const st = f.status === 'confirmed' ? `<span class="gbf-st conf">Confirmed</span>` : f.status === 'cleared' ? `<span class="gbf-st clr">Cleared</span>` : `<span class="gbf-st new">Not reviewed</span>`;
     return `<div class="gbf ${f.status || 'new'}"><div class="gbf-top"><b>${esc(day(f.at))} · ${gradeNum(f.pct)}%${f.retake ? ' (retake)' : ''}</b>${st}</div>
       <ul class="gbf-list">${(f.flags || []).map(x => `<li>⚑ ${esc(x.text)}</li>`).join('')}</ul>
@@ -2006,8 +2008,9 @@ async function gbRetake(on, more) {
   gbCellOpen(c.sid, c.k);
 }
 async function gbRelease(id) {
-  if (!confirm('Release this exam from the device it’s on? The next device they open it on takes it over (same timer, their saved answers).')) return;
-  await Store.set(P('qzAttempts/' + id), { device: null });
+  if (!confirm('Release this exam from the device it’s on? That device gets signed out, and the next device they open it on takes it over (same timer, their saved answers).')) return;
+  const a = ((S.gb.cell || {}).attempts || []).find(x => x.id === id) || {};
+  await Store.set(P('qzAttempts/' + id), { device: null, released: { from: a.device || '', at: Date.now(), by: meName() } }); // (the quiz server signs that device out)
   toast('Released: they can open it on another device now.');
   gbCellOpen(S.gb.cell.sid, S.gb.cell.k);
 }
