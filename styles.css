@@ -3724,6 +3724,7 @@ table.gb .gb-name { position: sticky; left: 0; z-index: 1; background: var(--pap
 table.gb thead .gb-name { z-index: 3; }
 table.gb .gb-name .link { font-weight: 600; text-align: left; }
 table.gb td.gb-sum { padding: 6px 10px; background: rgba(0,0,0,.02); }
+table.gb .gb-last { border-right: 3px solid var(--line); } /* (Course · Final · Pre-final | the details) */
 table.gb td.gb-sum.pass b { color: var(--sage, #4f7d5c); }
 table.gb td.gb-sum.fail b { color: #b42318; }
 .gb-miss { display: block; font-style: normal; font-size: 10.5px; color: #b42318; }

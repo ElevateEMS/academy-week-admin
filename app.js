@@ -1888,7 +1888,7 @@ function gbCell(s, k) {
   const e = gbEff(s.sid, k), pass = /^\d+$/.test(k) ? PASS_MARK : gbPass(k);
   const missed = e.v == null && gbClosed(k, s.sid);
   const txt = e.v != null ? gradeNum(e.v) : missed ? '0' : '–', cls = e.v != null ? (e.v < pass ? 'low' : 'ok') : missed ? 'miss' : '';
-  return `<td><button class="gb-c ${cls}" data-act="gbCell" data-sid="${s.sid}" data-k="${k}" title="${esc(qzLabel(k))}${e.tries ? ' · ' + e.tries + (e.tries === 1 ? ' attempt' : ' attempts') : ''}${e.ovr ? ' · changed by hand' : missed ? ' · closed, never taken' : ''}">${txt}${e.ovr ? '<sup>✎</sup>' : ''}</button></td>`;
+  return `<td><button class="gb-c ${cls}" data-act="gbCell" data-sid="${s.sid}" data-k="${k}" title="${esc(qzLabel(k))}${e.tries ? ' · ' + e.tries + (e.tries === 1 ? ' attempt' : ' attempts') : ''}${e.ovr ? ' · ✎ changed by hand' : missed ? ' · closed, never taken' : ''}">${txt}${e.ovr ? '<sup>✎</sup>' : ''}</button></td>`;
 }
 function gbModal() {
   const list = students().filter(s => !s.out), chs = Array.from({ length: 38 }, (_, i) => String(i + 1).padStart(2, '0'));
@@ -1898,8 +1898,8 @@ function gbModal() {
     const gr = gradeOf(s), g = (S.grades || {})[s.sid] || {}, course = gr.counted != null ? gr.total : null;
     const done = course != null, pass = done && course >= PASS_MARK && gr.counted >= PASS_MARK;
     return `<tr><th class="gb-name"><button class="link" data-act="gbStudent" data-sid="${s.sid}">${esc(s.name)}</button></th>
-      <td class="gb-sum ${done ? (pass ? 'pass' : 'fail') : ''}"><b>${num(course)}</b></td><td class="gb-sum">${num(gr.counted)}</td><td class="gb-sum">${num(gr.coursework)}</td>
-      <td class="gb-sum">${num(g.quizAvg)}${g.missed ? `<em class="gb-miss" title="${g.missed} closed without being taken (0)">${g.missed} missed</em>` : ''}</td><td class="gb-sum">${num(g.examAvg)}</td>
+      <td class="gb-sum ${done ? (pass ? 'pass' : 'fail') : ''}"><b>${num(course)}</b></td><td class="gb-sum">${num(gr.counted)}</td>
+      <td class="gb-sum gb-last" title="Quizzes ${num(g.quizAvg)} · Exams ${num(g.examAvg)}">${num(gr.coursework)}${g.missed ? `<em class="gb-miss" title="${g.missed} closed without being taken (0)">${g.missed} missed</em>` : ''}</td>
       ${[1, 2, 3, 4, 5].map(m => `<td><span class="gb-c none" title="Module ${m} Exam (Phase 3 Step 4)">${num((((S.qzScores || {})[s.sid] || {}).exams || {})[m]?.best)}</span></td>`).join('')}
       ${gbCell(s, 'pharm')}${gbCell(s, 'ride')}${chs.map(k => gbCell(s, k)).join('')}</tr>`;
   }).join('');
@@ -1909,8 +1909,7 @@ function gbModal() {
       <button class="btn small" data-act="gbSync" ${S.gb.syncing ? 'disabled' : ''}>${S.gb.syncing ? 'Updating…' : 'Sync now'}</button></span>
       <button class="x big" data-act="gbClose" aria-label="Close">×</button></div>
     <div class="modal-body">
-      <p class="muted small gb-note">Quizzes 20% · module exams 50% · final exam 30%. Passing: course grade ${PASS_MARK}+ and final exam ${PASS_MARK}+. A quiz that closed without being taken counts 0. ✎ = changed by hand. Click a grade to see the attempts or change it.</p>
-      <div class="gb-wrap" data-keep-scroll="gb"><table class="gb"><thead><tr><th class="gb-name">Student</th><th>Course</th><th>Final</th><th>Pre-final</th><th>Quizzes</th><th>Exams</th>
+      <div class="gb-wrap" data-keep-scroll="gb"><table class="gb"><thead><tr><th class="gb-name">Student</th><th>Course</th><th>Final</th><th class="gb-last">Pre-final</th>
         ${[1, 2, 3, 4, 5].map(m => `<th>M${m}<br>Exam</th>`).join('')}<th>Pharm</th><th>Clin.<br>Ready</th>${chs.map(k => `<th>Ch<br>${Number(k)}</th>`).join('')}</tr></thead>
         <tbody>${rows || '<tr><td colspan="50" class="muted">No students yet.</td></tr>'}</tbody></table></div>
     </div></div></div>`;
