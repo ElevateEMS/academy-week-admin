@@ -1808,12 +1808,11 @@ const SKILL_VIDEOS = [
   ['ZpEXOuHQ3kg', 'Spinal Immobilization - Backboard', 28], ['AbJSE6W26eQ', 'Sling & Swath', 31], ['OqewLlgGySk', 'Splinting the Upper Extremity', 31],
   ['FOvqFnYsnuo', 'Splinting the Lower Extremity', 31], ['gme4wyrtQis', 'Traction Splint', 31]];
 const svPortalClass = () => isTestCohort(S.cohortKey) || (isIsoDate(cohortInfo().firstDay) && cohortInfo().firstDay >= '2027-01-01');
-function svLoad(sid, again) {
-  const k = S.cohortKey + '|' + sid, box = S.svDocs || (S.svDocs = {});
-  if (k in box && !again) return box[k];
-  box[k] = undefined;
-  Store.get(P('skillVideos/' + sid)).then(d => { box[k] = d || {}; render(); }).catch(() => { box[k] = { failed: true }; render(); });
-  return undefined;
+// Listened to live (the server's copy, not this computer's saved one), so it updates while the page is open.
+function svLoad(sid) {
+  const k = S.cohortKey + '|' + sid, box = S.svDocs || (S.svDocs = {}), subs = S.svSubs || (S.svSubs = {});
+  if (!subs[k]) subs[k] = Store.watch(P('skillVideos/' + sid), d => { box[k] = d || {}; render(); });
+  return box[k];
 }
 function svCard(s) {
   if (!svPortalClass()) return '';
@@ -1828,7 +1827,7 @@ function svCard(s) {
     return `<li class="${x && x.done ? 'done' : ''}"><span>${esc(title)} <span class="muted small">Ch ${ch}</span></span><span class="sv-st">${st}${x ? ` <span class="muted small">· ${Math.round((x.secs || 0) / 60)} min played</span>` : ''}</span></li>`;
   }).join('');
   return `<section class="sp-card sp-wide svc"><h3>Skills videos <span class="muted small">${d === undefined ? 'loading…' : d.failed ? 'couldn’t load' : `${done} of ${SKILL_VIDEOS.length} watched`}</span>
-      <button class="eye" data-act="svReload" data-sid="${s.sid}" title="Check again" aria-label="Check again">↻</button></h3>
+</h3>
     <p class="muted small">Watched in the Student Portal. Only time the video actually played counts (skipping ahead doesn’t); 90% = watched.</p>
     <ul class="svc-list">${rows}</ul></section>`;
 }
@@ -5367,7 +5366,6 @@ async function act(a, el = {}, e) {
       case 'qzxOpen': S.qzxEd = d.sid; render(); break;
       case 'qzxCancel': S.qzxEd = null; render(); break;
       case 'qzxSave': await qzxSave(d.sid); break;
-      case 'svReload': svLoad(d.sid, true); render(); break;
       case 'qzxDel': await Store.set(P('students/' + d.sid), { qzExt: { [d.k]: null } }); render(); toast('Extension removed.'); break;
       case 'revReload': revLoad(true); render(); break;
       case 'revAttend': { // a past review session: Completed (ticks roster AE) / Didn't attend / Undo
