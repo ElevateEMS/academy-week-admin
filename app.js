@@ -1042,6 +1042,7 @@ function shell() {
   ${S.gb && S.gb.cell ? gbDetailModal() : ''}
   ${S.gb && S.gb.evals ? gbEvalsModal() : ''}
   ${S.gb && S.gb.brk ? gbBrkModal() : ''}
+  ${S.gb && S.gb.credit ? gbCreditModal() : ''}
   ${S.tbRegrade ? tbRegradeModal() : ''}
   ${S.newCohort ? newCohortModal() : ''}
   ${emailModals()}
@@ -1958,10 +1959,10 @@ function gbDetailModal() {
       <div class="gbd-form"><input id="${dk('v')}" data-draft="${dk('v')}" inputmode="decimal" placeholder="Grade (0–100)" value="${esc(S.drafts[dk('v')] ?? '')}">
         <input id="${dk('n')}" data-draft="${dk('n')}" placeholder="Why (required)" value="${esc(S.drafts[dk('n')] ?? '')}">
         <button class="btn small primary" data-act="gbOvrSave">Save</button>${e.ovr ? '<button class="link" data-act="gbOvrDel">Remove (go back to their best)</button>' : ''}</div>
-      ${c.log && c.log.length ? `<h3 class="gbd-h">Changes</h3><ul class="gbd-log">${c.log.map(l => `<li>${esc(when(l.at))} · ${esc(l.by || '')}: ${/^retake/.test(l.kind) ? (l.kind === 'retake unlocked' ? 'allowed one retake' : l.kind === 'retake another try' ? 'allowed another try' : 'took the retake back') : `${l.kind === 'regrade' ? 'regraded after an answer fix' : l.kind === 'override removed' ? 'removed the change' : 'changed by hand'} ${l.before == null ? '–' : gradeNum(l.before)} → ${l.after == null ? '–' : gradeNum(l.after)}`}${l.note ? ` · “${esc(l.note)}”` : ''}</li>`).join('')}</ul>` : ''}
+      ${c.log && c.log.length ? `<h3 class="gbd-h">Changes</h3><ul class="gbd-log">${c.log.map(l => `<li>${esc(when(l.at))} · ${esc(l.by || '')}: ${l.kind === 'credit' ? `gave credit on a question ${l.before == null ? '–' : gradeNum(l.before)} → ${l.after == null ? '–' : gradeNum(l.after)}` : /^retake/.test(l.kind) ? (l.kind === 'retake unlocked' ? 'allowed one retake' : l.kind === 'retake another try' ? 'allowed another try' : 'took the retake back') : `${l.kind === 'regrade' ? 'regraded after an answer fix' : l.kind === 'override removed' ? 'removed the change' : 'changed by hand'} ${l.before == null ? '–' : gradeNum(l.before)} → ${l.after == null ? '–' : gradeNum(l.after)}`}${l.note ? ` · “${esc(l.note)}”` : ''}</li>`).join('')}</ul>` : ''}
     </div>`;
   const ok = a && a.submittedAt ? Object.fromEntries((a.results || []).map(r => [r.id, r])) : {};
-  const grid = a && a.submittedAt ? `<div class="gbr-grid">${(a.qids || []).map((id, i) => `<button class="${ok[id] && ok[id].ok ? 'ok' : 'no'}" data-act="gbJump" data-n="${i + 1}" title="Question ${i + 1}: ${ok[id] && ok[id].ok ? 'correct' : 'incorrect'}">${i + 1}</button>`).join('')}</div>` : '';
+  const grid = a && a.submittedAt ? `<div class="gbr-grid">${(a.qids || []).map((id, i) => `<button class="${ok[id] && ok[id].ok ? 'ok' : 'no'} ${ok[id] && ok[id].credit ? 'cr' : ''}" data-act="gbJump" data-n="${i + 1}" title="Question ${i + 1}: ${ok[id] && ok[id].credit ? 'credit given' : ok[id] && ok[id].ok ? 'correct' : 'incorrect'}">${i + 1}</button>`).join('')}</div>` : '';
   const mins = x => { x = Math.round(x || 0); return x >= 60 ? Math.floor(x / 60) + ' min ' + (x % 60) + ' s' : x + ' s'; };
   const head = a ? `<table class="gbr-info"><tr><th>Started</th><td>${esc(when(a.startedAt))}</td></tr>
       ${a.submittedAt ? `<tr><th>Completed</th><td>${esc(when(a.submittedAt))}${a.timeUp ? ' <span class="muted small">· time ran out</span>' : ''}${a.late ? ' <span class="muted small">· last autosave scored</span>' : ''}</td></tr>
@@ -1970,7 +1971,7 @@ function gbDetailModal() {
   const body = att === undefined ? '<p class="muted">Loading…</p>' : !att.length ? '<p class="muted">No attempts yet.</p>'
     : !a.submittedAt ? '<p class="muted small">The questions show here once it’s turned in.</p>'
     : !tb().chIn ? '<p class="muted">Loading the questions…</p>'
-    : (a.qids || []).map((id, i) => gbReviewQ(id, i + 1, (a.answers || {})[id], ok[id], (a.times || {})[id], (a.decoys || {})[id])).join('');
+    : (a.qids || []).map((id, i) => gbReviewQ(id, i + 1, (a.answers || {})[id], ok[id], (a.times || {})[id], (a.decoys || {})[id], a.id)).join('');
   return `<div class="overlay gb-top" data-act="gbCellClose"><div class="modal gbd gbr" data-stop>
     <div class="modal-head"><h2>${esc(qzLabel(c.k))} <span class="muted small">${nmH(s.name)}</span></h2><button class="x big" data-act="gbCellClose" aria-label="Close">×</button></div>
     <div class="modal-body pad-top" data-keep-scroll="gbr"><div class="gbr-wrap">
@@ -1979,8 +1980,12 @@ function gbDetailModal() {
     </div></div></div></div>`;
 }
 // One question as the student answered it. v = their answer; r = { ok, trap }; decoy = the hidden trap choice (exams).
-function gbReviewQ(id, n, v, r, secs, decoy) {
+function gbReviewQ(id, n, v, r, secs, decoy, aid) {
   const q = tbQ(id), cid = id.split('-')[0];
+  const cr = r && r.credit, when = ms => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const status = cr ? '<span class="ok">Credit given</span>' : `<span class="${r && r.ok ? 'ok' : 'no'}">${r && r.ok ? 'Correct' : 'Incorrect'}</span>`;
+  const credBtn = r && !r.ok && aid ? `<button class="btn tiny gbc-btn" data-act="gbCredit" data-q="${id}" data-aid="${aid}">Give credit</button>` : '';
+  const credLine = cr ? `<p class="gbr-cred">Credit given by ${esc(cr.by || '')} · ${esc(when(cr.at))}${cr.note ? ` · “${esc(cr.note)}”` : ''}</p>` : '';
   if (!q) return `<div class="gbr-q" id="gbr-q-${n}"><div class="gbr-qn"><b>Question ${n}</b><span class="${r && r.ok ? 'ok' : 'no'}">${r && r.ok ? 'Correct' : 'Incorrect'}</span></div><div class="gbr-qb muted">This question was deleted from the Test Bank.</div></div>`;
   const right = new Set(q.correct || []), mine = Array.isArray(v) ? v : v == null ? [] : [v];
   const trap = !!(r && r.trap) || (decoy && mine.includes(decoy.i));
@@ -1988,15 +1993,15 @@ function gbReviewQ(id, n, v, r, secs, decoy) {
   if (q.type === 'drag' || q.type === 'dropdown') {
     const gap = (q.gaps || []), fill = j => j == null ? '—' : esc(tbPlain(q.choices[j] || ''));
     const stem = tbImgs(q.stem).replace(/\{\{(\d+)\}\}/g, (m, b) => { b = Number(b); const good = mine[b] === gap[b]; return `<span class="gbr-blank ${mine[b] == null ? '' : good ? 'ok' : 'no'}">${fill(mine[b])}</span>`; });
-    return `<div class="gbr-q" id="gbr-q-${n}"><div class="gbr-qn"><b>Question ${n}</b><span class="${r && r.ok ? 'ok' : 'no'}">${r && r.ok ? 'Correct' : 'Incorrect'}</span>${secs != null ? `<span class="muted small">${secs} s</span>` : ''}<button class="link small" data-act="gbEditQ" data-q="${id}">Edit question</button></div>
-      <div class="gbr-qb"><div class="gbr-stem">${stem}</div>${r && r.ok ? '' : `<p class="gbr-right">Right answer: ${gap.map((j, b) => (gap.length > 1 ? (b + 1) + ': ' : '') + fill(j)).join(' · ')}</p>`}</div>
+    return `<div class="gbr-q" id="gbr-q-${n}"><div class="gbr-qn"><b>Question ${n}</b>${status}${secs != null ? `<span class="muted small">${secs} s</span>` : ''}<button class="link small" data-act="gbEditQ" data-q="${id}">Edit question</button>${credBtn}</div>
+      <div class="gbr-qb"><div class="gbr-stem">${stem}</div>${r && r.ok && !cr ? '' : `<p class="gbr-right">Right answer: ${gap.map((j, b) => (gap.length > 1 ? (b + 1) + ': ' : '') + fill(j)).join(' · ')}</p>`}${credLine}</div>
       ${q.ref ? `<div class="gbr-ref">${esc(q.ref)}</div>` : ''}</div>`;
   }
   choices = (q.choices || []).map((ch, j) => { const isR = right.has(j), pick = mine.includes(j);
     return `<li class="${isR ? 'is-right' : pick ? 'is-wrong' : ''}"><span class="gbr-dot ${pick ? 'on' : ''}"></span><span class="gbr-l">${String.fromCharCode(65 + j)}.</span><span>${tbImgs(ch)}</span>${isR ? '<span class="gbr-ck">✓</span>' : pick ? '<span class="gbr-x">✗</span>' : ''}</li>`; }).join('');
-  return `<div class="gbr-q" id="gbr-q-${n}"><div class="gbr-qn"><b>Question ${n}</b><span class="${r && r.ok ? 'ok' : 'no'}">${r && r.ok ? 'Correct' : !mine.length ? 'Not answered' : 'Incorrect'}</span>${secs != null ? `<span class="muted small">${secs} s</span>` : ''}<button class="link small" data-act="gbEditQ" data-q="${id}">Edit question</button></div>
+  return `<div class="gbr-q" id="gbr-q-${n}"><div class="gbr-qn"><b>Question ${n}</b>${cr ? status : `<span class="${r && r.ok ? 'ok' : 'no'}">${r && r.ok ? 'Correct' : !mine.length ? 'Not answered' : 'Incorrect'}</span>`}${secs != null ? `<span class="muted small">${secs} s</span>` : ''}<button class="link small" data-act="gbEditQ" data-q="${id}">Edit question</button>${credBtn}</div>
     <div class="gbr-qb"><div class="gbr-stem">${tbImgs(q.stem)}</div>${q.type === 'multi' ? '<p class="muted small">Select all that apply.</p>' : ''}<ul class="gbr-ch">${choices}</ul>
-      ${trap ? '<p class="gbr-trap">⚑ Picked the hidden trap answer (invisible on screen)</p>' : ''}</div>
+      ${trap ? '<p class="gbr-trap">⚑ Picked the hidden trap answer (invisible on screen)</p>' : ''}${credLine}</div>
     ${q.ref || right.size ? `<div class="gbr-ref">${q.ref ? esc(q.ref) + '<br>' : ''}The correct answer is: ${esc([...right].map(j => tbPlain(q.choices[j] || '')).join(' / '))}</div>` : ''}</div>`;
 }
 // Edit question: the Test Bank, that chapter, searched to that question.
@@ -2006,6 +2011,76 @@ function gbEditQ(id) {
   t.ch = cid; pref('tbCh', cid); t.tab = 'all'; t.flt = 'all'; t.edit = t.ask = t.pick = null;
   t.q = q ? tbPlain(q.stem).slice(0, 50) : '';
   render(); window.scrollTo(0, 0);
+}
+
+/* ---------- Give credit on a missed question (v723) ----------
+   From a student's review (a missed question's Give credit) or the class breakdown (Give everyone credit):
+   one = this attempt only; class = every turned-in attempt in this class that missed it; bank = fix the Test Bank's right
+   answer for every class now and later (accept this answer too, or replace it), which then offers the usual regrade
+   (tbRegradeScan). Credit sets results[i] = { ok: true, credit: { by, at, note } }, re-adds score / pct, the student's best
+   (qzScores quizzes[k] or exams[N]) and a gradeLog line. Retakes are graded normally; a later regrade keeps credits. */
+function gbCreditModal() {
+  const cr = S.gb.credit, q = tbQ(cr.qid), s = cr.sid ? studentBySid(cr.sid) : null;
+  const mcLike = q && (q.type === 'mc' || q.type === 'tf'), right = new Set((q && q.correct) || []);
+  const wrong = mcLike ? (q.choices || []).map((c, j) => j).filter(j => !right.has(j)) : [];
+  const pick = S.drafts['gbc-choice'] != null && S.drafts['gbc-choice'] !== '' ? Number(S.drafts['gbc-choice']) : cr.choice != null ? cr.choice : wrong[0];
+  const opt = (v, label, sub) => `<label class="gbc-opt ${cr.scope === v ? 'on' : ''}"><input type="radio" name="gbc" data-act="gbCrScope" data-v="${v}" ${cr.scope === v ? 'checked' : ''}><span><b>${label}</b>${sub ? `<span class="muted small">${sub}</span>` : ''}</span></label>`;
+  const choiceSel = mcLike ? `<select id="gbc-choice" data-draft="gbc-choice" class="gbc-sel">${wrong.map(j => `<option value="${j}" ${j === pick ? 'selected' : ''}>${String.fromCharCode(65 + j)}. ${esc(tbPlain(q.choices[j]).slice(0, 70))}${cr.counts ? ` (${cr.counts[j] || 0} picked)` : ''}</option>`).join('')}</select>` : '';
+  return `<div class="overlay gbc-top" data-act="gbCrClose"><div class="modal small-modal gbc" data-stop>
+    <div class="modal-head"><h2>Give credit</h2><button class="x big" data-act="gbCrClose" aria-label="Close">×</button></div>
+    <div class="modal-body pad-top">
+      <p class="gbc-q">${q ? esc(tbPlain(q.stem).slice(0, 220)) : ''}</p>
+      ${s ? opt('one', 'Just ' + esc(s.name), 'This question counts as right on this attempt.') : ''}
+      ${opt('class', 'Everyone in ' + esc(cname(S.cohortKey)) + ' who missed it', 'Every turned-in attempt in this class with this question.')}
+      ${opt('bank', 'Fix it in the Test Bank', 'Every class, now and later. You’ll see who changes before anything is regraded.')}
+      ${cr.scope === 'bank' ? (mcLike ? `<div class="gbc-bank">
+          <div class="gbc-row">Answer: ${s && cr.mine != null && !right.has(cr.mine) ? `<b>${String.fromCharCode(65 + cr.mine)}. ${esc(tbPlain(q.choices[cr.mine]).slice(0, 70))}</b>` : choiceSel}</div>
+          <label class="gbc-opt ${cr.how !== 'replace' ? 'on' : ''}"><input type="radio" name="gbch" data-act="gbCrHow" data-v="also" ${cr.how !== 'replace' ? 'checked' : ''}><span><b>Accept it as right too</b><span class="muted small">Both answers count. Nobody loses points.</span></span></label>
+          <label class="gbc-opt ${cr.how === 'replace' ? 'on' : ''}"><input type="radio" name="gbch" data-act="gbCrHow" data-v="replace" ${cr.how === 'replace' ? 'checked' : ''}><span><b>Replace the right answer with it</b><span class="muted small">Students who picked the old answer lose that point.</span></span></label></div>`
+        : `<p class="muted small gbc-bank">For a select-all or drag &amp; drop question, edit its answer in the Test Bank. <button class="link" data-act="gbEditQ" data-q="${cr.qid}">Open it in the Test Bank</button></p>`) : ''}
+      ${cr.scope !== 'bank' ? `<label class="field">Reason (required)<input id="gbc-note" data-draft="gbc-note" placeholder="e.g. the question was unclear" value="${esc(S.drafts['gbc-note'] ?? '')}"></label>` : ''}
+    </div>
+    <div class="modal-foot"><button class="btn" data-act="gbCrClose">Cancel</button>${cr.scope === 'bank' && !mcLike ? '' : `<button class="btn primary" data-act="gbCrApply" ${cr.busy ? 'disabled' : ''}>${cr.busy ? 'Saving…' : cr.scope === 'bank' ? 'Fix the answer' : 'Give credit'}</button>`}</div></div></div>`;
+}
+async function gbCreditApply() {
+  const cr = S.gb.credit, q = tbQ(cr.qid), k = cr.k;
+  if (cr.scope === 'bank') {
+    const drop = S.drafts['gbc-choice'] != null && S.drafts['gbc-choice'] !== '' ? Number(S.drafts['gbc-choice']) : null;
+    const right = (q.correct || []).slice(), ans = cr.mine != null && !right.includes(cr.mine) ? cr.mine : drop != null ? drop : cr.choice != null ? cr.choice : (q.choices || []).map((c, j) => j).find(j => !right.includes(j));
+    delete S.drafts['gbc-choice'];
+    const after = cr.how === 'replace' ? [ans] : [...new Set([...right, ans])].sort((a, b) => a - b);
+    S.gb.credit = null; render();
+    await tbSaveQ(cr.qid.split('-')[0], cr.qid, { correct: after }, 'answer', right, after); // (then "Regrade past attempts?")
+    toast(cr.how === 'replace' ? 'Right answer replaced in the Test Bank.' : 'Both answers count now.');
+    return;
+  }
+  const note = String(S.drafts['gbc-note'] || '').trim();
+  if (!note) { toast('Add a short reason first.'); return; }
+  cr.busy = true; render();
+  try {
+    const by = meName(), at = Date.now(), all = (await Store.find(P('qzAttempts'), [['key', '==', k]])).filter(a => a.submittedAt);
+    const target = cr.scope === 'one' ? all.filter(a => a.id === cr.aid) : all.filter(a => (a.qids || []).includes(cr.qid));
+    const bySid = {}; all.forEach(a => (bySid[a.sid] = bySid[a.sid] || []).push(a));
+    const changed = new Set(); let n = 0;
+    for (const a of target) {
+      const r = (a.results || []).find(x => x.id === cr.qid); if (!r || r.ok) continue;
+      const results = a.results.map(x => x.id === cr.qid ? { ...x, ok: true, credit: { by, at, note } } : x);
+      const score = results.filter(x => x.ok).length, pct = Math.round(score / results.length * 100);
+      await Store.quiet.set(P('qzAttempts/' + a.id), { results, score, pct });
+      Object.assign(a, { results, score, pct }); changed.add(a.sid); n++;
+    }
+    const m = /^exam-\d$/.test(k) ? k.slice(5) : null;
+    for (const sid of changed) {
+      const sc = (S.qzScores || {})[sid] || {}, oldBest = m ? ((sc.exams || {})[m] || {}).best : ((sc.quizzes || {})[k] || {}).best;
+      const newBest = Math.max(oldBest ?? 0, ...bySid[sid].map(a => a.pct || 0)); // (credit only ever raises a grade)
+      if (newBest !== oldBest) await Store.set(P('qzScores/' + sid), m ? { exams: { [m]: { best: newBest } } } : { quizzes: { [k]: { best: newBest } } });
+      await Store.add(P('gradeLog'), { at, by, sid, name: bySid[sid][0].name || '', key: k, kind: 'credit', before: oldBest ?? null, after: newBest, note });
+    }
+    delete S.drafts['gbc-note'];
+    S.gb.credit = null;
+    toast(n ? `Credit given on ${n} attempt${n === 1 ? '' : 's'}.` : 'Nobody in this class missed it.');
+    if (S.gb.cell) gbCellOpen(S.gb.cell.sid, S.gb.cell.k); else if (S.gb.brk) gbBrkOpen(S.gb.brk.k); else render();
+  } catch (err) { if (S.gb.credit) S.gb.credit.busy = false; toast('Couldn’t give credit: ' + (err.message || err)); render(); }
 }
 
 /* ---------- Question breakdown (click a quiz / exam column header): the whole class, hardest question first ----------
@@ -2031,6 +2106,7 @@ function gbBrkModal() {
       (a.qids || []).forEach(id => { const x = st[id] || (st[id] = { id, n: 0, right: 0, picks: {}, trap: 0 }); x.n++; if (ok[id] && ok[id].ok) x.right++;
         const v = (a.answers || {})[id], d = (a.decoys || {})[id];
         (Array.isArray(v) ? v : v == null ? ['none'] : [v]).forEach(j => { if (d && j === d.i) { x.trap++; return; } x.picks[j] = (x.picks[j] || 0) + 1; }); }); });
+    b.stats = st;
     const rows = Object.values(st).sort((x, y) => x.right / x.n - y.right / y.n || y.n - x.n);
     const people = new Set(use.map(a => a.sid)).size;
     body = !rows.length ? '<p class="muted">No one has taken it yet.</p>' : `<p class="muted small">${b.all ? `All ${use.length} attempts` : `First attempts`} · ${people} student${people === 1 ? '' : 's'} · hardest first</p>
@@ -2039,7 +2115,7 @@ function gbBrkModal() {
           ${x.picks.none ? `<p class="muted small">${x.picks.none} left it blank</p>` : ''}${x.trap ? `<p class="gbr-trap">⚑ ${x.trap} picked the hidden trap answer</p>` : ''}` : '';
         return `<li class="${open ? 'open' : ''}"><button class="gbb-row" data-act="gbBrkQ" data-q="${x.id}"><span class="gbb-stem">${q ? esc(tbPlain(q.stem).slice(0, 140)) : '<span class="muted">(deleted question)</span>'}</span>
           <span class="gbb-pct ${pct < 50 ? 'lo' : pct < 75 ? 'mid' : 'hi'}">${pct}% right</span><span class="muted small">${x.n - x.right} of ${x.n} missed</span></button>
-          ${open && q ? `<div class="gbb-open"><div class="gbr-stem">${tbImgs(q.stem)}</div>${dist}${q.ref ? `<div class="gbr-ref">${esc(q.ref)}</div>` : ''}<button class="btn small" data-act="gbEditQ" data-q="${x.id}">Open in the Test Bank</button></div>` : ''}</li>`; }).join('')}</ol>`;
+          ${open && q ? `<div class="gbb-open"><div class="gbr-stem">${tbImgs(q.stem)}</div>${dist}${q.ref ? `<div class="gbr-ref">${esc(q.ref)}</div>` : ''}<span class="gbb-btns">${x.right < x.n ? `<button class="btn small" data-act="gbCreditAll" data-q="${x.id}">Give everyone credit</button>` : ''}<button class="btn small" data-act="gbEditQ" data-q="${x.id}">Open in the Test Bank</button></span></div>` : ''}</li>`; }).join('')}</ol>`;
   }
   return `<div class="overlay gb-top" data-act="gbBrkClose"><div class="modal gbb" data-stop>
     <div class="modal-head"><h2>${esc(qzLabel(b.k))} <span class="muted small">question breakdown · ${esc(cname(S.cohortKey))}</span></h2>
@@ -2177,6 +2253,15 @@ async function gbAct(a, d) {
     case 'gbBrk': gbBrkOpen(d.k); return true;
     case 'gbBrkClose': S.gb.brk = null; render(); return true;
     case 'gbBrkAll': S.gb.brk.all = d.v === '1'; S.gb.brk.open = null; render(); return true;
+    case 'gbCredit': { const a = (S.gb.cell.attempts || []).find(x => x.id === d.aid) || {}, v = (a.answers || {})[d.q];
+      S.gb.credit = { k: S.gb.cell.k, qid: d.q, aid: d.aid, sid: S.gb.cell.sid, scope: 'one', how: 'also', mine: Number.isInteger(v) ? v : null }; render(); return true; }
+    case 'gbCreditAll': { const x = (S.gb.brk.stats || {})[d.q] || {}, q = tbQ(d.q) || {}, right = q.correct || [];
+      const wrong = Object.entries(x.picks || {}).filter(([j]) => j !== 'none' && !right.includes(Number(j))).sort((p, r) => r[1] - p[1]);
+      S.gb.credit = { k: S.gb.brk.k, qid: d.q, scope: 'class', how: 'also', counts: x.picks || {}, choice: wrong.length ? Number(wrong[0][0]) : null }; render(); return true; }
+    case 'gbCrClose': S.gb.credit = null; delete S.drafts['gbc-choice']; render(); return true;
+    case 'gbCrScope': S.gb.credit.scope = d.v; render(); return true;
+    case 'gbCrHow': S.gb.credit.how = d.v; render(); return true;
+    case 'gbCrApply': await gbCreditApply(); return true;
     case 'gbBrkQ': S.gb.brk.open = S.gb.brk.open === d.q ? null : d.q; render(); return true;
     case 'gbCellClose': S.gb.cell = null; render(); return true;
     case 'gbOvrSave': await gbOvrSave(false); return true;

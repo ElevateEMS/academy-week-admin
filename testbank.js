@@ -305,7 +305,9 @@ async function tbRegradeScan(qid) {
       list.forEach(a => {
         oldBest = Math.max(oldBest, a.pct ?? 0);
         if (!(a.qids || []).includes(qid)) { newBest = Math.max(newBest, a.pct ?? 0); return; }
-        const results = a.qids.map(id => { const q = tbQ(id); return { id, ok: q ? tbGrade(q, (a.answers || {})[id] ?? undefined) : false }; });
+        // (credit given by hand in the Gradebook stays: that question keeps counting as right)
+        const had = Object.fromEntries((a.results || []).map(r => [r.id, r]));
+        const results = a.qids.map(id => { if ((had[id] || {}).credit) return had[id]; const q = tbQ(id); return { id, ok: q ? tbGrade(q, (a.answers || {})[id] ?? undefined) : false }; });
         const score = results.filter(r => r.ok).length, pct = Math.round(score / results.length * 100);
         newBest = Math.max(newBest, pct);
         if (pct !== a.pct) upd.push({ path: 'cohorts/' + cohort + '/qzAttempts/' + a.id, results, score, pct });
@@ -318,12 +320,12 @@ async function tbRegradeScan(qid) {
 }
 function tbRegradeModal() {
   const r = S.tbRegrade, n = r.changes.reduce((t, c) => t + c.upd.length, 0);
-  return `<div class="overlay" data-act="tbRgClose"><div class="modal small-modal" data-stop>
+  return `<div class="overlay gbc-top" data-act="tbRgClose"><div class="modal small-modal" data-stop>
     <div class="modal-head"><h2>Regrade past attempts?</h2><button class="x big" data-act="tbRgClose" aria-label="Close">×</button></div>
     <div class="modal-body pad-top"><p>${n} attempt${n === 1 ? '' : 's'} had this question and ${n === 1 ? 'was' : 'were'} graded with the old answer. With the new one:</p>
       <ul class="tb-rg">${r.changes.map(c => `<li><span>${esc(cname(c.cohort))} · <b>${esc(c.name)}</b> · ${esc(qzLabel(c.key))}</span>
         <span>best ${c.oldBest}% → <b>${c.newBest}%</b> <span class="muted small">(${c.upd.length} attempt${c.upd.length === 1 ? '' : 's'})</span></span></li>`).join('')}</ul>
-      <p class="muted small">A grade changed by hand in the Gradebook stays as it is. Each change is logged.</p></div>
+      <p class="muted small">A grade changed by hand in the Gradebook stays as it is, and so does credit given on a question. Each change is logged.</p></div>
     <div class="modal-foot"><button class="btn" data-act="tbRgClose">Not now</button><button class="btn primary" data-act="tbRgApply" ${r.busy ? 'disabled' : ''}>${r.busy ? 'Regrading…' : 'Regrade'}</button></div></div></div>`;
 }
 async function tbRegradeApply() {
