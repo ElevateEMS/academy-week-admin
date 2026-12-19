@@ -287,7 +287,8 @@ async function tbSaveQ(cid, qid, patch, what, before, after) {
    A right answer changed: every class's portal quiz attempts that had this question are graded again with the new
    key (all-or-nothing, tbGrade), and each student's best for that quiz worked out again. A preview pop-up shows who
    changes first (S.tbRegrade); Regrade saves the attempts (results, score, pct, regradedAt), the new bests
-   (cohorts/{key}/qzScores) and a line in each class's gradeLog. A grade changed by hand (an override) still wins. */
+   (cohorts/{key}/qzScores: quizzes[key], or exams["N"] for a module exam) and a line in each class's gradeLog. A grade
+   changed by hand (an override) still wins. */
 async function tbRegradeScan(qid) {
   const keys = new Set();
   for (const c of (S.cohorts || [])) {
@@ -332,7 +333,9 @@ async function tbRegradeApply() {
     for (const c of r.changes) {
       for (const u of c.upd) await Store.quiet.set(u.path, { results: u.results, score: u.score, pct: u.pct, regradedAt: Date.now() });
       if (c.newBest !== c.oldBest) {
-        await Store.set('cohorts/' + c.cohort + '/qzScores/' + c.sid, { quizzes: { [c.key]: { best: c.newBest } } });
+        // (module exams keep their best in qzScores.exams["1"…], quizzes in qzScores.quizzes[key])
+        const best = /^exam-\d$/.test(c.key) ? { exams: { [c.key.slice(5)]: { best: c.newBest } } } : { quizzes: { [c.key]: { best: c.newBest } } };
+        await Store.set('cohorts/' + c.cohort + '/qzScores/' + c.sid, best);
         await Store.add('cohorts/' + c.cohort + '/gradeLog', { at: Date.now(), by: meName(), sid: c.sid, name: c.name, key: c.key, kind: 'regrade',
           before: c.oldBest, after: c.newBest, note: 'Answer fixed (' + r.qid + ')' });
       }
