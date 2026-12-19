@@ -1953,7 +1953,7 @@ function gbDetailModal() {
       <div class="gbd-form"><input id="${dk('v')}" data-draft="${dk('v')}" inputmode="decimal" placeholder="Grade (0–100)" value="${esc(S.drafts[dk('v')] ?? '')}">
         <input id="${dk('n')}" data-draft="${dk('n')}" placeholder="Why (required)" value="${esc(S.drafts[dk('n')] ?? '')}">
         <button class="btn small primary" data-act="gbOvrSave">Save</button>${e.ovr ? '<button class="link" data-act="gbOvrDel">Remove (go back to their best)</button>' : ''}</div>
-      ${c.log && c.log.length ? `<h3 class="gbd-h">Changes</h3><ul class="gbd-log">${c.log.map(l => `<li>${esc(when(l.at))} · ${esc(l.by || '')}: ${/^retake/.test(l.kind) ? (l.kind === 'retake unlocked' ? 'allowed one retake' : 'took the retake back') : `${l.kind === 'regrade' ? 'regraded after an answer fix' : l.kind === 'override removed' ? 'removed the change' : 'changed by hand'} ${l.before == null ? '–' : gradeNum(l.before)} → ${l.after == null ? '–' : gradeNum(l.after)}`}${l.note ? ` · “${esc(l.note)}”` : ''}</li>`).join('')}</ul>` : ''}
+      ${c.log && c.log.length ? `<h3 class="gbd-h">Changes</h3><ul class="gbd-log">${c.log.map(l => `<li>${esc(when(l.at))} · ${esc(l.by || '')}: ${/^retake/.test(l.kind) ? (l.kind === 'retake unlocked' ? 'allowed one retake' : l.kind === 'retake another try' ? 'allowed another try' : 'took the retake back') : `${l.kind === 'regrade' ? 'regraded after an answer fix' : l.kind === 'override removed' ? 'removed the change' : 'changed by hand'} ${l.before == null ? '–' : gradeNum(l.before)} → ${l.after == null ? '–' : gradeNum(l.after)}`}${l.note ? ` · “${esc(l.note)}”` : ''}</li>`).join('')}</ul>` : ''}
     </div></div></div>`;
 }
 // Module exams: flags to review (Confirm / Clear, with what happened during the exam) and the one retake.
@@ -1976,7 +1976,9 @@ function gbExamExtras(c, s, e, att) {
         ${f.status !== 'cleared' ? `<button class="btn small" data-act="gbFlag" data-id="${f.id}" data-st="cleared" title="Nothing wrong: kept here as history only">Clear</button>` : ''}</div></div>`;
   }).join('');
   const rt = !e.tries ? '' : e.retake === 'unlocked' ? `<p class="gbd-rt">Retake unlocked: waiting for them to take it. <button class="link" data-act="gbRetake" data-on="0">Take it back</button></p>`
-    : e.retake === 'used' ? '<p class="gbd-rt muted">Retake used (the higher score counts).</p>'
+    : e.retake === 'used' ? `<p class="gbd-rt muted">Retake used (the higher score counts).</p>
+      <div class="gbd-form gbd-more"><input id="gbr-note" data-draft="gbr-note" placeholder="Why another try? (required)" value="${esc(S.drafts['gbr-note'] ?? '')}">
+        <button class="btn small" data-act="gbRetakeMore" title="One more attempt (internet went out, a device died…). Their highest score counts.">Allow another try</button></div>`
     : `<p class="gbd-rt"><button class="btn small" data-act="gbRetake" data-on="1">Allow one retake</button> <span class="muted small">They can take it once more; the higher score counts.</span></p>`;
   return `${flags.length ? `<h3 class="gbd-h">Flags <span class="muted small">(the student isn’t told)</span></h3>${fl}` : ''}${rt ? `<h3 class="gbd-h">Retake</h3>${rt}` : ''}`;
 }
@@ -1992,11 +1994,15 @@ async function gbFlagSet(id, status) {
   delete S.drafts['gbf-' + id];
   toast(status === 'confirmed' ? 'Confirmed: it’s on their record.' : 'Cleared: kept here as history.');
 }
-async function gbRetake(on) {
-  const c = S.gb.cell, s = studentBySid(c.sid), m = c.k.slice(5);
-  await Store.set(P('qzScores/' + c.sid), { exams: { [m]: { retake: on ? 'unlocked' : null } } });
-  await Store.add(P('gradeLog'), { at: Date.now(), by: meName(), sid: c.sid, name: s ? s.name : '', key: c.k, kind: on ? 'retake unlocked' : 'retake taken back', before: null, after: null, note: '' });
-  toast(on ? 'Retake unlocked: it shows on their Course Content now.' : 'Retake taken back.');
+// more: after the retake is used, one more try (a reason is required; any number of times, each one logged).
+async function gbRetake(on, more) {
+  const c = S.gb.cell, s = studentBySid(c.sid), m = c.k.slice(5), note = more ? String(S.drafts['gbr-note'] || '').trim() : '';
+  if (more && !note) { toast('Add a short reason first.'); return; }
+  const tries = gbEff(c.sid, c.k).tries; // (taking back after a used retake goes back to 'used', not a fresh retake)
+  await Store.set(P('qzScores/' + c.sid), { exams: { [m]: { retake: on ? 'unlocked' : tries >= 2 ? 'used' : null } } });
+  await Store.add(P('gradeLog'), { at: Date.now(), by: meName(), sid: c.sid, name: s ? s.name : '', key: c.k, kind: more ? 'retake another try' : on ? 'retake unlocked' : 'retake taken back', before: null, after: null, note });
+  delete S.drafts['gbr-note'];
+  toast(more ? 'Another try unlocked: it shows on their Course Content now.' : on ? 'Retake unlocked: it shows on their Course Content now.' : 'Retake taken back.');
   gbCellOpen(c.sid, c.k);
 }
 async function gbRelease(id) {
@@ -2055,6 +2061,7 @@ async function gbAct(a, d) {
     case 'gbOvrDel': await gbOvrSave(true); return true;
     case 'gbFlag': await gbFlagSet(d.id, d.st); return true;
     case 'gbRetake': await gbRetake(d.on === '1'); return true;
+    case 'gbRetakeMore': await gbRetake(true, true); return true;
     case 'gbRelease': await gbRelease(d.id); return true;
     case 'gbEvals': S.gb.evals = d.m || '1'; render(); return true;
     case 'gbEvalsClose': S.gb.evals = null; render(); return true;

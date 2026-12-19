@@ -3773,6 +3773,8 @@ table.gb td.gb-sum.fail b { color: #b42318; }
 .btn.gbf-conf { border-color: #b42318; color: #b42318; }
 .btn.gbf-conf:hover { background: #b42318; color: #fff; }
 .gbd-rt { margin: 0; font-size: 13.5px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gbd-more { margin-top: 8px; }
+.gbd-more input:first-child { width: auto; flex: 1 1 220px; }
 .modal.gbe { width: min(760px, 94vw); max-width: none; }
 .gbe-tabs { margin-bottom: 12px; flex-wrap: wrap; }
 .gbe-tabs button.on { background: var(--taupe-dark); color: #fff; }
