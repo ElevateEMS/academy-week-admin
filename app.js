@@ -1947,6 +1947,7 @@ function gbDetailModal() {
         : `<ol class="gbd-list">${att.map(a => `<li><span>${esc(when(a.startedAt))}</span><b>${a.submittedAt ? gradeNum(a.pct) + '%' : a.kind === 'exam' && a.endsAt > Date.now() ? 'in progress' : '<span class="muted">not turned in</span>'}</b>
             <span class="muted small">${a.submittedAt ? `${a.score}/${a.total} · ${mins(a.seconds)}${a.timeUp ? ' · time ran out' : ''}${a.late ? ' · last autosave scored' : ''}${a.retake ? ' · retake' : ''}${a.regradedAt ? ' · regraded' : ''}${(a.flags || []).length ? ` · <span class="gb-flag new">⚑ ${a.flags.length}</span>` : ''}`
               : a.kind === 'exam' && a.endsAt > Date.now() ? `ends ${esc(new Date(a.endsAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }))}${a.device ? '' : ' · released: the next device to open it takes over'}` : ''}</span>
+            ${a.kind === 'exam' ? gbDevices(a) : ''}
             ${a.kind === 'exam' && !a.submittedAt && a.endsAt > Date.now() && a.device ? `<button class="link" data-act="gbRelease" data-id="${a.id}" title="Use when the exam is stuck on a device (a dead laptop): the next device they open it on takes it over, same timer, saved answers">Release device</button>` : ''}</li>`).join('')}</ol>`}
       ${gbExam(c.k) ? gbExamExtras(c, s, e, att) : ''}
       <h3 class="gbd-h">Change it by hand</h3>
@@ -1956,10 +1957,31 @@ function gbDetailModal() {
       ${c.log && c.log.length ? `<h3 class="gbd-h">Changes</h3><ul class="gbd-log">${c.log.map(l => `<li>${esc(when(l.at))} · ${esc(l.by || '')}: ${/^retake/.test(l.kind) ? (l.kind === 'retake unlocked' ? 'allowed one retake' : l.kind === 'retake another try' ? 'allowed another try' : 'took the retake back') : `${l.kind === 'regrade' ? 'regraded after an answer fix' : l.kind === 'override removed' ? 'removed the change' : 'changed by hand'} ${l.before == null ? '–' : gradeNum(l.before)} → ${l.after == null ? '–' : gradeNum(l.after)}`}${l.note ? ` · “${esc(l.note)}”` : ''}</li>`).join('')}</ul>` : ''}
     </div></div></div>`;
 }
+// A module exam attempt's device history (started, reopened, moved, released, portal opened elsewhere), so a student
+// asking for a release can be told when they already switched. Device names come from the browser ("Mac · Chrome");
+// an iPad in Safari's desktop mode reads as Mac · Safari.
+function gbUa(ua) {
+  ua = String(ua || ''); if (!ua) return '';
+  const os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /CrOS/.test(ua) ? 'Chromebook' : /Windows/.test(ua) ? 'Windows' : /Mac OS X|Macintosh/.test(ua) ? 'Mac' : 'Other';
+  const br = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'browser';
+  return os + ' · ' + br;
+}
+function gbDevices(a) {
+  const on = x => x.ua ? ' on ' + gbUa(x.ua) : '', list = [{ at: a.startedAt, t: 'started' + on(a) }];
+  (a.resumes || []).forEach(r => list.push({ at: r.at, t: r.t === 'move' ? `<b>moved to ${r.ua ? gbUa(r.ua) : 'another device'}</b> (their one move)` : r.t === 'takeover' ? 'continued' + (on(r) || ' on another device') + ' (after a release)' : 'reopened' + on(r) }));
+  (a.others || []).forEach(o => list.push({ at: o.at, t: 'Student Portal opened' + (on(o) || ' on another device') }));
+  [...(a.releasedBefore || []), ...(a.released ? [a.released] : [])].forEach(r => list.push({ at: r.at, t: 'released by ' + esc(r.by || 'staff') }));
+  if (a.submittedAt) list.push({ at: a.submittedAt, t: 'turned in' });
+  const tm = ms => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  const moved = (a.selfMoves || 0) >= 1;
+  return `<div class="gbd-dev"><span class="muted small">Devices${!a.submittedAt ? (moved ? ' · <b>their one move is used</b>' : ' · their one move is unused') : ''}</span>
+    <ul>${list.filter(x => x.at).sort((x, y) => x.at - y.at).map(x => `<li><span>${tm(x.at)}</span> ${x.t}</li>`).join('')}</ul></div>`;
+}
 // Module exams: flags to review (Confirm / Clear, with what happened during the exam) and the one retake.
 const GB_EVENT = { left: 'left the exam screen', back: 'came back', fsExit: 'left full screen', fsBack: 'back in full screen', noFs: 'full screen not available',
   copy: 'tried to copy', paste: 'tried to paste', menu: 'right-clicked', shot: 'screenshot keys', small: 'window small / split', untrusted: 'fake click or key press',
-  other: 'Student Portal opened on another device', resume: 'reopened the exam on the same device', takeover: 'continued on another device (released by staff)' };
+  other: 'Student Portal opened on another device', resume: 'reopened the exam on the same device', takeover: 'continued on another device (released by staff)',
+  move: 'moved the exam to another device (their one move)' };
 function gbExamExtras(c, s, e, att) {
   const flags = gbFlags(c.sid, c.k), byId = Object.fromEntries((att || []).map(a => [a.id, a]));
   const day = ms => new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -2008,7 +2030,7 @@ async function gbRetake(on, more) {
   gbCellOpen(c.sid, c.k);
 }
 async function gbRelease(id) {
-  if (!confirm('Release this exam from the device it’s on? That device gets signed out, and the next device they open it on takes it over (same timer, their saved answers).')) return;
+  if (!confirm('Release this exam from the device it’s on? That device gets signed out, and the next device they open it on takes it over (same timer, their saved answers). (Students can move an exam to another device once on their own; after that it needs this.)')) return;
   const a = ((S.gb.cell || {}).attempts || []).find(x => x.id === id) || {};
   await Store.set(P('qzAttempts/' + id), { device: null, released: { from: a.device || '', at: Date.now(), by: meName() } }); // (the quiz server signs that device out)
   toast('Released: they can open it on another device now.');

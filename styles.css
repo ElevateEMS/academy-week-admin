@@ -3774,6 +3774,10 @@ table.gb td.gb-sum.fail b { color: #b42318; }
 .btn.gbf-conf:hover { background: #b42318; color: #fff; }
 .gbd-rt { margin: 0; font-size: 13.5px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .gbd-more { margin-top: 8px; }
+.gbd-dev { margin: 4px 0 6px; font-size: 12.5px; }
+.gbd-dev ul { margin: 2px 0 0; padding-left: 16px; display: grid; gap: 1px; }
+.gbd-list .gbd-dev li span:first-child { display: inline-block; min-width: 66px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.gbd-list .gbd-dev b { margin-right: 0; }
 .gbd-more input:first-child { width: auto; flex: 1 1 220px; }
 .modal.gbe { width: min(760px, 94vw); max-width: none; }
 .gbe-tabs { margin-bottom: 12px; flex-wrap: wrap; }
