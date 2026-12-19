@@ -1831,6 +1831,38 @@ function svCard(s) {
     <p class="muted small">Watched in the Student Portal. Only time the video actually played counts (skipping ahead doesn’t); 90% = watched.</p>
     <ul class="svc-list">${rows}</ul></section>`;
 }
+/* ---------- NREMT Practice (student page → Coursework): their practice in the Student Portal ----------
+   The quiz server saves cohorts/{key}/practice/{sid} { attempts: [{ at, mode: study | sim, total, right, pct, secs, passed }],
+   days: { date: questions }, capDays: { date: true }, fast: [{ at, n, avg }] }. Flags: hit the 300-a-day limit; hit it 3+
+   days in a row; 25+ answers in a session at under 5 seconds each (looks like copying, not studying). Listened to live. */
+const PR_DAY_CAP = 300;
+function prLoad(sid) {
+  const k = S.cohortKey + '|' + sid, box = S.prDocs || (S.prDocs = {}), subs = S.prSubs || (S.prSubs = {});
+  if (!subs[k]) subs[k] = Store.watch(P('practice/' + sid), d => { box[k] = d || {}; render(); });
+  return box[k];
+}
+function prCard(s) {
+  if (!svPortalClass()) return '';
+  const d = prLoad(s.sid);
+  if (d === undefined) return `<section class="sp-card sp-wide prc"><h3>NREMT Practice <span class="muted small">loading…</span></h3></section>`;
+  const at = d.attempts || [], sims = at.filter(a => a.mode === 'sim'), qs = at.reduce((t, a) => t + (a.total || 0), 0);
+  const avg = qs ? Math.round(at.reduce((t, a) => t + (a.right || 0), 0) / qs * 100) : null;
+  const last = at.length ? Math.max(...at.map(a => a.at || 0)) : 0, day = ms => monthDay(isoOf(new Date(ms)));
+  const today = (d.days || {})[todayIso()] || 0;
+  // Flags
+  const capDays = Object.keys(d.capDays || {}).sort(), flags = [];
+  if (capDays.length) flags.push(`Hit the ${PR_DAY_CAP}-a-day limit: ${capDays.map(x => monthDay(x)).join(', ')}`);
+  let run = 1, best = capDays.length ? 1 : 0, end = '';
+  capDays.forEach((x, i) => { if (i && (parseIso(x) - parseIso(capDays[i - 1])) / 864e5 === 1) { run++; if (run >= best) { best = run; end = x; } } else run = 1; });
+  if (best >= 3) flags.push(`Hit the limit ${best} days in a row (through ${monthDay(end)})`);
+  (d.fast || []).forEach(f => flags.push(`Fast answering: ${f.n} questions at ${f.avg} s each (${day(f.at)})`));
+  return `<section class="sp-card sp-wide prc"><h3>NREMT Practice <span class="muted small">${at.length ? `${at.length} session${at.length === 1 ? '' : 's'} · last used ${day(last)}` : 'not used yet'}</span></h3>
+    ${at.length ? `<dl class="sp-kv prc-kv">
+      <dt>Questions answered</dt><dd>${qs.toLocaleString()}${avg != null ? ` <span class="muted small">· ${avg}% right</span>` : ''}</dd>
+      <dt>Simulations</dt><dd>${sims.length ? `${sims.length} · ${sims.filter(a => a.passed).length} passed <span class="muted small">· last ${sims[sims.length - 1].pct}%</span>` : '<span class="muted">none yet</span>'}</dd>
+      <dt>Today</dt><dd>${today} of ${PR_DAY_CAP} questions</dd></dl>` : ''}
+    ${flags.length ? `<ul class="prc-flags">${flags.map(f => `<li>⚑ ${esc(f)}</li>`).join('')}</ul>` : at.length ? '<p class="muted small">No flags.</p>' : ''}</section>`;
+}
 function revModal() {
   return `<div class="overlay" data-act="revPopClose"><div class="modal small-modal rv-modal" data-stop>
     <div class="modal-head"><h2>Review Sessions</h2><span class="rv-head-acts"><button class="eye" data-act="revReload" title="Check for new sign-ups" aria-label="Check for new sign-ups">↻</button><button class="x big" data-act="revPopClose" aria-label="Close">×</button></span></div>
@@ -3959,7 +3991,7 @@ function studentPageTop(s) {
           <dt>Contacts</dt><dd>${pcStepper(s)} <span class="muted small">of ${CONTACTS_DONE}</span></dd>
           ${pwBlock(s)}
         </dl></section>
-    </div>${qzExtCard(s)}${svCard(s)}`;
+    </div>${qzExtCard(s)}${svCard(s)}${prCard(s)}`;
   }
   return tabs; // (Academy Week: its sections follow, in drawer())
 }

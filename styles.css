@@ -3706,3 +3706,6 @@ p.tw-owed { display: block; background: none; padding: 0; }
 .svc-list li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .svc-list .sv-st { white-space: nowrap; text-align: right; }
 .svc-list .sv-ok { color: var(--sage, #4f7d5c); font-weight: 700; }
+/* Student page → Coursework → NREMT Practice (prCard in app.js) */
+.prc-flags { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.prc-flags li { background: #fbecea; color: #9b2c2c; border-radius: 8px; padding: 7px 10px; font-size: 13.5px; }
