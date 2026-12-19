@@ -773,6 +773,8 @@ async function selectCohort(key, { keepView = false } = {}) {
   w(base + '/grades', list => { S.grades = Object.fromEntries(list.map(d => [d.id, d])); }); // (the quiz server's grade worker: Gradebook)
   w(base + '/qzScores', list => { S.qzScores = Object.fromEntries(list.map(d => [d.id, d])); });
   w(base + '/examFlags', list => { S.examFlags = list; }); // (flagged module exams: Gradebook)
+  w(base + '/discThreads', list => { S.discThreads = list; }); // (the discussion board: Students → Discussion)
+  w(base + '/discFlags', list => { S.discFlags = list; });
   w(base + '/moduleEvals', list => { S.moduleEvals = list; }); // (module evaluations from the portal, anonymous: Gradebook)
   w(base + '/rosters', list => { S.rosterDocs = Object.fromEntries(list.map(d => [d.id, d])); S.rostersLoaded = true; });
   await loadSheet();
@@ -1043,6 +1045,7 @@ function shell() {
   ${S.gb && S.gb.evals ? gbEvalsModal() : ''}
   ${S.gb && S.gb.brk ? gbBrkModal() : ''}
   ${S.gb && S.gb.credit ? gbCreditModal() : ''}
+  ${S.discA ? discModalA() : ''}
   ${S.tbRegrade ? tbRegradeModal() : ''}
   ${S.newCohort ? newCohortModal() : ''}
   ${emailModals()}
@@ -1907,6 +1910,91 @@ function gbCell(s, k) {
   const txt = e.v != null ? gradeNum(e.v) : missed ? '0' : '–', cls = e.v != null ? (e.v < pass ? 'low' : 'ok') : missed ? 'miss' : '';
   return `<td><button class="gb-c ${cls}" data-act="gbCell" data-sid="${s.sid}" data-k="${k}" title="${esc(qzLabel(k))}${e.tries ? ' · ' + e.tries + (e.tries === 1 ? ' attempt' : ' attempts') : ''}${e.ovr ? ' · ✎ changed by hand' : missed ? ' · closed, never taken' : ''}">${txt}${e.ovr ? '<sup>✎</sup>' : ''}${flag}</button></td>`;
 }
+/* ---------- Discussion board (Phase 4; the portal's Resources → Discussion Board) ----------
+   Students page, Roster side, next to Gradebook. The class's board from Firestore (cohorts/{key}/discThreads, their
+   replies, discPhotos, discFlags; the quiz server writes what students post). Tagged / reported first, with the real
+   name on every post (anonymous ones say so). Reply as Instructor, Hide (reversible) or Delete, and Handled (clears the
+   tag / report from the count and the Morning Email). */
+const DISC_ICON = '<svg viewBox="0 0 24 24"><path d="M4 5h11a1.5 1.5 0 0 1 1.5 1.5v6A1.5 1.5 0 0 1 15 14H9l-4 3v-3H4a1.5 1.5 0 0 1-1.5-1.5v-6A1.5 1.5 0 0 1 4 5z"/><path d="M19.5 9h.5A1.5 1.5 0 0 1 21.5 10.5v6a1.5 1.5 0 0 1-1.5 1.5h-.5V21l-4-3H11"/></svg>';
+const DISC_TOPIC = t => ({ general: 'General', aw: 'Academy Week' })[t] || (/^m\d$/.test(t || '') ? 'Module ' + t.slice(1) : t || '');
+const discOpenFlags = () => (S.discFlags || []).filter(f => !f.handled);
+const discBtn = () => svPortalClass() ? `<button class="btn small gb-btn disc-btn-a" data-act="discOpenA" title="Discussion board: what students are posting">${DISC_ICON}<span>Discussion</span>${discOpenFlags().length ? `<b class="disc-badge">${discOpenFlags().length}</b>` : ''}</button>` : '';
+function discWatchReplies(id) {
+  S.discA.reps = S.discA.reps || {};
+  if (S.discA.unsub) S.discA.unsub();
+  S.discA.unsub = Store.watch(P('discThreads/' + id + '/replies'), list => { S.discA.reps[id] = list.sort((a, b) => (a.at || 0) - (b.at || 0)); render(); });
+}
+function discPhotoA(id) {
+  const box = S.discA.photos || (S.discA.photos = {});
+  if (box[id] === undefined) { box[id] = null; Store.get(P('discPhotos/' + id)).then(d => { box[id] = (d && d.data) || ''; render(); }); }
+  return box[id] ? `<img class="dsa-img" src="${box[id]}" alt="">` : box[id] === '' ? '<span class="muted small">(photo missing)</span>' : '<span class="muted small">Loading photo…</span>';
+}
+function discModalA() {
+  const d = S.discA, threads = (S.discThreads || []).slice(), flags = S.discFlags || [];
+  const openIds = new Set(discOpenFlags().map(f => f.thread));
+  const ago = ms => { const m = Math.round((Date.now() - ms) / 6e4); return m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
+  threads.sort((a, b) => (openIds.has(b.id) - openIds.has(a.id)) || (b.lastAt || 0) - (a.lastAt || 0));
+  const list = threads.filter(t => d.filter !== 'open' || openIds.has(t.id));
+  const who = x => `<b>${esc(x.name || x.email || 'Student')}</b>${x.instructor ? ' <span class="dsa-ins">Instructor</span>' : x.anon ? ' <span class="muted small">(posted anonymously)</span>' : ''}`;
+  const t = threads.find(x => x.id === d.open);
+  const left = `<div class="dsa-list">${list.length ? list.map(x => `<button class="dsa-item ${x.id === d.open ? 'on' : ''} ${x.hidden || x.deleted ? 'off' : ''}" data-act="discPick" data-id="${x.id}">
+      <span class="dsa-it">${openIds.has(x.id) ? '<span class="dsa-flag">⚑</span>' : ''}${esc(x.title || '')}</span>
+      <span class="muted small">${esc(x.name || '')}${x.anon ? ' (anonymous)' : ''} · ${esc(DISC_TOPIC(x.topic))}${x.chapter ? ' · Ch ' + x.chapter : ''} · ${x.replies || 0} repl${x.replies === 1 ? 'y' : 'ies'} · ${ago(x.lastAt || x.at)}${x.deleted ? ' · deleted' : x.hidden ? ' · hidden' : ''}</span></button>`).join('')
+    : `<p class="muted small">${d.filter === 'open' ? 'Nothing needs you right now.' : 'No posts yet.'}</p>`}</div>`;
+  let right = '<p class="muted">Pick a post.</p>';
+  if (t) {
+    const tf = flags.filter(f => f.thread === t.id).sort((a, b) => (b.at || 0) - (a.at || 0)), reps = (d.reps || {})[t.id];
+    const state = x => x.deleted ? '<span class="dsa-state">Deleted</span>' : x.hidden ? '<span class="dsa-state">Hidden from students</span>' : '';
+    const acts = (x, rid) => `<span class="dsa-acts"><button class="link small" data-act="discHide" data-id="${t.id}" data-r="${rid || ''}">${x.hidden ? 'Show to students' : 'Hide'}</button>${x.deleted ? '' : `<button class="link small" data-act="discDel" data-id="${t.id}" data-r="${rid || ''}">Delete</button>`}</span>`;
+    right = `${tf.length ? `<div class="dsa-flags">${tf.map(f => `<div class="dsa-f ${f.handled ? 'done' : ''}"><span>${f.kind === 'report' ? '⚑ Reported' : 'Tagged an instructor'} by <b>${esc(f.name || f.email || '')}</b>${f.reply ? ' (a reply)' : ''} · ${ago(f.at)}${f.handled ? ` · handled by ${esc(f.handledBy || '')}` : ''}</span></div>`).join('')}
+        ${tf.some(f => !f.handled) ? `<button class="btn small primary" data-act="discHandled" data-id="${t.id}">Handled</button>` : ''}</div>` : ''}
+      <article class="dsa-post"><h3>${esc(t.title || '')}</h3><div class="muted small">${who(t)} · ${esc(DISC_TOPIC(t.topic))}${t.chapter ? ' · Chapter ' + t.chapter : ''} · ${ago(t.at)} ${state(t)}</div>
+        <div class="dsa-text">${esc(t.body || '').replace(/\n/g, '<br>')}</div>${t.photo ? discPhotoA(t.photo) : ''}${acts(t)}</article>
+      <h4 class="dsa-h">Replies</h4>
+      ${reps === undefined ? '<p class="muted small">Loading…</p>' : !reps.length ? '<p class="muted small">No replies yet.</p>' : reps.map(r => `<div class="dsa-rep ${r.instructor ? 'ins' : ''} ${r.hidden || r.deleted ? 'off' : ''}">
+        <div class="muted small">${who(r)} · ${ago(r.at)} ${state(r)}</div><div class="dsa-text">${esc(r.body || '').replace(/\n/g, '<br>')}</div>${r.photo ? discPhotoA(r.photo) : ''}${acts(r, r.id)}</div>`).join('')}
+      <div class="dsa-reply"><textarea id="dsa-r" data-draft="dsa-r" rows="3" placeholder="Reply as Instructor (students see your name with an Instructor label)">${esc(S.drafts['dsa-r'] ?? '')}</textarea>
+        <button class="btn small primary" data-act="discReplyA" data-id="${t.id}">Reply as Instructor</button></div>`;
+  }
+  return `<div class="overlay gb-top" data-act="discCloseA"><div class="modal dsa" data-stop>
+    <div class="modal-head"><h2>Discussion <span class="muted small">${esc(cname(S.cohortKey))}</span></h2>
+      <span class="seg dsa-seg"><button class="${d.filter === 'open' ? 'on' : ''}" data-act="discFilter" data-v="open">Needs attention (${openIds.size})</button><button class="${d.filter !== 'open' ? 'on' : ''}" data-act="discFilter" data-v="all">All posts (${threads.length})</button></span>
+      <button class="x big" data-act="discCloseA" aria-label="Close">×</button></div>
+    <div class="modal-body pad-top"><div class="dsa-wrap">${left}<div class="dsa-main" data-keep-scroll="dsa">${right}</div></div></div></div></div>`;
+}
+async function discAct(a, d) {
+  switch (a) {
+    case 'discOpenA': S.discA = { filter: discOpenFlags().length ? 'open' : 'all', open: null }; render(); return true;
+    case 'discCloseA': if (S.discA && S.discA.unsub) S.discA.unsub(); S.discA = null; render(); return true;
+    case 'discFilter': S.discA.filter = d.v; render(); return true;
+    case 'discPick': S.discA.open = d.id; discWatchReplies(d.id); render(); return true;
+    case 'discHide': {
+      const path = d.r ? 'discThreads/' + d.id + '/replies/' + d.r : 'discThreads/' + d.id;
+      const cur = d.r ? ((S.discA.reps || {})[d.id] || []).find(x => x.id === d.r) : (S.discThreads || []).find(x => x.id === d.id);
+      await Store.set(P(path), { hidden: !(cur && cur.hidden) }); return true;
+    }
+    case 'discDel': {
+      if (!confirm(d.r ? 'Delete this reply? Students will see “This reply was removed.”' : 'Delete this post? Students won’t see it or its replies anymore.')) return true;
+      await Store.set(P(d.r ? 'discThreads/' + d.id + '/replies/' + d.r : 'discThreads/' + d.id), { deleted: true, deletedAt: Date.now(), deletedBy: meName() }); return true;
+    }
+    case 'discHandled': {
+      const now = Date.now();
+      for (const f of discOpenFlags().filter(f => f.thread === d.id)) await Store.set(P('discFlags/' + f.id), { handled: true, handledBy: meName(), handledAt: now });
+      await Store.set(P('discThreads/' + d.id), { open: false });
+      toast('Marked handled.'); return true;
+    }
+    case 'discReplyA': {
+      const body = String(S.drafts['dsa-r'] || '').trim();
+      if (!body) { toast('Write a reply first.'); return true; }
+      const t = (S.discThreads || []).find(x => x.id === d.id) || {}, now = Date.now();
+      await Store.add(P('discThreads/' + d.id + '/replies'), { body, sid: 'staff', name: meName(), email: (S.user && S.user.email) || '', anon: false, photo: null, at: now, instructor: true, hidden: false, deleted: false });
+      await Store.set(P('discThreads/' + d.id), { replies: (t.replies || 0) + 1, lastAt: now });
+      delete S.drafts['dsa-r']; toast('Replied.'); render(); return true;
+    }
+  }
+  return false;
+}
+
 // A quiz / exam column header: click for that one's question breakdown (the whole class).
 const gbTh = (k, label) => `<th><button class="gb-th" data-act="gbBrk" data-k="${k}" title="${esc(qzLabel(k))}: question breakdown (which questions the class missed)">${label}</button></th>`;
 function gbModal() {
@@ -4323,7 +4411,7 @@ function studentsView() {
   const skillsIc = `<button class="eye skills-ic" data-act="skillsSheet" title="Skills Tracking sheet" aria-label="Skills Tracking sheet">${SHEET}</button>`;
   return `<div class="stu-top"><span class="stu-top-left">${mode === 'roster' ? enrollToggle() : evalsBtn('off-phone') + skillsIc}</span><div class="stu-tabs" role="tablist" aria-label="Students view">${STU_MODES.map(([k, l]) =>
       `<button class="${mode === k ? 'on' : ''}" role="tab" aria-selected="${mode === k}" data-act="stuMode" data-v="${k}">${l}</button>`).join('')}</div>
-    <span class="stu-top-right">${mode === 'aw' ? awTopRight() : ''}${gbBtn()}</span></div>
+    <span class="stu-top-right">${mode === 'aw' ? awTopRight() : discBtn()}${gbBtn()}</span></div>
   ${mode === 'roster' ? rosterStudentsView() : awStudentsView()}`;
 }
 
@@ -5391,6 +5479,7 @@ async function act(a, el = {}, e) {
   const n = schedDay(); // (only the Schedule actions below use n)
   try {
     if (/^gb[A-Z]/.test(a) && await gbAct(a, d)) return; // (the Gradebook: gbAct)
+    if (/^disc[A-Z]/.test(a) && await discAct(a, d)) return; // (the discussion board: discAct)
     switch (a) {
       case 'signin': await Store.signIn(); break;
       case 'signout': S.menuOpen = false; await Store.signOut(); break;

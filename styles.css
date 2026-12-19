@@ -3870,3 +3870,40 @@ table.gbr-info td { padding: 6px 12px; border-bottom: 1px solid var(--line-soft,
 .gbr-grid button.cr { position: relative; }
 .gbr-grid button.cr::after { content: ''; position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: #2f6b3c; }
 .gbb-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Discussion board (Phase 4): Students → Roster → Discussion */
+.disc-btn-a { position: relative; }
+.stu-top .disc-btn-a { height: 34px; box-sizing: border-box; border-radius: 10px; padding: 0 14px; font-size: 14px; }
+.disc-badge { margin-left: 6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #b42318; color: #fff; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; }
+.stu-top .gb-btn + .gb-btn, .stu-top .disc-btn-a + .gb-btn { margin-left: 0; }
+.modal.dsa { width: min(1180px, 96vw); max-width: none; }
+.dsa .modal-head { gap: 12px; }
+.dsa-seg { margin-left: auto; }
+.dsa-wrap { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 18px; align-items: start; }
+.dsa-list { display: grid; gap: 6px; max-height: 70vh; overflow: auto; }
+.dsa-item { display: grid; gap: 2px; text-align: left; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); cursor: pointer; font: inherit; }
+.dsa-item:hover { border-color: var(--taupe); }
+.dsa-item.on { border-color: var(--taupe-dark); box-shadow: 0 0 0 1px var(--taupe-dark) inset; }
+.dsa-item.off { opacity: .6; }
+.dsa-it { font-weight: 600; font-size: 13.5px; }
+.dsa-flag { color: #b42318; margin-right: 5px; }
+.dsa-main { max-height: 70vh; overflow: auto; }
+.dsa-flags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1px solid #e8b4ad; background: #fdf3f1; border-radius: 10px; margin: 0 0 12px; font-size: 13px; }
+.dsa-f { width: 100%; }
+.dsa-f.done { color: var(--muted); }
+.dsa-post { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.dsa-post h3 { margin: 0 0 4px; }
+.dsa-text { margin: 8px 0 0; line-height: 1.5; font-size: 14px; }
+.dsa-img { display: block; max-width: 100%; max-height: 360px; border-radius: 8px; margin-top: 8px; border: 1px solid var(--line); }
+.dsa-acts { display: flex; gap: 12px; margin-top: 8px; }
+.dsa-state { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 6px; background: rgba(0,0,0,.07); color: var(--muted); }
+.dsa-h { font-size: 14px; margin: 16px 0 8px; }
+.dsa-rep { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin: 0 0 8px; }
+.dsa-rep.ins { background: rgba(var(--accent-rgb), .05); }
+.dsa-rep.off, .dsa-post .off { opacity: .6; }
+.dsa-ins { display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 1px 6px; border-radius: 5px; background: var(--taupe-dark); color: #fff; }
+.dsa-reply { display: grid; gap: 8px; margin-top: 12px; }
+.dsa-reply textarea { width: 100%; box-sizing: border-box; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; font: inherit; resize: vertical; }
+.dsa-reply .btn { justify-self: end; }
+@media (max-width: 900px) { .dsa-wrap { grid-template-columns: 1fr; } .dsa-list, .dsa-main { max-height: none; } }
+@media (max-width: 600px) { .disc-btn-a span { display: none; } }
