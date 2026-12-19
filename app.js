@@ -1795,6 +1795,43 @@ async function qzxSave(sid) {
   ['k', 'd', 't', 'n'].forEach(f => delete S.drafts[dk(f)]);
   S.qzxEd = null; render(); toast(qzLabel(k) + ' extended to ' + qzWhen(due) + '.');
 }
+/* ---------- Skills videos (student page → Coursework): what they've watched in the Student Portal ----------
+   The portal plays the 19 skills videos itself and the quiz server saves cohorts/{key}/skillVideos/{sid}
+   { v: { videoId: { secs, pct, first, last, done } } } (only seconds actually played count; Watched = 90%). Classes
+   that get portal quizzes only (First Day in 2027 or later, and Test classes). Keep this list the same as
+   SKILL_VIDEOS in the portal's skills.js and the Cloud Function. */
+const SKILL_VIDEOS = [
+  ['W_GdnvB934M', 'Stretcher', 8], ['PMEEp97zrP4', 'Reeves Sleeve', 8], ['MMZPEmha0uE', 'How to Obtain Vital Signs as an EMT', 10],
+  ['kPFUUgDqwRA', 'Medical Assessment', 10], ['RxCKXLKsDBY', 'Suctioning', 11], ['rz1T_OR53qc', 'Opening the Airway', 11], ['OLFiSF4edAU', 'OPA & NPA', 11],
+  ['wA2iKXuOPnc', 'O2 Cylinder', 11], ['iO8r2E9hvRk', 'NC & NRB', 11], ['etNGDON3Cw8', 'BVM', 11], ['IeVSHa4Mdms', 'Head-to-Toe Assessment', 24],
+  ['YYuIKc9iyH0', 'Tourniquet', 25], ['FCsajhwDVoo', 'Makeshift Tourniquet', 25], ['Ea-c5Bzt1wI', 'Cervical Spine Immobilization', 27],
+  ['ZpEXOuHQ3kg', 'Spinal Immobilization - Backboard', 28], ['AbJSE6W26eQ', 'Sling & Swath', 31], ['OqewLlgGySk', 'Splinting the Upper Extremity', 31],
+  ['FOvqFnYsnuo', 'Splinting the Lower Extremity', 31], ['gme4wyrtQis', 'Traction Splint', 31]];
+const svPortalClass = () => isTestCohort(S.cohortKey) || (isIsoDate(cohortInfo().firstDay) && cohortInfo().firstDay >= '2027-01-01');
+function svLoad(sid, again) {
+  const k = S.cohortKey + '|' + sid, box = S.svDocs || (S.svDocs = {});
+  if (k in box && !again) return box[k];
+  box[k] = undefined;
+  Store.get(P('skillVideos/' + sid)).then(d => { box[k] = d || {}; render(); }).catch(() => { box[k] = { failed: true }; render(); });
+  return undefined;
+}
+function svCard(s) {
+  if (!svPortalClass()) return '';
+  const d = svLoad(s.sid), v = (d && d.v) || {};
+  const when = ms => ms ? monthDay(isoOf(new Date(ms))) : '';
+  const done = SKILL_VIDEOS.filter(([id]) => v[id] && v[id].done).length;
+  const rows = SKILL_VIDEOS.map(([id, title, ch]) => {
+    const x = v[id];
+    const st = !x ? '<span class="muted small">Not started</span>'
+      : x.done ? `<span class="sv-ok">✓ Watched</span> <span class="muted small">${when(x.done)}</span>`
+      : `<b>${x.pct || 0}%</b> <span class="muted small">last ${when(x.last)}</span>`;
+    return `<li class="${x && x.done ? 'done' : ''}"><span>${esc(title)} <span class="muted small">Ch ${ch}</span></span><span class="sv-st">${st}${x ? ` <span class="muted small">· ${Math.round((x.secs || 0) / 60)} min played</span>` : ''}</span></li>`;
+  }).join('');
+  return `<section class="sp-card sp-wide svc"><h3>Skills videos <span class="muted small">${d === undefined ? 'loading…' : d.failed ? 'couldn’t load' : `${done} of ${SKILL_VIDEOS.length} watched`}</span>
+      <button class="eye" data-act="svReload" data-sid="${s.sid}" title="Check again" aria-label="Check again">↻</button></h3>
+    <p class="muted small">Watched in the Student Portal. Only time the video actually played counts (skipping ahead doesn’t); 90% = watched.</p>
+    <ul class="svc-list">${rows}</ul></section>`;
+}
 function revModal() {
   return `<div class="overlay" data-act="revPopClose"><div class="modal small-modal rv-modal" data-stop>
     <div class="modal-head"><h2>Review Sessions</h2><span class="rv-head-acts"><button class="eye" data-act="revReload" title="Check for new sign-ups" aria-label="Check for new sign-ups">↻</button><button class="x big" data-act="revPopClose" aria-label="Close">×</button></span></div>
@@ -3923,7 +3960,7 @@ function studentPageTop(s) {
           <dt>Contacts</dt><dd>${pcStepper(s)} <span class="muted small">of ${CONTACTS_DONE}</span></dd>
           ${pwBlock(s)}
         </dl></section>
-    </div>${qzExtCard(s)}`;
+    </div>${qzExtCard(s)}${svCard(s)}`;
   }
   return tabs; // (Academy Week: its sections follow, in drawer())
 }
@@ -5330,6 +5367,7 @@ async function act(a, el = {}, e) {
       case 'qzxOpen': S.qzxEd = d.sid; render(); break;
       case 'qzxCancel': S.qzxEd = null; render(); break;
       case 'qzxSave': await qzxSave(d.sid); break;
+      case 'svReload': svLoad(d.sid, true); render(); break;
       case 'qzxDel': await Store.set(P('students/' + d.sid), { qzExt: { [d.k]: null } }); render(); toast('Extension removed.'); break;
       case 'revReload': revLoad(true); render(); break;
       case 'revAttend': { // a past review session: Completed (ticks roster AE) / Didn't attend / Undo

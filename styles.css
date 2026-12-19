@@ -3700,3 +3700,9 @@ p.tw-owed { display: block; background: none; padding: 0; }
 .mci-file .mci-lbl { font-size: 13px; color: var(--muted); }
 .mci-file label.btn { cursor: pointer; }
 .mci-done { font-size: 14px; margin: 12px 0 0; }
+/* Student page → Coursework → Skills videos (svCard in app.js) */
+.svc h3 .eye { float: right; }
+.svc-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0 24px; }
+.svc-list li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.svc-list .sv-st { white-space: nowrap; text-align: right; }
+.svc-list .sv-ok { color: var(--sage, #4f7d5c); font-weight: 700; }
