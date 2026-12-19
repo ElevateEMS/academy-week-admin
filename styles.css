@@ -3795,7 +3795,7 @@ table.gb td.gb-sum.fail b { color: #b42318; }
 /* Gradebook: one student's attempt review (JBL-style) and the class question breakdown (v722) */
 .modal.gbr { width: min(1240px, 96vw); max-width: none; }
 .gbr-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 20px; align-items: start; }
-.gbr-side { position: sticky; top: 0; display: grid; gap: 14px; }
+.gbr-side { position: sticky; top: 0; display: grid; gap: 14px; align-content: start; max-height: calc(100vh - 170px); overflow-y: auto; padding-right: 2px; } /* (scrolls on its own) */
 .gbr-box { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--paper); font-size: 13.5px; }
 .gbr-box .gbd-h:first-of-type { margin-top: 10px; }
 .gbr-tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }
@@ -3806,8 +3806,11 @@ table.gb td.gb-sum.fail b { color: #b42318; }
 table.gbr-info { border-collapse: collapse; width: 100%; margin: 0 0 14px; font-size: 13.5px; }
 table.gbr-info th { text-align: right; padding: 6px 12px; width: 120px; background: rgba(0,0,0,.03); font-weight: 600; border-bottom: 1px solid var(--line-soft, var(--line)); }
 table.gbr-info td { padding: 6px 12px; border-bottom: 1px solid var(--line-soft, var(--line)); }
-.gbr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 6px; border: 1px solid var(--line); border-radius: 12px; padding: 10px; background: var(--paper); }
-.gbr-grid button { height: 38px; border-radius: 6px; border: 1px solid; font: inherit; font-weight: 600; cursor: pointer; }
+.gbr-gridbox { border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+.gbr-gridhead { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; padding: 9px 12px; cursor: pointer; font-weight: 600; font-size: 13.5px; }
+.gbr-gridhead .gbr-caret { margin-left: auto; color: var(--muted); }
+.gbr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(28px, 1fr)); gap: 5px; padding: 0 10px 10px; }
+.gbr-grid button { height: 28px; border-radius: 5px; border: 1px solid; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; padding: 0; }
 .gbr-grid button.ok { background: #e8f3ea; border-color: #8fbf98; color: #2f6b3c; }
 .gbr-grid button.no { background: #fbe9e6; border-color: #e0a59c; color: #9a2f22; }
 .gbr-q { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 0 14px; margin: 0 0 16px; scroll-margin-top: 8px; }
@@ -3849,7 +3852,7 @@ table.gbr-info td { padding: 6px 12px; border-bottom: 1px solid var(--line-soft,
 .gb-th:hover { color: var(--ink); text-decoration: underline; }
 @media (max-width: 900px) {
   .gbr-wrap { grid-template-columns: 1fr; }
-  .gbr-side { position: static; order: -1; }
+  .gbr-side { position: static; order: -1; max-height: none; overflow: visible; }
   .gbr-q { grid-template-columns: 1fr; }
   .gbr-qn { grid-row: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 6px; }
   .gbr-ref { grid-column: 1; }
@@ -3868,7 +3871,7 @@ table.gbr-info td { padding: 6px 12px; border-bottom: 1px solid var(--line-soft,
 .gbc-btn { margin-top: 4px; }
 .gbr-cred { margin: 8px 0 0; font-size: 12.5px; color: #2f6b3c; }
 .gbr-grid button.cr { position: relative; }
-.gbr-grid button.cr::after { content: ''; position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: #2f6b3c; }
+.gbr-grid button.cr::after { content: ''; position: absolute; top: 2px; right: 2px; width: 5px; height: 5px; border-radius: 50%; background: #2f6b3c; }
 .gbb-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* Discussion board (Phase 4): Students → Roster → Discussion */

@@ -2050,7 +2050,10 @@ function gbDetailModal() {
       ${c.log && c.log.length ? `<h3 class="gbd-h">Changes</h3><ul class="gbd-log">${c.log.map(l => `<li>${esc(when(l.at))} · ${esc(l.by || '')}: ${l.kind === 'credit' ? `gave credit on a question ${l.before == null ? '–' : gradeNum(l.before)} → ${l.after == null ? '–' : gradeNum(l.after)}` : /^retake/.test(l.kind) ? (l.kind === 'retake unlocked' ? 'allowed one retake' : l.kind === 'retake another try' ? 'allowed another try' : 'took the retake back') : `${l.kind === 'regrade' ? 'regraded after an answer fix' : l.kind === 'override removed' ? 'removed the change' : 'changed by hand'} ${l.before == null ? '–' : gradeNum(l.before)} → ${l.after == null ? '–' : gradeNum(l.after)}`}${l.note ? ` · “${esc(l.note)}”` : ''}</li>`).join('')}</ul>` : ''}
     </div>`;
   const ok = a && a.submittedAt ? Object.fromEntries((a.results || []).map(r => [r.id, r])) : {};
-  const grid = a && a.submittedAt ? `<div class="gbr-grid">${(a.qids || []).map((id, i) => `<button class="${ok[id] && ok[id].ok ? 'ok' : 'no'} ${ok[id] && ok[id].credit ? 'cr' : ''}" data-act="gbJump" data-n="${i + 1}" title="Question ${i + 1}: ${ok[id] && ok[id].credit ? 'credit given' : ok[id] && ok[id].ok ? 'correct' : 'incorrect'}">${i + 1}</button>`).join('')}</div>` : '';
+  // The question grid: smaller squares; folds away (remembered) so the notes box is right at the top.
+  const gridOff = pref('gbrGrid') === 'off', nRight = a && a.submittedAt ? (a.results || []).filter(r => r.ok).length : 0;
+  const grid = a && a.submittedAt ? `<div class="gbr-gridbox"><button class="gbr-gridhead" data-act="gbGridFold" aria-expanded="${!gridOff}">Questions <span class="muted small">${nRight} of ${(a.qids || []).length} right</span><span class="gbr-caret">${gridOff ? '▸' : '▾'}</span></button>
+    ${gridOff ? '' : `<div class="gbr-grid">${(a.qids || []).map((id, i) => `<button class="${ok[id] && ok[id].ok ? 'ok' : 'no'} ${ok[id] && ok[id].credit ? 'cr' : ''}" data-act="gbJump" data-n="${i + 1}" title="Question ${i + 1}: ${ok[id] && ok[id].credit ? 'credit given' : ok[id] && ok[id].ok ? 'correct' : 'incorrect'}">${i + 1}</button>`).join('')}</div>`}</div>` : '';
   const mins = x => { x = Math.round(x || 0); return x >= 60 ? Math.floor(x / 60) + ' min ' + (x % 60) + ' s' : x + ' s'; };
   const head = a ? `<table class="gbr-info"><tr><th>Started</th><td>${esc(when(a.startedAt))}</td></tr>
       ${a.submittedAt ? `<tr><th>Completed</th><td>${esc(when(a.submittedAt))}${a.timeUp ? ' <span class="muted small">· time ran out</span>' : ''}${a.late ? ' <span class="muted small">· last autosave scored</span>' : ''}</td></tr>
@@ -2064,7 +2067,7 @@ function gbDetailModal() {
     <div class="modal-head"><h2>${esc(qzLabel(c.k))} <span class="muted small">${nmH(s.name)}</span></h2><button class="x big" data-act="gbCellClose" aria-label="Close">×</button></div>
     <div class="modal-body pad-top" data-keep-scroll="gbr"><div class="gbr-wrap">
       <div class="gbr-main">${att && att.length ? `<div class="gbr-tabs"><span class="muted small">Attempts</span>${tabs}</div>` : ''}${head}${body}</div>
-      <aside class="gbr-side">${grid}${notes}</aside>
+      <aside class="gbr-side" data-keep-scroll="gbrside">${grid}${notes}</aside>
     </div></div></div></div>`;
 }
 // One question as the student answered it. v = their answer; r = { ok, trap }; decoy = the hidden trap choice (exams).
@@ -2336,6 +2339,7 @@ async function gbAct(a, d) {
     case 'gbClose': S.gb = null; render(); return true;
     case 'gbCell': gbCellOpen(d.sid, d.k); return true;
     case 'gbPick': S.gb.cell.pick = d.id; render(); return true;
+    case 'gbGridFold': pref('gbrGrid', pref('gbrGrid') === 'off' ? 'on' : 'off'); render(); return true;
     case 'gbJump': { const el = document.getElementById('gbr-q-' + d.n); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); return true; }
     case 'gbEditQ': gbEditQ(d.q); return true;
     case 'gbBrk': gbBrkOpen(d.k); return true;
