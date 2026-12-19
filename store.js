@@ -50,6 +50,10 @@ const Store = (() => {
       async add(colPath, data) { const id = newId(); await this.set(colPath + '/' + id, data, false); return id; },
       async del(path) { const all = read(); delete all[path]; save(all); emit(); },
       async get(path) { const v = read()[path]; return v ? JSON.parse(JSON.stringify(v)) : null; },
+      async find(path, filters) {
+        const ok = (d, [f, op, v]) => op === '==' ? d[f] === v : op === 'array-contains' ? (d[f] || []).includes(v) : true;
+        return snapshot(path, read()).filter(d => (filters || []).every(x => ok(d, x)));
+      },
       async claim(path, field) { const all = read(); if ((all[path] || {})[field]) return false; await this.set(path, { [field]: true }); return true; },
       async claimValue(path, field, value) { const all = read(); if ((all[path] || {})[field]) return false; await this.set(path, { [field]: value }); return true; },
       newId,
@@ -93,6 +97,14 @@ const Store = (() => {
     },
     // Sets doc.field = true and returns true, unless it was already true (checked on the server,
     // so two computers can't both do a one-time job). Fails when offline.
+    // Documents in a collection that match: filters = [[field, op, value], …] (e.g. [['sid', '==', sid], ['key', '==', '05']]),
+    // from the server. [{ id, ...fields }].
+    async find(path, filters) {
+      let q = db.collection(path);
+      (filters || []).forEach(([f, op, v]) => { q = q.where(f, op, v); });
+      const s = await q.get({ source: 'server' });
+      return s.docs.map(d => ({ id: d.id, ...d.data() }));
+    },
     claim: (path, field) => db.runTransaction(async tx => {
       const ref = db.doc(path), snap = await tx.get(ref);
       if (snap.exists && snap.data()[field]) return false;

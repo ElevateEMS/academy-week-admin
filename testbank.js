@@ -242,7 +242,7 @@ function tbGapBody(cid, qid, q, pick) {
     ${pick ? `<div class="tb-ask">Pick the right choice for each blank.${tbTakenNote()} <button class="btn tiny primary" data-act="tbPickSave">Save</button><button class="link" data-act="tbPickNo">Cancel</button></div>`
       : `<button class="link small tb-change" data-act="tbPick" data-ch="${cid}" data-q="${qid}">Change the right answers</button>`}`;
 }
-// (Once the portal grades quizzes, a change here will offer to re-grade the attempts already taken.)
+// (Saving a new right answer offers to regrade the portal attempts already taken: tbRegradeScan.)
 function tbTakenNote() { return ''; }
 
 /* ---------- Fixing the wording ---------- */
@@ -280,6 +280,66 @@ function tbEditBody(cid, qid, q) {
 async function tbSaveQ(cid, qid, patch, what, before, after) {
   await Store.set('tbChapters/' + cid, { q: { [qid]: { ...patch, updated: Date.now(), by: S.user && S.user.email || '' } } });
   await Store.add('tbChapters/' + cid + '/history', { qid, at: Date.now(), by: S.user && S.user.email || '', what, before, after });
+  if (what === 'answer') setTimeout(() => tbRegradeScan(qid), 300); // (portal attempts graded with the old answer: offer a regrade)
+}
+
+/* ---------- Regrade after an answer fix (Phase 3 Step 3) ----------
+   A right answer changed: every class's portal quiz attempts that had this question are graded again with the new
+   key (all-or-nothing, tbGrade), and each student's best for that quiz worked out again. A preview pop-up shows who
+   changes first (S.tbRegrade); Regrade saves the attempts (results, score, pct, regradedAt), the new bests
+   (cohorts/{key}/qzScores) and a line in each class's gradeLog. A grade changed by hand (an override) still wins. */
+async function tbRegradeScan(qid) {
+  const keys = new Set();
+  for (const c of (S.cohorts || [])) {
+    try { (await Store.find('cohorts/' + c.key + '/qzAttempts', [['qids', 'array-contains', qid]])).forEach(a => { if (a.submittedAt) keys.add(c.key + '|' + a.key); }); }
+    catch (err) { console.error('regrade scan', c.key, err); }
+  }
+  if (!keys.size) return;
+  const changes = [];
+  for (const ck of keys) {
+    const [cohort, key] = ck.split('|'), bySid = {};
+    (await Store.find('cohorts/' + cohort + '/qzAttempts', [['key', '==', key]])).filter(a => a.submittedAt).forEach(a => (bySid[a.sid] = bySid[a.sid] || []).push(a));
+    Object.entries(bySid).forEach(([sid, list]) => {
+      let oldBest = -1, newBest = -1; const upd = [];
+      list.forEach(a => {
+        oldBest = Math.max(oldBest, a.pct ?? 0);
+        if (!(a.qids || []).includes(qid)) { newBest = Math.max(newBest, a.pct ?? 0); return; }
+        const results = a.qids.map(id => { const q = tbQ(id); return { id, ok: q ? tbGrade(q, (a.answers || {})[id] ?? undefined) : false }; });
+        const score = results.filter(r => r.ok).length, pct = Math.round(score / results.length * 100);
+        newBest = Math.max(newBest, pct);
+        if (pct !== a.pct) upd.push({ path: 'cohorts/' + cohort + '/qzAttempts/' + a.id, results, score, pct });
+      });
+      if (upd.length) changes.push({ cohort, sid, name: (list.find(a => a.name) || {}).name || sid, key, oldBest, newBest, upd });
+    });
+  }
+  if (!changes.length) { toast('Students’ past attempts don’t change with this fix.'); return; }
+  S.tbRegrade = { qid, changes }; render();
+}
+function tbRegradeModal() {
+  const r = S.tbRegrade, n = r.changes.reduce((t, c) => t + c.upd.length, 0);
+  return `<div class="overlay" data-act="tbRgClose"><div class="modal small-modal" data-stop>
+    <div class="modal-head"><h2>Regrade past attempts?</h2><button class="x big" data-act="tbRgClose" aria-label="Close">×</button></div>
+    <div class="modal-body pad-top"><p>${n} attempt${n === 1 ? '' : 's'} had this question and ${n === 1 ? 'was' : 'were'} graded with the old answer. With the new one:</p>
+      <ul class="tb-rg">${r.changes.map(c => `<li><span>${esc(cname(c.cohort))} · <b>${esc(c.name)}</b> · ${esc(qzLabel(c.key))}</span>
+        <span>best ${c.oldBest}% → <b>${c.newBest}%</b> <span class="muted small">(${c.upd.length} attempt${c.upd.length === 1 ? '' : 's'})</span></span></li>`).join('')}</ul>
+      <p class="muted small">A grade changed by hand in the Gradebook stays as it is. Each change is logged.</p></div>
+    <div class="modal-foot"><button class="btn" data-act="tbRgClose">Not now</button><button class="btn primary" data-act="tbRgApply" ${r.busy ? 'disabled' : ''}>${r.busy ? 'Regrading…' : 'Regrade'}</button></div></div></div>`;
+}
+async function tbRegradeApply() {
+  const r = S.tbRegrade; if (!r) return;
+  r.busy = true; render();
+  try {
+    for (const c of r.changes) {
+      for (const u of c.upd) await Store.quiet.set(u.path, { results: u.results, score: u.score, pct: u.pct, regradedAt: Date.now() });
+      if (c.newBest !== c.oldBest) {
+        await Store.set('cohorts/' + c.cohort + '/qzScores/' + c.sid, { quizzes: { [c.key]: { best: c.newBest } } });
+        await Store.add('cohorts/' + c.cohort + '/gradeLog', { at: Date.now(), by: meName(), sid: c.sid, name: c.name, key: c.key, kind: 'regrade',
+          before: c.oldBest, after: c.newBest, note: 'Answer fixed (' + r.qid + ')' });
+      }
+    }
+    toast('Regraded.'); S.tbRegrade = null;
+  } catch (err) { r.busy = false; toast('Couldn’t finish the regrade: ' + (err.message || err)); }
+  render();
 }
 async function tbQuizToggle(cid, qid, on) {
   const set = tbQuizSet(cid), t = tb(), q = (t.chapters[cid] || {}).q || {};
@@ -763,6 +823,8 @@ async function tbAct(a, el) {
     case 'tbCh': t.ch = d.ch; pref('tbCh', d.ch); t.q = ''; t.edit = t.ask = t.pick = null; render(); window.scrollTo(0, 0); tbSideToCurrent(); return true;
     case 'tbFold': { const f = tbFolded(), m = Number(d.m); f.has(m) ? f.delete(m) : f.add(m); pref('tbFold', [...f].join(',')); render(); return true; }
     case 'tbFlt': t.flt = d.f; render(); return true;
+    case 'tbRgClose': S.tbRegrade = null; render(); return true;
+    case 'tbRgApply': await tbRegradeApply(); return true;
     case 'tbTab': t.tab = d.tab; pref('tbTab', d.tab); t.ask = t.pick = null; render(); return true;
     case 'tbAsk': { const q = chq(), i = Number(d.i), cur = q && q.correct || []; if (!q || cur.length === 1 && cur[0] === i) return true; t.ask = { key: d.ch + '/' + d.q, ch: d.ch, q: d.q, i, drop: cur.includes(i) }; t.pick = null; render(); return true; }
     case 'tbAskNo': t.ask = null; render(); return true;

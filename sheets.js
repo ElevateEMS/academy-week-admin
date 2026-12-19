@@ -209,6 +209,7 @@ const Sheets = (() => {
     createCohort: (key, info) => call('createCohort', { cohort: key, info }),
     setStatus: (key, status) => call('setStatus', { cohort: key, status }),
     renameFolder: (key, name) => call('renameFolder', { cohort: key, name }), // the cohort's Drive folder → its display name
+    syncGrades: key => call('syncGrades', { cohort: key }), // { students, courseCells }: the Grades tab + column U, from the quiz server's grades
     scheduleWeeks: key => call('scheduleWeeks', { cohort: key }), // { weeks: [{ week, lectures }] } from "<key> Suggested Schedule"
     setScheduleTitle: (key, custom) => call('setScheduleTitle', { cohort: key, custom }), // { changed, syllabus: n } heading ↔ "Course Schedule"
     saveSettings: async (key, info) => {
@@ -343,6 +344,7 @@ function sampleSheets() {
       return wait({ cohort: key, status });
     },
     async renameFolder(key, name) { console.log('Sample mode: the folder would be renamed', name); return wait({ cohort: key, name }); },
+    async syncGrades() { return { students: 0, courseCells: 0 }; },
     async scheduleWeeks() { // sample: a weekly schedule like the master's (week 0 = orientation)
       const L = ['State and course paperwork/signatures', 'Ch 1 EMS Systems Ch 2 Safety', 'Ch 3 Legal/Ethical Ch 4 Documentation Ch 5 Terminology', 'Ch 6 Human Body Ch 7 Lifespan Ch 8 Lifting/Moving **Module 1 Exam**',
         'Ch 9 Team Approach Ch 10 Assessment', 'Ch 11 Airway Ch 12 Pharm', 'Ch 13 Shock Ch 14 BLS Resuscitation', 'Ch 15 Medical Overview **Module 2 Exam** Ch 16 Respiratory', 'Ch 17 Cardiac Ch 18 Neuro',

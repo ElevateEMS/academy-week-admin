@@ -3709,3 +3709,45 @@ p.tw-owed { display: block; background: none; padding: 0; }
 /* Student page → Coursework → NREMT Practice (prCard in app.js) */
 .prc-flags { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
 .prc-flags li { background: #fbecea; color: #9b2c2c; border-radius: 8px; padding: 7px 10px; font-size: 13.5px; }
+/* Gradebook (gbModal / gbDetailModal in app.js) */
+.gb-btn { display: inline-flex; align-items: center; gap: 6px; }
+.gb-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.modal.gb-modal { width: min(1400px, 96vw); max-width: none; }
+.gb-modal .modal-head { gap: 12px; }
+.gb-head-r { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; }
+.gb-note { margin: 0 0 10px; }
+.gb-wrap { overflow: auto; max-height: min(70vh, 760px); border: 1px solid var(--line); border-radius: 10px; }
+table.gb { border-collapse: separate; border-spacing: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+table.gb th, table.gb td { padding: 0; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
+table.gb thead th { position: sticky; top: 0; z-index: 2; background: var(--paper, #fff); font-size: 11.5px; font-weight: 600; color: var(--muted); padding: 8px 6px; line-height: 1.2; }
+table.gb .gb-name { position: sticky; left: 0; z-index: 1; background: var(--paper, #fff); text-align: left; padding: 6px 12px; min-width: 170px; border-right: 1px solid var(--line); }
+table.gb thead .gb-name { z-index: 3; }
+table.gb .gb-name .link { font-weight: 600; text-align: left; }
+table.gb td.gb-sum { padding: 6px 10px; background: rgba(0,0,0,.02); }
+table.gb td.gb-sum.pass b { color: var(--sage, #4f7d5c); }
+table.gb td.gb-sum.fail b { color: #b42318; }
+.gb-miss { display: block; font-style: normal; font-size: 10.5px; color: #b42318; }
+.gb-c { display: block; width: 100%; min-width: 40px; padding: 7px 6px; border: 0; background: none; font: inherit; cursor: pointer; color: inherit; }
+.gb-c:hover { background: rgba(0,0,0,.05); }
+.gb-c.low { color: #a34e14; font-weight: 600; }
+.gb-c.miss { color: #b42318; font-weight: 700; }
+.gb-c.none { cursor: default; color: var(--muted); }
+.gb-c sup { font-size: 9px; margin-left: 1px; }
+.overlay.gb-top { z-index: 120; }
+.gbd .gbd-now { margin: 0 0 6px; }
+.gbd-ovr { display: block; font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.gbd-h { font-size: 14px; margin: 14px 0 6px; }
+.gbd-list { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 13.5px; }
+.gbd-list li span:first-child { display: inline-block; min-width: 130px; }
+.gbd-list b { margin-right: 8px; }
+.gbd-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.gbd-form input { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+.gbd-form input:first-child { width: 120px; }
+.gbd-form input:nth-child(2) { flex: 1 1 200px; }
+.gbd-log { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--muted); display: grid; gap: 3px; }
+@media (max-width: 600px) {
+  .gb-btn span { display: none; }
+  .stu-top .stu-top-right > .gb-btn { grid-area: right; justify-self: center; }
+}
+.tb-rg { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; font-size: 13.5px; }
+.tb-rg li { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding: 5px 0; }
