@@ -427,13 +427,15 @@ function sampleSheets() {
     async setReviewReviewed(key, row, email, on) { console.log('Sample mode: Reviewed', on, 'for row', row); return wait({ reviewed: on }); },
     async studentLogs() { // sample: a few uploads and sign-ins for the pretend students
       const st = ((S.sheet && S.sheet.students) || []).slice(0, 8), now = Date.now(), h = 36e5, what = ['First Class Paperwork', 'CPR Card', 'HIPAA Training', 'Review Session Sign-Up', 'Orientation Roster'];
-      const assign = [], logins = [];
+      const assign = [], logins = [], activity = [];
       st.forEach((x, i) => {
         for (let j = 0; j < 3; j++) assign.push({ at: now - (i * 7 + j * 30) * h, name: x.name, email: x.email || '', what: what[(i + j) % what.length], status: j % 2 ? 'Attested' : 'Submitted', link: j % 2 ? '' : 'https://drive.google.com/', note: '' });
-        for (let j = 0; j < 4; j++) { const at = now - (i * 5 + j * 20) * h; logins.push({ at, name: x.name, email: x.email || '', ended: j % 2 ? at + 25 * 6e4 : null, mins: j % 2 ? 25 : null, reopen: j > 1 }); }
+        for (let j = 0; j < 4; j++) { const at = now - (i * 5 + j * 20) * h; logins.push({ at, name: x.name, email: x.email || '', ended: j % 2 ? at + 25 * 6e4 : null, mins: j % 2 ? 25 : null, reopen: j > 1, device: j % 2 ? 'iPhone · Safari (home screen)' : 'Mac · Chrome' }); }
+        [['Lecture', 'Ch ' + (i + 1) + ' · Sample chapter'], ['PowerPoint', 'Ch ' + (i + 1) + ' · Sample chapter'], ['Page', 'Course Content'], ['Study guide', 'Ch ' + (i + 2) + ' · Sample chapter'], ['Study Resources', 'Terminology Review (download)']]
+          .forEach(([type, detail], j) => activity.push({ at: now - (i * 6 + j * 9) * h, name: x.name, email: x.email || '', device: j % 2 ? 'iPhone · Safari' : 'Mac · Chrome', type, detail }));
       });
       const newest = (a, b) => b.at - a.at;
-      return wait({ assign: assign.sort(newest), logins: logins.sort(newest) });
+      return wait({ assign: assign.sort(newest), logins: logins.sort(newest), activity: activity.sort(newest) });
     },
     async submissionFolder(key, student) { console.log('Sample mode: submissions folder for', student.name); return wait({ url: 'https://drive.google.com/drive/folders/sample' }); },
     async changeStudent(key, student, ch) { console.log('Sample mode:', student.name, 'would become', ch); return wait({ name: ch.name, email: ch.email, warnings: [] }); },

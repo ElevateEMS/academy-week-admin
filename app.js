@@ -1929,7 +1929,7 @@ function logsLoad(force) {
   const key = S.cohortKey, box = S.logsData || (S.logsData = {});
   if (!key || (!force && box[key] && (box[key].assign || box[key].loading))) return box[key];
   const L = box[key] = Object.assign(box[key] || {}, { loading: true, err: '' });
-  Sheets.studentLogs(key).then(o => { Object.assign(L, { assign: o.assign || [], logins: o.logins || [], loading: false, at: Date.now() }); render(); })
+  Sheets.studentLogs(key).then(o => { Object.assign(L, { assign: o.assign || [], logins: o.logins || [], activity: o.activity || [], loading: false, at: Date.now() }); render(); })
     .catch(err => { L.loading = false; L.err = err.message || String(err); render(); });
   return L;
 }
@@ -1941,15 +1941,27 @@ function logsFilter(list) {
   const from = isIsoDate(L.from) ? parseIso(L.from).getTime() : null, to = isIsoDate(L.to) ? parseIso(L.to).getTime() + 864e5 : null;
   return list.filter(x => (!q || (x.name + ' ' + x.email).toLowerCase().includes(q)) && (from == null || (x.at || 0) >= from) && (to == null || (x.at || 0) < to));
 }
+// The Activity Log's types (Student Hub portal: siteAct), in the Type filter's order.
+const LOGS_TYPES = [['Lecture', 'Lectures'], ['PowerPoint', 'PowerPoints'], ['Study guide', 'Study guides'], ['Extra', 'Extras'], ['Study Resources', 'Study Resources'],
+  ['NREMT Practice', 'NREMT Practice'], ['Discussion', 'Discussion'], ['Quiz', 'Quizzes & exams'], ['Page', 'Page visits']];
+const logsTypeOk = (x, t) => !t || x.type === t || (t === 'Quiz' && x.type === 'Exam');
+const logsTypeSel = (cur, which) => `<select class="lg-type" data-lgt="${which}" aria-label="Type"><option value="">All types</option>${LOGS_TYPES.map(([v, l]) => `<option value="${esc(v)}" ${cur === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+const logsLoginRows = (list, who = true) => `<table class="lg-t"><colgroup><col style="width:170px">${who ? '<col>' : ''}<col style="width:110px"><col${who ? ' style="width:22%"' : ''}><col style="width:110px"></colgroup>
+  <thead><tr><th>When</th>${who ? '<th>Student</th>' : ''}<th>Type</th><th>Device</th><th>Stayed</th></tr></thead><tbody>${list.map(x => `<tr><td class="lg-when">${esc(logsWhen(x.at))}</td>${who ? `<td>${esc(x.name)}</td>` : ''}
+  <td>${x.reopen ? '<span class="muted">Reopened</span>' : 'Signed in'}</td><td>${esc(x.device || '–')}</td><td>${logsMins(x.mins)}</td></tr>`).join('')}</tbody></table>`;
+const logsActRows = (list, who) => `<table class="lg-t"><colgroup><col style="width:150px">${who ? '<col style="width:20%">' : ''}<col style="width:130px"><col><col style="width:20%"></colgroup>
+  <thead><tr><th>When</th>${who ? '<th>Student</th>' : ''}<th>Type</th><th>What</th><th>Device</th></tr></thead><tbody>${list.map(x => `<tr><td class="lg-when">${esc(logsWhen(x.at))}</td>${who ? `<td>${esc(x.name)}</td>` : ''}
+  <td>${esc((LOGS_TYPES.find(([v]) => v === x.type) || [0, x.type])[1].replace(/s$/, '').replace('Quizzes & exam', x.type))}</td><td>${esc(x.detail)}</td><td class="muted">${esc(x.device || '')}</td></tr>`).join('')}</tbody></table>`;
+const logsMore = n => n > 500 ? `<p class="muted small">Showing the newest 500 of ${n}. Search a name, pick a type or dates to narrow it.</p>` : '';
 function logsModal() {
   const L = S.logs, D = (S.logsData || {})[S.cohortKey] || {};
   const tab = (id, label, n) => `<button class="${L.tab === id ? 'on' : ''}" data-act="logsTab" data-tab="${id}">${label}${n != null ? ` <span class="muted small">${n}</span>` : ''}</button>`;
   const filters = L.tab === 'review' ? '' : `<div class="lg-filters">
       <input id="logsQ" data-draft="logsQ" type="search" placeholder="Search a student" value="${esc(L.q || '')}" autocomplete="off">
+      ${L.tab === 'activity' ? logsTypeSel(L.type || '', 'logsType') : ''}
       <label>From <input id="logsFrom" data-draft="logsFrom" type="date" value="${esc(L.from || '')}"></label>
       <label>To <input id="logsTo" data-draft="logsTo" type="date" value="${esc(L.to || '')}"></label>
-      ${L.q || L.from || L.to ? '<button class="link" data-act="logsClear">Clear</button>' : ''}
-      ${L.tab === 'login' ? `<label class="lg-reopen" title="A reopen = they came back on a saved sign-in (opened the portal again) instead of entering a code">${circle(!L.reopens, 'data-act="logsReopens"')} Hide reopens</label>` : ''}</div>`;
+      ${L.q || L.from || L.to || L.type ? '<button class="link" data-act="logsClear">Clear</button>' : ''}</div>`;
   let body;
   if (L.tab === 'review') body = `<div class="lg-review">${reviewBox()}</div>`;
   else if (!D.assign) body = D.err ? `<p class="muted">Couldn’t read the logs: ${esc(D.err)} <button class="link" data-act="logsReload">Try again</button></p>` : '<p class="muted">Reading the logs…</p>';
@@ -1957,51 +1969,57 @@ function logsModal() {
     const rows = logsFilter(D.assign);
     body = rows.length ? `<table class="lg-t"><colgroup><col style="width:150px"><col style="width:22%"><col><col style="width:22%"><col style="width:88px"></colgroup><thead><tr><th>When</th><th>Student</th><th>Assignment</th><th>Status</th><th></th></tr></thead><tbody>${rows.slice(0, 500).map(x => `<tr>
         <td class="lg-when">${esc(logsWhen(x.at))}</td><td>${esc(x.name)}</td><td>${esc(x.what)}${x.note ? `<span class="muted small lg-note">${esc(x.note)}</span>` : ''}</td><td>${esc(x.status)}</td>
-        <td>${/^https?:/.test(x.link) ? `<a class="link" href="${esc(x.link)}" target="_blank" rel="noopener">Open file</a>` : ''}</td></tr>`).join('')}</tbody></table>
-        ${rows.length > 500 ? `<p class="muted small">Showing the newest 500 of ${rows.length}. Search a name or pick dates to narrow it.</p>` : ''}` : '<p class="muted">Nothing matches.</p>';
+        <td>${/^https?:/.test(x.link) ? `<a class="link" href="${esc(x.link)}" target="_blank" rel="noopener">Open file</a>` : ''}</td></tr>`).join('')}</tbody></table>${logsMore(rows.length)}` : '<p class="muted">Nothing matches.</p>';
+  } else if (L.tab === 'activity') {
+    const rows = logsFilter(D.activity || []).filter(x => logsTypeOk(x, L.type));
+    body = rows.length ? logsActRows(rows.slice(0, 500), true) + logsMore(rows.length) : `<p class="muted">${(D.activity || []).length ? 'Nothing matches.' : 'No activity yet. It’s recorded from now on: lectures, PowerPoints, study guides, extras, Study Resources and more.'}</p>`;
   } else {
-    // Hide reopens (on by default): only real sign-ins (entered a code); a reopen = came back on a saved sign-in.
-    const rows = logsFilter(D.logins).filter(x => L.reopens || !x.reopen);
-    body = rows.length ? `<table class="lg-t"><colgroup><col style="width:170px"><col><col style="width:120px"><col style="width:140px"></colgroup><thead><tr><th>When</th><th>Student</th><th>Type</th><th>Stayed</th></tr></thead><tbody>${rows.slice(0, 500).map(x => `<tr>
-        <td class="lg-when">${esc(logsWhen(x.at))}</td><td>${esc(x.name)}</td><td>${x.reopen ? '<span class="muted">Reopened</span>' : 'Signed in'}</td><td>${logsMins(x.mins)}</td></tr>`).join('')}</tbody></table>
-        ${rows.length > 500 ? `<p class="muted small">Showing the newest 500 of ${rows.length}. Search a name or pick dates to narrow it.</p>` : ''}` : '<p class="muted">Nothing matches.</p>';
+    const rows = logsFilter(D.logins);
+    body = rows.length ? logsLoginRows(rows.slice(0, 500)) + logsMore(rows.length) : '<p class="muted">Nothing matches.</p>';
   }
   return `<div class="overlay gb-top" data-act="logsClose"><div class="modal lg-modal" data-stop>
     <div class="modal-head"><h2>Logs <span class="muted small">${esc(cname(S.cohortKey))}</span></h2><span class="rv-head-acts"><button class="eye" data-act="logsReload" title="Read the logs again" aria-label="Read the logs again">↻</button><button class="x big" data-act="logsClose" aria-label="Close">×</button></span></div>
-    <div class="modal-body pad-top lg-body"><div class="seg lg-tabs">${tab('assign', 'Assignments', D.assign ? D.assign.length : null)}${tab('login', 'Logins', D.logins ? D.logins.length : null)}${tab('review', 'Review Sign-Ups')}</div>
+    <div class="modal-body pad-top lg-body"><div class="seg lg-tabs">${tab('review', 'Review Sign-Ups')}${tab('assign', 'Assignments', D.assign ? D.assign.length : null)}${tab('activity', 'Activity', D.activity ? D.activity.length : null)}${tab('login', 'Logins', D.logins ? D.logins.length : null)}</div>
       ${filters}<div class="lg-list" data-keep-scroll="logs">${D.loading && D.assign ? '<p class="muted small">Checking for new rows…</p>' : ''}${body}</div></div></div></div>`;
 }
 function logsAct(a, d) {
   switch (a) {
-    case 'logsOpen': S.logs = { tab: d.tab || 'assign', q: d.q || '', from: '', to: '', reopens: false }; logsLoad(false); render(); return true;
-    case 'logsReopens': S.logs.reopens = !S.logs.reopens; render(); return true;
-    case 'logsSpReopens': S.logsSpReopens = !S.logsSpReopens; render(); return true;
-    case 'logsFold': pref('lgFold-' + d.k, pref('lgFold-' + d.k) === 'off' ? 'on' : 'off'); render(); return true;
+    case 'logsOpen': S.logs = { tab: d.tab || 'review', q: d.q || '', from: '', to: '', type: '' }; logsLoad(false); render(); return true;
     case 'logsClose': S.logs = null; render(); return true;
     case 'logsTab': S.logs.tab = d.tab; render(); return true;
     case 'logsReload': logsLoad(true); if (S.logs && S.logs.tab === 'review') revLoad(true); render(); return true;
-    case 'logsClear': Object.assign(S.logs, { q: '', from: '', to: '' }); render(); return true;
+    case 'logsClear': Object.assign(S.logs, { q: '', from: '', to: '', type: '' }); render(); return true;
+    case 'logsSec': pref('lgSec', d.k); render(); return true;
   }
   return false;
 }
-// Student page → Logs tab: all their uploads & attestations and their sign-ins (Hide reopens, like the Logs pop-up).
+// Student page → Logs tab: three sections (one at a time, remembered): Uploads & attestations · Activity · Sign-ins.
 function logsStudent(s) {
   const D = logsLoad(false) || {}, e = String(s.email || '').trim().toLowerCase(), n = String(s.name || '').trim().toLowerCase();
   const mine = x => (e && String(x.email).toLowerCase() === e) || String(x.name).toLowerCase() === n;
   if (!D.assign) return `<section class="sp-card sp-wide"><p class="muted">${D.err ? 'Couldn’t read the logs: ' + esc(D.err) : 'Reading the logs…'}</p></section>`;
-  const a = D.assign.filter(mine), all = D.logins.filter(mine), l = all.filter(x => S.logsSpReopens || !x.reopen);
-  // Each section folds (▾ / ▸), remembered on this device for every student.
-  const fold = k => pref('lgFold-' + k) === 'off';
-  const foldBtn = (k, label, n) => `<button class="lg-fold" data-act="logsFold" data-k="${k}" aria-expanded="${!fold(k)}"><svg viewBox="0 0 24 24" aria-hidden="true" style="${fold(k) ? 'transform:rotate(-90deg)' : ''}"><path d="M6 9l6 6 6-6"/></svg>${label} <span class="muted small">${n}</span></button>`;
-  return `<div class="lgs">
-    <section class="sp-card sp-wide ${fold('up') ? 'lg-folded' : ''}"><h3>${foldBtn('up', 'Uploads &amp; attestations', a.length)}</h3>
-      ${fold('up') ? '' : a.length ? `<table class="lg-t"><colgroup><col style="width:150px"><col><col style="width:28%"><col style="width:88px"></colgroup><tbody>${a.map(x => `<tr><td class="lg-when">${esc(logsWhen(x.at))}</td>
-        <td>${esc(x.what)}${x.note ? `<span class="muted small lg-note">${esc(x.note)}</span>` : ''}</td><td>${esc(x.status)}</td>
-        <td>${/^https?:/.test(x.link) ? `<a class="link" href="${esc(x.link)}" target="_blank" rel="noopener">Open file</a>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="muted small">None yet.</p>'}</section>
-    <section class="sp-card sp-wide ${fold('in') ? 'lg-folded' : ''}"><h3>${foldBtn('in', 'Sign-ins', l.length)}${fold('in') ? '' : `<label class="lg-reopen" title="A reopen = they came back on a saved sign-in (opened the portal again) instead of entering a code">${circle(!S.logsSpReopens, 'data-act="logsSpReopens"')} Hide reopens</label>`}</h3>
-      ${fold('in') ? '' : l.length ? `<table class="lg-t"><colgroup><col style="width:170px"><col><col style="width:140px"></colgroup><tbody>${l.map(x => `<tr><td class="lg-when">${esc(logsWhen(x.at))}</td>
-        <td>${x.reopen ? '<span class="muted">Reopened</span>' : 'Signed in'}</td><td>${logsMins(x.mins)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted small">None yet.</p>'}</section>
-    <p class="muted small">Every class's logs, with search and dates: the Logs button on the roster.</p></div>`;
+  const a = D.assign.filter(mine), act = (D.activity || []).filter(mine), l = D.logins.filter(mine);
+  const sec = ['up', 'act', 'in'].includes(pref('lgSec')) ? pref('lgSec') : 'up';
+  const btn = (k, label, cnt) => `<button class="${sec === k ? 'on' : ''}" data-act="logsSec" data-k="${k}">${label} <span class="muted small">${cnt}</span></button>`;
+  let body;
+  if (sec === 'up') body = a.length ? `<table class="lg-t"><colgroup><col style="width:150px"><col><col style="width:28%"><col style="width:88px"></colgroup><tbody>${a.map(x => `<tr><td class="lg-when">${esc(logsWhen(x.at))}</td>
+      <td>${esc(x.what)}${x.note ? `<span class="muted small lg-note">${esc(x.note)}</span>` : ''}</td><td>${esc(x.status)}</td>
+      <td>${/^https?:/.test(x.link) ? `<a class="link" href="${esc(x.link)}" target="_blank" rel="noopener">Open file</a>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="muted small">None yet.</p>';
+  else if (sec === 'in') body = l.length ? logsLoginRows(l, false) : '<p class="muted small">None yet.</p>';
+  else {
+    // Per chapter: lecture played / PowerPoint / study guide (the first time), then their timeline (Type filter).
+    const first = {}; act.slice().reverse().forEach(x => { const m = String(x.detail).match(/^Ch (\d+)(?: · ([^·]+))?/); if (!m || !['Lecture', 'PowerPoint', 'Study guide'].includes(x.type)) return;
+      const c = first[m[1]] || (first[m[1]] = { name: (m[2] || '').trim() }); if (!c[x.type]) c[x.type] = x.at; if (!c.name && m[2]) c.name = m[2].trim(); });
+    const chs = Array.from({ length: 39 }, (_, i) => String(i + 1)), mark = ms => ms ? `<span class="lg-yes" title="${esc(logsWhen(ms))}">✓ ${esc(new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</span>` : '<span class="muted">–</span>';
+    const t = S.logsSpType || '', list = act.filter(x => logsTypeOk(x, t));
+    body = `<details class="lg-sum" open><summary>Resources by chapter</summary><table class="lg-t lg-ch"><colgroup><col><col style="width:110px"><col style="width:110px"><col style="width:110px"></colgroup>
+        <thead><tr><th>Chapter</th><th>Lecture</th><th>PowerPoint</th><th>Study guide</th></tr></thead><tbody>${chs.map(c => { const x = first[c] || {};
+          return `<tr><td>Ch ${c}${x.name ? ` <span class="muted small">${esc(x.name)}</span>` : ''}</td><td>${mark(x.Lecture)}</td><td>${mark(x.PowerPoint)}</td><td>${mark(x['Study guide'])}</td></tr>`; }).join('')}</tbody></table></details>
+      <div class="lg-filters lg-sp-f">${logsTypeSel(t, 'logsSpType')}</div>
+      ${list.length ? logsActRows(list, false) : `<p class="muted small">${act.length ? 'Nothing of that type.' : 'No activity yet (it’s recorded from Dec 20, 2026 on).'}</p>`}`;
+  }
+  return `<section class="sp-card sp-wide lgs"><div class="seg lg-tabs lg-sec">${btn('up', 'Uploads &amp; attestations', a.length)}${btn('act', 'Activity', act.length)}${btn('in', 'Sign-ins', l.length)}</div>${body}
+    <p class="muted small lg-foot">Every class’s logs, with search and dates: the Logs button on the roster.</p></section>`;
 }
 function discWatchReplies(id) {
   S.discA.reps = S.discA.reps || {};
@@ -5401,6 +5419,7 @@ document.addEventListener('input', e => {
   if (staffInput(t)) return; // the Pay window (staffpay.js)
   if (adminInput(t)) return; // Admin page sticky notes
   if (t.dataset.qzd && S.qzDlEd) { qzdInput(t); return; } // Quiz & exam deadlines pop-up
+  if (t.dataset.lgt) { if (t.dataset.lgt === 'logsType' && S.logs) S.logs.type = t.value; else S.logsSpType = t.value; render(); return; } // (Logs: the Type filter)
   if (!k) return;
   if (k === 'search') { S.search = t.value; render(); return; }
   if (k === 'libSearch') { S.drafts.libSearch = t.value; render(); return; }
