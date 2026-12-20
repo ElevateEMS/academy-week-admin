@@ -3935,3 +3935,6 @@ table.gbr-info td { padding: 6px 12px; border-bottom: 1px solid var(--line-soft,
   .gbr-main, .gbr-side { overflow: visible; padding: 0; }
   .gbr-side { order: -1; }
 }
+/* v730: Discussion is an outlined button like Enrollment, so Gradebook is the one filled button. */
+.stu-top .gb-btn.disc-btn-a { background: var(--paper); border-color: var(--line); color: var(--ink); font-weight: 400; }
+.stu-top .gb-btn.disc-btn-a:hover { background: var(--paper); border-color: var(--taupe); }
