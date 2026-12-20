@@ -1999,13 +1999,25 @@ function logsStudent(s) {
   const mine = x => (e && String(x.email).toLowerCase() === e) || String(x.name).toLowerCase() === n;
   if (!D.assign) return `<section class="sp-card sp-wide"><p class="muted">${D.err ? 'Couldn’t read the logs: ' + esc(D.err) : 'Reading the logs…'}</p></section>`;
   const a = D.assign.filter(mine), act = (D.activity || []).filter(mine), l = D.logins.filter(mine);
-  const sec = ['up', 'act', 'in'].includes(pref('lgSec')) ? pref('lgSec') : 'up';
+  const sec = ['up', 'act', 'sv', 'in'].includes(pref('lgSec')) ? pref('lgSec') : 'up';
+  const svOn = svPortalClass(), svD = svOn ? svLoad(s.sid) : null, svV = (svD && svD.v) || {}, svDone = SKILL_VIDEOS.filter(([id]) => svV[id] && svV[id].done).length;
   const btn = (k, label, cnt) => `<button class="${sec === k ? 'on' : ''}" data-act="logsSec" data-k="${k}">${label} <span class="muted small">${cnt}</span></button>`;
   let body;
   if (sec === 'up') body = a.length ? `<table class="lg-t"><colgroup><col style="width:150px"><col><col style="width:28%"><col style="width:88px"></colgroup><tbody>${a.map(x => `<tr><td class="lg-when">${esc(logsWhen(x.at))}</td>
       <td>${esc(x.what)}${x.note ? `<span class="muted small lg-note">${esc(x.note)}</span>` : ''}</td><td>${esc(x.status)}</td>
       <td>${/^https?:/.test(x.link) ? `<a class="link" href="${esc(x.link)}" target="_blank" rel="noopener">Open file</a>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="muted small">None yet.</p>';
   else if (sec === 'in') body = l.length ? logsLoginRows(l, false) : '<p class="muted small">None yet.</p>';
+  else if (sec === 'sv') {
+    // Skills videos (the same record as Coursework's card), as a log: most recently watched first, not started last.
+    const day = ms => ms ? esc(new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) : '–';
+    const list = SKILL_VIDEOS.map(([id, title, ch]) => ({ id, title, ch, x: svV[id] })).sort((a, b) => ((b.x && b.x.last) || 0) - ((a.x && a.x.last) || 0));
+    body = !svOn ? '<p class="muted small">Skills video tracking started with Spring 2027.</p>' : svD === undefined ? '<p class="muted small">Loading…</p>'
+      : `<table class="lg-t"><colgroup><col><col style="width:130px"><col style="width:110px"><col style="width:110px"><col style="width:110px"></colgroup>
+        <thead><tr><th>Video</th><th>Status</th><th>First watched</th><th>Last watched</th><th>Played</th></tr></thead><tbody>${list.map(({ title, ch, x }) => `<tr class="${x ? '' : 'lg-dim'}">
+          <td>${esc(title)} <span class="muted small">Ch ${ch}</span></td><td>${!x ? '<span class="muted">Not started</span>' : x.done ? '<span class="lg-yes">✓ Watched</span>' : `<b>${x.pct || 0}%</b>`}</td>
+          <td class="lg-when">${day(x && x.first)}</td><td class="lg-when">${day(x && x.last)}</td><td>${x ? Math.round((x.secs || 0) / 60) + ' min' : '–'}</td></tr>`).join('')}</tbody></table>
+        <p class="muted small">Only time the video actually played counts (skipping ahead doesn’t); 90% = watched.</p>`;
+  }
   else {
     // Per chapter: lecture played / PowerPoint / study guide (the first time), then their timeline (Type filter).
     const first = {}; act.slice().reverse().forEach(x => { const m = String(x.detail).match(/^Ch (\d+)(?: · ([^·]+))?/); if (!m || !['Lecture', 'PowerPoint', 'Study guide'].includes(x.type)) return;
@@ -2018,7 +2030,7 @@ function logsStudent(s) {
       <div class="lg-filters lg-sp-f">${logsTypeSel(t, 'logsSpType')}</div>
       ${list.length ? logsActRows(list, false) : `<p class="muted small">${act.length ? 'Nothing of that type.' : 'No activity yet (it’s recorded from Dec 20, 2026 on).'}</p>`}`;
   }
-  return `<section class="sp-card sp-wide lgs"><div class="seg lg-tabs lg-sec">${btn('up', 'Uploads &amp; attestations', a.length)}${btn('act', 'Activity', act.length)}${btn('in', 'Sign-ins', l.length)}</div>${body}
+  return `<section class="sp-card sp-wide lgs"><div class="seg lg-tabs lg-sec">${btn('up', 'Uploads &amp; attestations', a.length)}${btn('act', 'Activity', act.length)}${btn('sv', 'Skills videos', svOn ? svDone + '/' + SKILL_VIDEOS.length : '–')}${btn('in', 'Sign-ins', l.length)}</div>${body}
     <p class="muted small lg-foot">Every class’s logs, with search and dates: the Logs button on the roster.</p></section>`;
 }
 function discWatchReplies(id) {

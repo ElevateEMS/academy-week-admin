@@ -4011,3 +4011,4 @@ table.lg-ch td { padding: 5px 10px; }
 .lg-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; box-sizing: border-box; }
 .lg-tabs button { justify-content: center; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lg-tabs button { padding: 7px 11px; }
+tr.lg-dim td { color: var(--muted); }
