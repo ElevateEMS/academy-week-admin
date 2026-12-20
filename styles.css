@@ -3982,3 +3982,17 @@ table.lg-t td { overflow-wrap: anywhere; }
 .lgs { display: grid; gap: 14px; }
 .lgs h3 { display: flex; align-items: center; gap: 8px; }
 .lgs table.lg-t { margin-top: 4px; }
+
+/* v734: Discussion is one fixed size (the list and the open post scroll on their own); the student Logs sections fold. */
+.modal.dsa { height: min(780px, calc(100vh - 40px)); }
+.modal.dsa > .modal-body { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; padding-bottom: 0; }
+.dsa-wrap { flex: 1; min-height: 0; align-items: stretch; }
+.dsa-list, .dsa-main { max-height: none; min-height: 0; overflow-y: auto; padding-bottom: 16px; }
+.dsa-list { align-content: start; }
+.lg-fold { all: unset; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font: inherit; }
+.lg-fold svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
+.lg-folded h3 { margin-bottom: 0; }
+@media (max-width: 900px) {
+  .modal.dsa { height: auto; }
+  .modal.dsa > .modal-body { overflow: auto; display: block; }
+}

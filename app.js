@@ -1949,7 +1949,7 @@ function logsModal() {
       <label>From <input id="logsFrom" data-draft="logsFrom" type="date" value="${esc(L.from || '')}"></label>
       <label>To <input id="logsTo" data-draft="logsTo" type="date" value="${esc(L.to || '')}"></label>
       ${L.q || L.from || L.to ? '<button class="link" data-act="logsClear">Clear</button>' : ''}
-      ${L.tab === 'login' ? `<label class="lg-reopen">${circle(!L.reopens, 'data-act="logsReopens"')} Hide reopens</label>` : ''}</div>`;
+      ${L.tab === 'login' ? `<label class="lg-reopen" title="A reopen = they came back on a saved sign-in (opened the portal again) instead of entering a code">${circle(!L.reopens, 'data-act="logsReopens"')} Hide reopens</label>` : ''}</div>`;
   let body;
   if (L.tab === 'review') body = `<div class="lg-review">${reviewBox()}</div>`;
   else if (!D.assign) body = D.err ? `<p class="muted">Couldn’t read the logs: ${esc(D.err)} <button class="link" data-act="logsReload">Try again</button></p>` : '<p class="muted">Reading the logs…</p>';
@@ -1976,6 +1976,7 @@ function logsAct(a, d) {
     case 'logsOpen': S.logs = { tab: d.tab || 'assign', q: d.q || '', from: '', to: '', reopens: false }; logsLoad(false); render(); return true;
     case 'logsReopens': S.logs.reopens = !S.logs.reopens; render(); return true;
     case 'logsSpReopens': S.logsSpReopens = !S.logsSpReopens; render(); return true;
+    case 'logsFold': pref('lgFold-' + d.k, pref('lgFold-' + d.k) === 'off' ? 'on' : 'off'); render(); return true;
     case 'logsClose': S.logs = null; render(); return true;
     case 'logsTab': S.logs.tab = d.tab; render(); return true;
     case 'logsReload': logsLoad(true); if (S.logs && S.logs.tab === 'review') revLoad(true); render(); return true;
@@ -1989,13 +1990,16 @@ function logsStudent(s) {
   const mine = x => (e && String(x.email).toLowerCase() === e) || String(x.name).toLowerCase() === n;
   if (!D.assign) return `<section class="sp-card sp-wide"><p class="muted">${D.err ? 'Couldn’t read the logs: ' + esc(D.err) : 'Reading the logs…'}</p></section>`;
   const a = D.assign.filter(mine), all = D.logins.filter(mine), l = all.filter(x => S.logsSpReopens || !x.reopen);
+  // Each section folds (▾ / ▸), remembered on this device for every student.
+  const fold = k => pref('lgFold-' + k) === 'off';
+  const foldBtn = (k, label, n) => `<button class="lg-fold" data-act="logsFold" data-k="${k}" aria-expanded="${!fold(k)}"><svg viewBox="0 0 24 24" aria-hidden="true" style="${fold(k) ? 'transform:rotate(-90deg)' : ''}"><path d="M6 9l6 6 6-6"/></svg>${label} <span class="muted small">${n}</span></button>`;
   return `<div class="lgs">
-    <section class="sp-card sp-wide"><h3>Uploads &amp; attestations <span class="muted small">${a.length}</span></h3>
-      ${a.length ? `<table class="lg-t"><colgroup><col style="width:150px"><col><col style="width:28%"><col style="width:88px"></colgroup><tbody>${a.map(x => `<tr><td class="lg-when">${esc(logsWhen(x.at))}</td>
+    <section class="sp-card sp-wide ${fold('up') ? 'lg-folded' : ''}"><h3>${foldBtn('up', 'Uploads &amp; attestations', a.length)}</h3>
+      ${fold('up') ? '' : a.length ? `<table class="lg-t"><colgroup><col style="width:150px"><col><col style="width:28%"><col style="width:88px"></colgroup><tbody>${a.map(x => `<tr><td class="lg-when">${esc(logsWhen(x.at))}</td>
         <td>${esc(x.what)}${x.note ? `<span class="muted small lg-note">${esc(x.note)}</span>` : ''}</td><td>${esc(x.status)}</td>
         <td>${/^https?:/.test(x.link) ? `<a class="link" href="${esc(x.link)}" target="_blank" rel="noopener">Open file</a>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="muted small">None yet.</p>'}</section>
-    <section class="sp-card sp-wide"><h3>Sign-ins <span class="muted small">${l.length}</span><label class="lg-reopen">${circle(!S.logsSpReopens, 'data-act="logsSpReopens"')} Hide reopens</label></h3>
-      ${l.length ? `<table class="lg-t"><colgroup><col style="width:170px"><col><col style="width:140px"></colgroup><tbody>${l.map(x => `<tr><td class="lg-when">${esc(logsWhen(x.at))}</td>
+    <section class="sp-card sp-wide ${fold('in') ? 'lg-folded' : ''}"><h3>${foldBtn('in', 'Sign-ins', l.length)}${fold('in') ? '' : `<label class="lg-reopen" title="A reopen = they came back on a saved sign-in (opened the portal again) instead of entering a code">${circle(!S.logsSpReopens, 'data-act="logsSpReopens"')} Hide reopens</label>`}</h3>
+      ${fold('in') ? '' : l.length ? `<table class="lg-t"><colgroup><col style="width:170px"><col><col style="width:140px"></colgroup><tbody>${l.map(x => `<tr><td class="lg-when">${esc(logsWhen(x.at))}</td>
         <td>${x.reopen ? '<span class="muted">Reopened</span>' : 'Signed in'}</td><td>${logsMins(x.mins)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted small">None yet.</p>'}</section>
     <p class="muted small">Every class's logs, with search and dates: the Logs button on the roster.</p></div>`;
 }
@@ -2016,12 +2020,14 @@ function discModalA() {
   threads.sort((a, b) => (openIds.has(b.id) - openIds.has(a.id)) || (b.lastAt || 0) - (a.lastAt || 0));
   const list = threads.filter(t => d.filter !== 'open' || openIds.has(t.id));
   const who = x => `<b>${esc(x.name || x.email || 'Student')}</b>${x.instructor ? ' <span class="dsa-ins">Instructor</span>' : x.anon ? ' <span class="muted small">(posted anonymously)</span>' : ''}`;
+  // The first post in the list opens on its own (and again when the filter hides the open one): never an empty side.
+  if (!list.some(x => x.id === d.open) && list[0]) { d.open = list[0].id; discWatchReplies(d.open); }
   const t = threads.find(x => x.id === d.open);
   const left = `<div class="dsa-list">${list.length ? list.map(x => `<button class="dsa-item ${x.id === d.open ? 'on' : ''} ${x.hidden || x.deleted ? 'off' : ''}" data-act="discPick" data-id="${x.id}">
       <span class="dsa-it">${openIds.has(x.id) ? '<span class="dsa-flag">⚑</span>' : ''}${esc(x.title || '')}</span>
       <span class="muted small">${esc(x.name || '')}${x.anon ? ' (anonymous)' : ''} · ${esc(DISC_TOPIC(x.topic))}${x.chapter ? ' · Ch ' + x.chapter : ''} · ${x.replies || 0} repl${x.replies === 1 ? 'y' : 'ies'} · ${ago(x.lastAt || x.at)}${x.deleted ? ' · deleted' : x.hidden ? ' · hidden' : ''}</span></button>`).join('')
     : `<p class="muted small">${d.filter === 'open' ? 'Nothing needs you right now.' : 'No posts yet.'}</p>`}</div>`;
-  let right = '<p class="muted">Pick a post.</p>';
+  let right = '';
   if (t) {
     const tf = flags.filter(f => f.thread === t.id).sort((a, b) => (b.at || 0) - (a.at || 0)), reps = (d.reps || {})[t.id];
     const state = x => x.deleted ? '<span class="dsa-state">Deleted</span>' : x.hidden ? '<span class="dsa-state">Hidden from students</span>' : '';
