@@ -430,7 +430,7 @@ function sampleSheets() {
       const assign = [], logins = [];
       st.forEach((x, i) => {
         for (let j = 0; j < 3; j++) assign.push({ at: now - (i * 7 + j * 30) * h, name: x.name, email: x.email || '', what: what[(i + j) % what.length], status: j % 2 ? 'Attested' : 'Submitted', link: j % 2 ? '' : 'https://drive.google.com/', note: '' });
-        for (let j = 0; j < 4; j++) { const at = now - (i * 5 + j * 20) * h; logins.push({ at, name: x.name, email: x.email || '', ended: j % 2 ? at + 25 * 6e4 : null, mins: j % 2 ? 25 : null }); }
+        for (let j = 0; j < 4; j++) { const at = now - (i * 5 + j * 20) * h; logins.push({ at, name: x.name, email: x.email || '', ended: j % 2 ? at + 25 * 6e4 : null, mins: j % 2 ? 25 : null, reopen: j > 1 }); }
       });
       const newest = (a, b) => b.at - a.at;
       return wait({ assign: assign.sort(newest), logins: logins.sort(newest) });

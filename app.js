@@ -1948,30 +1948,34 @@ function logsModal() {
       <input id="logsQ" data-draft="logsQ" type="search" placeholder="Search a student" value="${esc(L.q || '')}" autocomplete="off">
       <label>From <input id="logsFrom" data-draft="logsFrom" type="date" value="${esc(L.from || '')}"></label>
       <label>To <input id="logsTo" data-draft="logsTo" type="date" value="${esc(L.to || '')}"></label>
-      ${L.q || L.from || L.to ? '<button class="link" data-act="logsClear">Clear</button>' : ''}</div>`;
+      ${L.q || L.from || L.to ? '<button class="link" data-act="logsClear">Clear</button>' : ''}
+      ${L.tab === 'login' ? `<label class="lg-reopen">${circle(!L.reopens, 'data-act="logsReopens"')} Hide reopens</label>` : ''}</div>`;
   let body;
   if (L.tab === 'review') body = `<div class="lg-review">${reviewBox()}</div>`;
   else if (!D.assign) body = D.err ? `<p class="muted">Couldn’t read the logs: ${esc(D.err)} <button class="link" data-act="logsReload">Try again</button></p>` : '<p class="muted">Reading the logs…</p>';
   else if (L.tab === 'assign') {
     const rows = logsFilter(D.assign);
-    body = rows.length ? `<table class="lg-t"><thead><tr><th>When</th><th>Student</th><th>Assignment</th><th>Status</th><th></th></tr></thead><tbody>${rows.slice(0, 500).map(x => `<tr>
+    body = rows.length ? `<table class="lg-t"><colgroup><col style="width:150px"><col style="width:22%"><col><col style="width:22%"><col style="width:88px"></colgroup><thead><tr><th>When</th><th>Student</th><th>Assignment</th><th>Status</th><th></th></tr></thead><tbody>${rows.slice(0, 500).map(x => `<tr>
         <td class="lg-when">${esc(logsWhen(x.at))}</td><td>${esc(x.name)}</td><td>${esc(x.what)}${x.note ? `<span class="muted small lg-note">${esc(x.note)}</span>` : ''}</td><td>${esc(x.status)}</td>
         <td>${/^https?:/.test(x.link) ? `<a class="link" href="${esc(x.link)}" target="_blank" rel="noopener">Open file</a>` : ''}</td></tr>`).join('')}</tbody></table>
         ${rows.length > 500 ? `<p class="muted small">Showing the newest 500 of ${rows.length}. Search a name or pick dates to narrow it.</p>` : ''}` : '<p class="muted">Nothing matches.</p>';
   } else {
-    const rows = logsFilter(D.logins);
-    body = rows.length ? `<table class="lg-t"><thead><tr><th>Signed in</th><th>Student</th><th>Stayed</th></tr></thead><tbody>${rows.slice(0, 500).map(x => `<tr>
-        <td class="lg-when">${esc(logsWhen(x.at))}</td><td>${esc(x.name)}</td><td>${logsMins(x.mins)}</td></tr>`).join('')}</tbody></table>
+    // Hide reopens (on by default): only real sign-ins (entered a code); a reopen = came back on a saved sign-in.
+    const rows = logsFilter(D.logins).filter(x => L.reopens || !x.reopen);
+    body = rows.length ? `<table class="lg-t"><colgroup><col style="width:170px"><col><col style="width:120px"><col style="width:140px"></colgroup><thead><tr><th>When</th><th>Student</th><th>Type</th><th>Stayed</th></tr></thead><tbody>${rows.slice(0, 500).map(x => `<tr>
+        <td class="lg-when">${esc(logsWhen(x.at))}</td><td>${esc(x.name)}</td><td>${x.reopen ? '<span class="muted">Reopened</span>' : 'Signed in'}</td><td>${logsMins(x.mins)}</td></tr>`).join('')}</tbody></table>
         ${rows.length > 500 ? `<p class="muted small">Showing the newest 500 of ${rows.length}. Search a name or pick dates to narrow it.</p>` : ''}` : '<p class="muted">Nothing matches.</p>';
   }
   return `<div class="overlay gb-top" data-act="logsClose"><div class="modal lg-modal" data-stop>
     <div class="modal-head"><h2>Logs <span class="muted small">${esc(cname(S.cohortKey))}</span></h2><span class="rv-head-acts"><button class="eye" data-act="logsReload" title="Read the logs again" aria-label="Read the logs again">↻</button><button class="x big" data-act="logsClose" aria-label="Close">×</button></span></div>
-    <div class="modal-body pad-top" data-keep-scroll="logs"><div class="seg lg-tabs">${tab('assign', 'Assignments', D.assign ? D.assign.length : null)}${tab('login', 'Logins', D.logins ? D.logins.length : null)}${tab('review', 'Review Sign-Ups')}</div>
-      ${filters}${D.loading && D.assign ? '<p class="muted small">Checking for new rows…</p>' : ''}${body}</div></div></div>`;
+    <div class="modal-body pad-top lg-body"><div class="seg lg-tabs">${tab('assign', 'Assignments', D.assign ? D.assign.length : null)}${tab('login', 'Logins', D.logins ? D.logins.length : null)}${tab('review', 'Review Sign-Ups')}</div>
+      ${filters}<div class="lg-list" data-keep-scroll="logs">${D.loading && D.assign ? '<p class="muted small">Checking for new rows…</p>' : ''}${body}</div></div></div></div>`;
 }
 function logsAct(a, d) {
   switch (a) {
-    case 'logsOpen': S.logs = { tab: d.tab || 'assign', q: d.q || '', from: '', to: '' }; logsLoad(false); render(); return true;
+    case 'logsOpen': S.logs = { tab: d.tab || 'assign', q: d.q || '', from: '', to: '', reopens: false }; logsLoad(false); render(); return true;
+    case 'logsReopens': S.logs.reopens = !S.logs.reopens; render(); return true;
+    case 'logsSpReopens': S.logsSpReopens = !S.logsSpReopens; render(); return true;
     case 'logsClose': S.logs = null; render(); return true;
     case 'logsTab': S.logs.tab = d.tab; render(); return true;
     case 'logsReload': logsLoad(true); if (S.logs && S.logs.tab === 'review') revLoad(true); render(); return true;
@@ -1979,15 +1983,21 @@ function logsAct(a, d) {
   }
   return false;
 }
-// Student page → Coursework: their newest uploads and sign-ins, with See all (Logs filtered to them).
-function logsCard(s) {
+// Student page → Logs tab: all their uploads & attestations and their sign-ins (Hide reopens, like the Logs pop-up).
+function logsStudent(s) {
   const D = logsLoad(false) || {}, e = String(s.email || '').trim().toLowerCase(), n = String(s.name || '').trim().toLowerCase();
   const mine = x => (e && String(x.email).toLowerCase() === e) || String(x.name).toLowerCase() === n;
-  if (!D.assign) return `<section class="sp-card sp-wide lgc"><h3>History <span class="muted small">${D.err ? 'couldn’t read the logs' : 'loading…'}</span></h3></section>`;
-  const a = D.assign.filter(mine), l = D.logins.filter(mine);
-  return `<section class="sp-card sp-wide lgc"><h3>History <button class="link small" data-act="logsOpen" data-q="${esc(s.name)}">See all</button></h3>
-    <div class="lgc-cols"><div><h4>Uploads &amp; attestations <span class="muted small">${a.length}</span></h4>${a.length ? `<ul>${a.slice(0, 5).map(x => `<li><span>${esc(x.what)}</span><span class="muted small">${esc(logsWhen(x.at))}</span></li>`).join('')}</ul>` : '<p class="muted small">None yet.</p>'}</div>
-    <div><h4>Sign-ins <span class="muted small">${l.length}</span></h4>${l.length ? `<ul>${l.slice(0, 5).map(x => `<li><span>${esc(logsWhen(x.at))}</span><span class="muted small">${x.mins == null ? '' : logsMins(x.mins)}</span></li>`).join('')}</ul>` : '<p class="muted small">None yet.</p>'}</div></div></section>`;
+  if (!D.assign) return `<section class="sp-card sp-wide"><p class="muted">${D.err ? 'Couldn’t read the logs: ' + esc(D.err) : 'Reading the logs…'}</p></section>`;
+  const a = D.assign.filter(mine), all = D.logins.filter(mine), l = all.filter(x => S.logsSpReopens || !x.reopen);
+  return `<div class="lgs">
+    <section class="sp-card sp-wide"><h3>Uploads &amp; attestations <span class="muted small">${a.length}</span></h3>
+      ${a.length ? `<table class="lg-t"><colgroup><col style="width:150px"><col><col style="width:28%"><col style="width:88px"></colgroup><tbody>${a.map(x => `<tr><td class="lg-when">${esc(logsWhen(x.at))}</td>
+        <td>${esc(x.what)}${x.note ? `<span class="muted small lg-note">${esc(x.note)}</span>` : ''}</td><td>${esc(x.status)}</td>
+        <td>${/^https?:/.test(x.link) ? `<a class="link" href="${esc(x.link)}" target="_blank" rel="noopener">Open file</a>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="muted small">None yet.</p>'}</section>
+    <section class="sp-card sp-wide"><h3>Sign-ins <span class="muted small">${l.length}</span><label class="lg-reopen">${circle(!S.logsSpReopens, 'data-act="logsSpReopens"')} Hide reopens</label></h3>
+      ${l.length ? `<table class="lg-t"><colgroup><col style="width:170px"><col><col style="width:140px"></colgroup><tbody>${l.map(x => `<tr><td class="lg-when">${esc(logsWhen(x.at))}</td>
+        <td>${x.reopen ? '<span class="muted">Reopened</span>' : 'Signed in'}</td><td>${logsMins(x.mins)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted small">None yet.</p>'}</section>
+    <p class="muted small">Every class's logs, with search and dates: the Logs button on the roster.</p></div>`;
 }
 function discWatchReplies(id) {
   S.discA.reps = S.discA.reps || {};
@@ -2058,7 +2068,7 @@ async function discAct(a, d) {
       if (!body) { toast('Write a reply first.'); return true; }
       const t = (S.discThreads || []).find(x => x.id === d.id) || {}, now = Date.now();
       await Store.add(P('discThreads/' + d.id + '/replies'), { body, sid: 'staff', name: meName(), email: (S.user && S.user.email) || '', anon: false, photo: null, at: now, instructor: true, hidden: false, deleted: false });
-      await Store.set(P('discThreads/' + d.id), { replies: (t.replies || 0) + 1, lastAt: now });
+      await Store.set(P('discThreads/' + d.id), { replies: (t.replies || 0) + 1, lastAt: now, instrAt: now }); // (instrAt: clears a student's "Instructor tagged")
       delete S.drafts['dsa-r']; toast('Replied.'); render(); return true;
     }
   }
@@ -4522,13 +4532,14 @@ function ceLine(s, [L, label, kind], { bare = false } = {}) {
 }
 // The top of a student's page (their pop-up, opened from any name): everything but Academy Week, which follows.
 // One tab at a time (S.spTab); opening a student from an Academy Week cell goes straight to that part.
-const SP_SECTIONS = [['overview', 'Overview'], ['course', 'Coursework'], ['aw', 'Academy Week']];
+const SP_SECTIONS = [['overview', 'Overview'], ['course', 'Coursework'], ['aw', 'Academy Week'], ['logs', 'Logs']];
 const spTab = () => SP_SECTIONS.some(([k]) => k === S.spTab) ? S.spTab : 'overview';
 function studentPageTop(s) {
   const p = emPerson(s), c = cellsOf(s), doc = S.studentsDoc[s.sid] || {}, g = doc.guardian || {}, gr = gradeOf(s);
   const edit = (k, label = 'Edit') => `<button class="btn tiny" data-act="cellEd" data-sid="${s.sid}" data-k="${k}">${label}</button>`;
   const dk = 'sp-AC-' + s.sid, tab = spTab(), info = cohortInfo(), lateNo = p.late && !p.makeup && info.lateCourseNo;
   const tabs = `<nav class="sp-tabs" role="tablist">${SP_SECTIONS.map(([id, l]) => `<button class="${tab === id ? 'on' : ''}" role="tab" data-act="spTab" data-id="${id}">${l}</button>`).join('')}</nav>`;
+  if (tab === 'logs') return tabs + logsStudent(s); // (their uploads and sign-ins: Logs)
   if (tab === 'overview') return tabs + `<div class="sp-cards">
       <section class="sp-card"><h3>Contact</h3>
         <dl class="sp-kv">
@@ -4574,7 +4585,7 @@ function studentPageTop(s) {
           <dt>Contacts</dt><dd>${pcStepper(s)} <span class="muted small">of ${CONTACTS_DONE}</span></dd>
           ${pwBlock(s)}
         </dl></section>
-    </div>${qzExtCard(s)}${svCard(s)}${prCard(s)}${logsCard(s)}`;
+    </div>${qzExtCard(s)}${svCard(s)}${prCard(s)}`;
   }
   return tabs; // (Academy Week: its sections follow, in drawer())
 }

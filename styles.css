@@ -3963,3 +3963,22 @@ table.lg-t td.lg-when { white-space: nowrap; color: var(--muted); font-variant-n
   .lgc-cols { grid-template-columns: 1fr; }
   table.lg-t th:nth-child(4), table.lg-t td:nth-child(4) { display: none; }
 }
+
+/* v732: Logs is one fixed size (no jumping while typing or switching tabs): tabs + search stay put, only the list scrolls;
+   fixed column widths. */
+.modal.lg-modal { height: min(760px, calc(100vh - 40px)); }
+.lg-modal > .modal-body.lg-body { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; padding-bottom: 0; }
+.lg-body > .lg-tabs, .lg-body > .lg-filters { flex: none; }
+.lg-list { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 16px; }
+table.lg-t { table-layout: fixed; }
+table.lg-t td { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  table.lg-t col:nth-child(1) { width: 110px !important; }
+  table.lg-t col:nth-child(4) { width: 0 !important; }
+}
+
+/* v733: Hide reopens; the student page's Logs tab. */
+.lg-reopen { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); cursor: pointer; font-size: 13px; margin-left: auto; font-weight: 400; }
+.lgs { display: grid; gap: 14px; }
+.lgs h3 { display: flex; align-items: center; gap: 8px; }
+.lgs table.lg-t { margin-top: 4px; }
