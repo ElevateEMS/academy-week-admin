@@ -202,6 +202,7 @@ const Sheets = (() => {
     dropStudent: (key, student, drop) => call('dropStudent', { cohort: key, name: student.name, email: student.email, ...drop }), // { line, docUrl, warnings }
     reviewSignups: key => call('reviewSignups', { cohort: key }), // { rows: [{ row, name, email, dates: [iso], question, questionAt, shot, reviewed }] } (2027: questions: [{ date, question, shot, at, reviewed, row }] instead)
     setReviewReviewed: (key, row, email, on) => call('setReviewReviewed', { cohort: key, row, email, on }), // { reviewed }
+    studentLogs: key => call('studentLogs', { cohort: key }), // { assign: [{ at, name, email, what, status, link, note }], logins: [{ at, name, email, ended, mins }] } newest first
     submissionFolder: (key, student, email) => call('submissionFolder', { cohort: key, name: student.name, email }), // { url } ('' = none yet)
     changeStudent: (key, student, ch) => call('changeStudent', { cohort: key, name: student.name, newName: ch.name, newEmail: ch.email }), // { name, email, warnings }
     moveStudent: (key, name, to) => call('moveStudent', { cohort: key, name, to }), // { name, cohort, row, warnings }
@@ -424,6 +425,16 @@ function sampleSheets() {
         questions: qsFor(i) })) });
     },
     async setReviewReviewed(key, row, email, on) { console.log('Sample mode: Reviewed', on, 'for row', row); return wait({ reviewed: on }); },
+    async studentLogs() { // sample: a few uploads and sign-ins for the pretend students
+      const st = ((S.sheet && S.sheet.students) || []).slice(0, 8), now = Date.now(), h = 36e5, what = ['First Class Paperwork', 'CPR Card', 'HIPAA Training', 'Review Session Sign-Up', 'Orientation Roster'];
+      const assign = [], logins = [];
+      st.forEach((x, i) => {
+        for (let j = 0; j < 3; j++) assign.push({ at: now - (i * 7 + j * 30) * h, name: x.name, email: x.email || '', what: what[(i + j) % what.length], status: j % 2 ? 'Attested' : 'Submitted', link: j % 2 ? '' : 'https://drive.google.com/', note: '' });
+        for (let j = 0; j < 4; j++) { const at = now - (i * 5 + j * 20) * h; logins.push({ at, name: x.name, email: x.email || '', ended: j % 2 ? at + 25 * 6e4 : null, mins: j % 2 ? 25 : null }); }
+      });
+      const newest = (a, b) => b.at - a.at;
+      return wait({ assign: assign.sort(newest), logins: logins.sort(newest) });
+    },
     async submissionFolder(key, student) { console.log('Sample mode: submissions folder for', student.name); return wait({ url: 'https://drive.google.com/drive/folders/sample' }); },
     async changeStudent(key, student, ch) { console.log('Sample mode:', student.name, 'would become', ch); return wait({ name: ch.name, email: ch.email, warnings: [] }); },
     async moveStudent(key, name, to) { console.log('Sample mode:', name, 'would move from', key, 'to', to); return wait({ name, cohort: to, row: 5, warnings: [] }); },

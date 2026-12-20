@@ -1046,6 +1046,7 @@ function shell() {
   ${S.gb && S.gb.brk ? gbBrkModal() : ''}
   ${S.gb && S.gb.credit ? gbCreditModal() : ''}
   ${S.discA ? discModalA() : ''}
+  ${S.logs ? logsModal() : ''}
   ${S.tbRegrade ? tbRegradeModal() : ''}
   ${S.newCohort ? newCohortModal() : ''}
   ${emailModals()}
@@ -1919,6 +1920,75 @@ const DISC_ICON = '<svg viewBox="0 0 24 24"><path d="M4 5h11a1.5 1.5 0 0 1 1.5 1
 const DISC_TOPIC = t => ({ general: 'General', aw: 'Academy Week' })[t] || (/^m\d$/.test(t || '') ? 'Module ' + t.slice(1) : t || '');
 const discOpenFlags = () => (S.discFlags || []).filter(f => !f.handled);
 const discBtn = () => svPortalClass() ? `<button class="btn small gb-btn disc-btn-a" data-act="discOpenA" title="Discussion board: what students are posting">${DISC_ICON}<span>Discussion</span>${discOpenFlags().length ? `<b class="disc-badge">${discOpenFlags().length}</b>` : ''}</button>` : '';
+/* ---------- Logs (Phase 4 Step 2): the Student Hub's Assignment Log, Login Log and Review Session Sign-Ups ----------
+   Read from the class's roster spreadsheet (Admin script studentLogs_; the tabs stay the record and the backup). Kept per
+   class for this visit (S.logsData[key]); ↻ reads them again. Review Sign-Ups = the Review Sessions view (reviewBox). */
+const LOGS_ICON = '<svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>';
+const logsBtn = () => `<button class="btn small gb-btn disc-btn-a logs-btn" data-act="logsOpen" title="Logs: uploads, sign-ins and review session sign-ups">${LOGS_ICON}<span>Logs</span></button>`;
+function logsLoad(force) {
+  const key = S.cohortKey, box = S.logsData || (S.logsData = {});
+  if (!key || (!force && box[key] && (box[key].assign || box[key].loading))) return box[key];
+  const L = box[key] = Object.assign(box[key] || {}, { loading: true, err: '' });
+  Sheets.studentLogs(key).then(o => { Object.assign(L, { assign: o.assign || [], logins: o.logins || [], loading: false, at: Date.now() }); render(); })
+    .catch(err => { L.loading = false; L.err = err.message || String(err); render(); });
+  return L;
+}
+const logsWhen = ms => ms ? new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric', year: new Date(ms).getFullYear() === new Date().getFullYear() ? undefined : 'numeric', hour: 'numeric', minute: '2-digit' }) : '–';
+const logsMins = m => m == null || isNaN(m) ? '<span class="muted" title="No sign-out recorded (most people just close the tab)">–</span>' : m >= 60 ? Math.floor(m / 60) + ' h ' + Math.round(m % 60) + ' min' : Math.round(m) + ' min';
+// The rows that match the search (name or email) and the dates (from / to, whole days).
+function logsFilter(list) {
+  const L = S.logs, q = (L.q || '').trim().toLowerCase();
+  const from = isIsoDate(L.from) ? parseIso(L.from).getTime() : null, to = isIsoDate(L.to) ? parseIso(L.to).getTime() + 864e5 : null;
+  return list.filter(x => (!q || (x.name + ' ' + x.email).toLowerCase().includes(q)) && (from == null || (x.at || 0) >= from) && (to == null || (x.at || 0) < to));
+}
+function logsModal() {
+  const L = S.logs, D = (S.logsData || {})[S.cohortKey] || {};
+  const tab = (id, label, n) => `<button class="${L.tab === id ? 'on' : ''}" data-act="logsTab" data-tab="${id}">${label}${n != null ? ` <span class="muted small">${n}</span>` : ''}</button>`;
+  const filters = L.tab === 'review' ? '' : `<div class="lg-filters">
+      <input id="logsQ" data-draft="logsQ" type="search" placeholder="Search a student" value="${esc(L.q || '')}" autocomplete="off">
+      <label>From <input id="logsFrom" data-draft="logsFrom" type="date" value="${esc(L.from || '')}"></label>
+      <label>To <input id="logsTo" data-draft="logsTo" type="date" value="${esc(L.to || '')}"></label>
+      ${L.q || L.from || L.to ? '<button class="link" data-act="logsClear">Clear</button>' : ''}</div>`;
+  let body;
+  if (L.tab === 'review') body = `<div class="lg-review">${reviewBox()}</div>`;
+  else if (!D.assign) body = D.err ? `<p class="muted">Couldn’t read the logs: ${esc(D.err)} <button class="link" data-act="logsReload">Try again</button></p>` : '<p class="muted">Reading the logs…</p>';
+  else if (L.tab === 'assign') {
+    const rows = logsFilter(D.assign);
+    body = rows.length ? `<table class="lg-t"><thead><tr><th>When</th><th>Student</th><th>Assignment</th><th>Status</th><th></th></tr></thead><tbody>${rows.slice(0, 500).map(x => `<tr>
+        <td class="lg-when">${esc(logsWhen(x.at))}</td><td>${esc(x.name)}</td><td>${esc(x.what)}${x.note ? `<span class="muted small lg-note">${esc(x.note)}</span>` : ''}</td><td>${esc(x.status)}</td>
+        <td>${/^https?:/.test(x.link) ? `<a class="link" href="${esc(x.link)}" target="_blank" rel="noopener">Open file</a>` : ''}</td></tr>`).join('')}</tbody></table>
+        ${rows.length > 500 ? `<p class="muted small">Showing the newest 500 of ${rows.length}. Search a name or pick dates to narrow it.</p>` : ''}` : '<p class="muted">Nothing matches.</p>';
+  } else {
+    const rows = logsFilter(D.logins);
+    body = rows.length ? `<table class="lg-t"><thead><tr><th>Signed in</th><th>Student</th><th>Stayed</th></tr></thead><tbody>${rows.slice(0, 500).map(x => `<tr>
+        <td class="lg-when">${esc(logsWhen(x.at))}</td><td>${esc(x.name)}</td><td>${logsMins(x.mins)}</td></tr>`).join('')}</tbody></table>
+        ${rows.length > 500 ? `<p class="muted small">Showing the newest 500 of ${rows.length}. Search a name or pick dates to narrow it.</p>` : ''}` : '<p class="muted">Nothing matches.</p>';
+  }
+  return `<div class="overlay gb-top" data-act="logsClose"><div class="modal lg-modal" data-stop>
+    <div class="modal-head"><h2>Logs <span class="muted small">${esc(cname(S.cohortKey))}</span></h2><span class="rv-head-acts"><button class="eye" data-act="logsReload" title="Read the logs again" aria-label="Read the logs again">↻</button><button class="x big" data-act="logsClose" aria-label="Close">×</button></span></div>
+    <div class="modal-body pad-top" data-keep-scroll="logs"><div class="seg lg-tabs">${tab('assign', 'Assignments', D.assign ? D.assign.length : null)}${tab('login', 'Logins', D.logins ? D.logins.length : null)}${tab('review', 'Review Sign-Ups')}</div>
+      ${filters}${D.loading && D.assign ? '<p class="muted small">Checking for new rows…</p>' : ''}${body}</div></div></div>`;
+}
+function logsAct(a, d) {
+  switch (a) {
+    case 'logsOpen': S.logs = { tab: d.tab || 'assign', q: d.q || '', from: '', to: '' }; logsLoad(false); render(); return true;
+    case 'logsClose': S.logs = null; render(); return true;
+    case 'logsTab': S.logs.tab = d.tab; render(); return true;
+    case 'logsReload': logsLoad(true); if (S.logs && S.logs.tab === 'review') revLoad(true); render(); return true;
+    case 'logsClear': Object.assign(S.logs, { q: '', from: '', to: '' }); render(); return true;
+  }
+  return false;
+}
+// Student page → Coursework: their newest uploads and sign-ins, with See all (Logs filtered to them).
+function logsCard(s) {
+  const D = logsLoad(false) || {}, e = String(s.email || '').trim().toLowerCase(), n = String(s.name || '').trim().toLowerCase();
+  const mine = x => (e && String(x.email).toLowerCase() === e) || String(x.name).toLowerCase() === n;
+  if (!D.assign) return `<section class="sp-card sp-wide lgc"><h3>History <span class="muted small">${D.err ? 'couldn’t read the logs' : 'loading…'}</span></h3></section>`;
+  const a = D.assign.filter(mine), l = D.logins.filter(mine);
+  return `<section class="sp-card sp-wide lgc"><h3>History <button class="link small" data-act="logsOpen" data-q="${esc(s.name)}">See all</button></h3>
+    <div class="lgc-cols"><div><h4>Uploads &amp; attestations <span class="muted small">${a.length}</span></h4>${a.length ? `<ul>${a.slice(0, 5).map(x => `<li><span>${esc(x.what)}</span><span class="muted small">${esc(logsWhen(x.at))}</span></li>`).join('')}</ul>` : '<p class="muted small">None yet.</p>'}</div>
+    <div><h4>Sign-ins <span class="muted small">${l.length}</span></h4>${l.length ? `<ul>${l.slice(0, 5).map(x => `<li><span>${esc(logsWhen(x.at))}</span><span class="muted small">${x.mins == null ? '' : logsMins(x.mins)}</span></li>`).join('')}</ul>` : '<p class="muted small">None yet.</p>'}</div></div></section>`;
+}
 function discWatchReplies(id) {
   S.discA.reps = S.discA.reps || {};
   if (S.discA.unsub) S.discA.unsub();
@@ -4415,7 +4485,7 @@ function studentsView() {
   const skillsIc = `<button class="eye skills-ic" data-act="skillsSheet" title="Skills Tracking sheet" aria-label="Skills Tracking sheet">${SHEET}</button>`;
   return `<div class="stu-top"><span class="stu-top-left">${mode === 'roster' ? enrollToggle() : evalsBtn('off-phone') + skillsIc}</span><div class="stu-tabs" role="tablist" aria-label="Students view">${STU_MODES.map(([k, l]) =>
       `<button class="${mode === k ? 'on' : ''}" role="tab" aria-selected="${mode === k}" data-act="stuMode" data-v="${k}">${l}</button>`).join('')}</div>
-    <span class="stu-top-right">${mode === 'aw' ? awTopRight() : discBtn()}${gbBtn()}</span></div>
+    <span class="stu-top-right">${mode === 'aw' ? awTopRight() : logsBtn() + discBtn()}${gbBtn()}</span></div>
   ${mode === 'roster' ? rosterStudentsView() : awStudentsView()}`;
 }
 
@@ -4504,7 +4574,7 @@ function studentPageTop(s) {
           <dt>Contacts</dt><dd>${pcStepper(s)} <span class="muted small">of ${CONTACTS_DONE}</span></dd>
           ${pwBlock(s)}
         </dl></section>
-    </div>${qzExtCard(s)}${svCard(s)}${prCard(s)}`;
+    </div>${qzExtCard(s)}${svCard(s)}${prCard(s)}${logsCard(s)}`;
   }
   return tabs; // (Academy Week: its sections follow, in drawer())
 }
@@ -5317,6 +5387,7 @@ document.addEventListener('input', e => {
   if (!k) return;
   if (k === 'search') { S.search = t.value; render(); return; }
   if (k === 'libSearch') { S.drafts.libSearch = t.value; render(); return; }
+  if (S.logs && (k === 'logsQ' || k === 'logsFrom' || k === 'logsTo')) { S.logs[{ logsQ: 'q', logsFrom: 'from', logsTo: 'to' }[k]] = t.value; render(); return; }
   if (t.dataset.sch === 'notes') { // indent a "- " line as soon as it's typed, keeping the cursor in place
     const fixed = indentDashes(t.value);
     if (fixed !== t.value) {
@@ -5484,6 +5555,7 @@ async function act(a, el = {}, e) {
   try {
     if (/^gb[A-Z]/.test(a) && await gbAct(a, d)) return; // (the Gradebook: gbAct)
     if (/^disc[A-Z]/.test(a) && await discAct(a, d)) return; // (the discussion board: discAct)
+    if (/^logs[A-Z]/.test(a) && logsAct(a, d)) return; // (Logs: logsAct)
     switch (a) {
       case 'signin': await Store.signIn(); break;
       case 'signout': S.menuOpen = false; await Store.signOut(); break;

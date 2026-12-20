@@ -3938,3 +3938,28 @@ table.gbr-info td { padding: 6px 12px; border-bottom: 1px solid var(--line-soft,
 /* v730: Discussion is an outlined button like Enrollment, so Gradebook is the one filled button. */
 .stu-top .gb-btn.disc-btn-a { background: var(--paper); border-color: var(--line); color: var(--ink); font-weight: 400; }
 .stu-top .gb-btn.disc-btn-a:hover { background: var(--paper); border-color: var(--taupe); }
+
+/* Logs (v731): the Student Hub's Assignment Log, Login Log and Review Session Sign-Ups (logsModal / logsCard in app.js). */
+.modal.lg-modal { width: min(980px, 96vw); max-width: none; }
+.lg-tabs { margin-bottom: 12px; flex-wrap: wrap; }
+.lg-tabs button.on { background: var(--taupe-dark); color: #fff; }
+.lg-tabs button.on .muted { color: rgba(255,255,255,.8); }
+.lg-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 12px; font-size: 13px; }
+.lg-filters input { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--paper); }
+.lg-filters input[type=search] { flex: 1 1 220px; min-width: 0; }
+.lg-filters label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+table.lg-t { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+table.lg-t th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--muted); padding: 6px 10px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--paper); }
+table.lg-t td { padding: 7px 10px; border-bottom: 1px solid var(--line-soft, var(--line)); vertical-align: top; }
+table.lg-t td.lg-when { white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lg-note { display: block; }
+.lgc h3 { display: flex; align-items: center; gap: 10px; }
+.lgc h3 .link { margin-left: auto; }
+.lgc-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.lgc h4 { margin: 0 0 6px; font-size: 13px; }
+.lgc ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.lgc li { display: flex; justify-content: space-between; gap: 10px; }
+@media (max-width: 640px) {
+  .lgc-cols { grid-template-columns: 1fr; }
+  table.lg-t th:nth-child(4), table.lg-t td:nth-child(4) { display: none; }
+}
