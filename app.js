@@ -2348,7 +2348,14 @@ function gbDevices(a) {
   const tm = ms => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
   const moved = (a.selfMoves || 0) >= 1;
   return `<div class="gbd-dev"><span class="muted small">Devices${!a.submittedAt ? (moved ? ' · <b>their one move is used</b>' : ' · their one move is unused') : ''}</span>
-    <ul>${list.filter(x => x.at).sort((x, y) => x.at - y.at).map(x => `<li><span>${tm(x.at)}</span> ${x.t}</li>`).join('')}</ul></div>`;
+    <ul>${list.filter(x => x.at).sort((x, y) => x.at - y.at).map(x => `<li><span>${tm(x.at)}</span> ${x.t}</li>`).join('')}</ul>${gbNets(a, tm)}</div>`;
+}
+// The networks the exam came from (the quiz server: nets [{ ip, first, last }], Dec 2026). A change is only a note here.
+function gbNets(a, tm) {
+  const nets = a.nets || [];
+  if (!nets.length) return '';
+  return `<span class="muted small">Network${nets.length > 1 ? `s · <b>${nets.length} networks</b> during the exam` : ' · the same one the whole exam'}</span>
+    <ul>${nets.map(n => `<li><span>${tm(n.first)}</span> ${esc(n.ip)}${n.last && n.last - n.first > 6e4 ? ` <span class="muted">(to ${tm(n.last)})</span>` : ''}</li>`).join('')}</ul>`;
 }
 // Module exams: flags to review (Confirm / Clear, with what happened during the exam) and the one retake.
 const GB_EVENT = { left: 'left the exam screen', back: 'came back', fsExit: 'left full screen', fsBack: 'back in full screen', noFs: 'full screen not available',
