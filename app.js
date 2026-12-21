@@ -4356,7 +4356,7 @@ function pcTab(s) {
     <section class="sp-card pct-notes"><h3>Review notes</h3>${notes(rv) || '<p class="muted small">No review yet.</p>'}${notes(rv.prev, true)}</section>
   </div>`;
 }
-/* ---------- Patient Contacts tab buttons (Dec 21): Review contacts, Open folder, Add paper contacts, Combine into one PDF ----------
+/* ---------- Patient Contacts tab buttons (Dec 21): Review contacts, Add paper contacts, Combine into one PDF (their folder: the icon by their name) ----------
    Paper contacts (Academy Week's simulated ones, turned in on paper): the scan / photos → one PDF in their folder by the
    Student Hub's names ("… - Patient Contacts #6-10.pdf"), so Review contacts lists it; their count goes up to match.
    Combine: the Training Record, then every contact in order (digital and paper) → one PDF, downloaded and saved in their
@@ -4367,12 +4367,9 @@ const PC_ICONS = {
   pdf: '<svg viewBox="0 0 24 24"><path d="M8 4h8M6 8h12M5 12h14v8H5z"/></svg>',
 };
 function pcBtns(s) {
-  const doc = S.studentsDoc[s.sid] || {}, url = doc.subUrl, busy = S.pcCombine === s.sid;
-  if (!url && !subLook[s.sid] && S.studentsLoaded) { subLook[s.sid] = 'busy'; setTimeout(() => findSubFolder(s), 0); }
+  const busy = S.pcCombine === s.sid;
   return `<div class="pct-btns">
     <button class="sbtn primary" data-act="pwrOpen" data-sid="${s.sid}">${PC_ICONS.rev}Review contacts</button>
-    ${url ? `<a class="sbtn" href="${esc(url)}" target="_blank" rel="noopener" data-name="${esc(s.name)} folder">${LINK_ICONS.folder}Open folder</a>`
-      : `<button class="sbtn" disabled title="${subLook[s.sid] === 'none' ? 'No folder yet' : 'Looking for their folder…'}">${LINK_ICONS.folder}Open folder</button>`}
     <button class="sbtn" data-act="pcPaperOpen" data-sid="${s.sid}">${PC_ICONS.paper}Add paper contacts</button>
     <button class="sbtn" data-act="pcCombine" data-sid="${s.sid}" ${busy ? 'disabled' : ''}>${PC_ICONS.pdf}${busy ? 'Combining…' : 'Combine into one PDF'}</button>
   </div>`;
@@ -4439,9 +4436,7 @@ async function pcCombine(sid) {
   try {
     const list = ((await Sheets.contactFiles(S.cohortKey, s)).files || []);
     if (!list.length) throw new Error('No contact files in their folder yet.');
-    const blobs = [];
-    for (const f of list) { const o = await Sheets.contactFile(S.cohortKey, s, f.id), bin = atob(o.data), b = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i); blobs.push(new Blob([b], { type: o.mime || f.mime })); }
+    const blobs = await Promise.all(list.map(f => PWR_FILES[f.id] && PWR_FILES[f.id].blob ? PWR_FILES[f.id].blob : pcFileBlob(sid, f))); // (all at once; ones already loaded aren't downloaded again)
     const bytes = await pdfJoin(blobs), name = s.name + ' - All Patient Contacts.pdf';
     const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })), a = document.createElement('a');
     a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
@@ -4474,9 +4469,11 @@ const pwrDraft = (s, k) => { const { base } = pwrBase(s); const v = S.drafts['pw
   return v !== undefined ? v : k === 'st' ? base.status || '' : k === 'all' ? base.note || '' : ((base.items || {})[k.slice(2)] || ''); };
 // Every item: their files, plus any item a review has a note on that isn't a file any more.
 function pwrItems(s) {
-  const r = S.pwr, { base, ref } = pwrBase(s), out = (r.files || []).map(f => ({ k: f.k, to: f.to, f }));
-  [base, ref].forEach(x => Object.keys((x && x.items) || {}).forEach(k => { if (!out.some(i => i.k === k)) out.push({ k, to: null, f: null }); }));
-  if (!out.some(i => i.k === 'tr')) out.unshift({ k: 'tr', to: null, f: null });
+  // (Before their files arrive: the Training Record and #1… their count, so the notepad's there right away; f undefined = not known yet.)
+  const r = S.pwr, { base, ref } = pwrBase(s), wait = !r.files;
+  const out = wait ? Array.from({ length: Math.max(1, Math.min(30, s.contacts || 0)) }, (_, i) => ({ k: String(i + 1), to: null, f: undefined })) : r.files.map(f => ({ k: f.k, to: f.to, f }));
+  [base, ref].forEach(x => Object.keys((x && x.items) || {}).forEach(k => { if (!out.some(i => i.k === k)) out.push({ k, to: null, f: wait ? undefined : null }); }));
+  if (!out.some(i => i.k === 'tr')) out.unshift({ k: 'tr', to: null, f: wait ? undefined : null });
   return out.sort((a, b) => a.k === 'tr' ? -1 : b.k === 'tr' ? 1 : Number(a.k) - Number(b.k));
 }
 function pwrModal() {
@@ -4488,7 +4485,7 @@ function pwrModal() {
     : st === 'rejected' ? 'Why <span class="muted small">(they see this)</span>' : 'For all contacts';
   const pad = `<div class="pwr-blk pwr-all"><h4>${allLabel}</h4>${area('all', st === 'approved' ? 'Great work on your contacts!' : 'General feedback applied to multiple/all contacts')}${refNote(ref, 'all')}</div>
     ${st === 'approved' || st === 'rejected' ? '' : items.map(i => `<div class="pwr-blk ${r.cur === i.k ? 'on' : ''}" data-pwr-blk="${i.k}">
-      <button class="pwr-h" data-act="pwrGo" data-k="${i.k}">${esc(pwrLabel(i.k, i.to))}${i.f ? '' : ' <span class="muted small">(no file)</span>'}</button>
+      <button class="pwr-h" data-act="pwrGo" data-k="${i.k}">${esc(pwrLabel(i.k, i.to))}${i.f === null ? ' <span class="muted small">(no file)</span>' : ''}</button>
       ${area('i-' + i.k, 'What to fix on this one')}${refNote(ref, i.k)}</div>`).join('')}`;
   const tabs = items.filter(i => i.f).map(i => `<button class="${r.cur === i.k ? 'on' : ''}" data-act="pwrGo" data-k="${i.k}">${esc(pwrLabel(i.k, i.to, true))}</button>`).join('');
   return `<div class="overlay" data-act="pwrClose"><div class="modal pwr" data-stop>
@@ -4521,24 +4518,25 @@ function pwrViewer() {
   if (!f.id) return `<p class="pwr-msg muted">${r.files.length ? 'There’s no file for this one in their folder.' : 'No contact files in their folder yet.'}</p>`;
   const u = (r.urls || {})[f.id];
   if (u === false) return '<p class="pwr-msg">Couldn’t open this file. Try Their folder.</p>';
-  if (!u) { setTimeout(() => pwrFetch(f), 0); return '<p class="pwr-msg muted">Loading…</p>'; }
+  if (!u) return '<p class="pwr-msg muted">Loading…</p>';
   return /pdf/i.test(f.mime) ? `<iframe class="pwr-pdf" src="${u}#view=FitH" title="${esc(f.name)}"></iframe>`
     : `<img class="pwr-img" src="${u}" alt="${esc(f.name)}" style="width:${Math.round((r.zoom || 1) * 100)}%">`;
 }
+// Their files, kept until the app's refreshed (file id → { url, blob }; false = couldn't be read): reopening Review
+// contacts, or Combine into one PDF, doesn't download them again. A changed file has a new id (the Hub saves a new copy).
+const PWR_FILES = {};
 async function pwrFetch(f) {
-  const r = S.pwr; if (!r || !f || (r.urls || {})[f.id] !== undefined || (r.getting || {})[f.id]) return;
-  r.getting = { ...(r.getting || {}), [f.id]: true };
-  const s = studentBySid(r.sid);
-  try {
-    const o = await Sheets.contactFile(S.cohortKey, s, f.id), bin = atob(o.data), bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    if (S.pwr !== r) return;
-    r.urls = { ...(r.urls || {}), [f.id]: URL.createObjectURL(new Blob([bytes], { type: o.mime || f.mime })) };
-  } catch (e) { if (S.pwr === r) r.urls = { ...(r.urls || {}), [f.id]: false }; }
-  if (S.pwr === r && f.k === r.cur) pwrPaint();
-  // The next one, ready when you get there.
-  const i = (r.files || []).findIndex(x => x.id === f.id), nx = (r.files || [])[i + 1];
-  if (S.pwr === r && nx && (r.urls || {})[nx.id] === undefined) pwrFetch(nx);
+  const r = S.pwr; if (!r || !f || PWR_FILES[f.id] !== undefined) return;
+  PWR_FILES[f.id] = null; // (on its way)
+  try { const b = await pcFileBlob(r.sid, f); PWR_FILES[f.id] = { url: URL.createObjectURL(b), blob: b }; }
+  catch (e) { PWR_FILES[f.id] = false; }
+  const now = S.pwr; // (the window that's open now: it may have been closed and reopened while this downloaded)
+  if (now && now.sid === r.sid) { now.urls = { ...(now.urls || {}), [f.id]: PWR_FILES[f.id] ? PWR_FILES[f.id].url : false }; if (f.k === now.cur) pwrPaint(); }
+}
+async function pcFileBlob(sid, f) {
+  const o = await Sheets.contactFile(S.cohortKey, studentBySid(sid), f.id), bin = atob(o.data), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: o.mime || f.mime });
 }
 // Moving between items: just the viewer and the highlighted note (typing isn't interrupted).
 function pwrPaint(scroll) {
@@ -4558,12 +4556,13 @@ async function pwrOpen(sid) {
     if (S.pwr !== r) return;
     r.files = o.files || []; r.folderUrl = o.folderUrl || '';
     if (r.files.length && !r.files.some(f => f.k === 'tr')) r.cur = r.files[0].k;
+    // All of them at once (each usually ready by the time you click to it); ones already here show right away.
+    r.files.forEach(f => { const c = PWR_FILES[f.id]; if (c) r.urls[f.id] = c.url; else if (c === false) r.urls[f.id] = false; else pwrFetch(f); });
   } catch (e) { if (S.pwr === r) r.err = e.message; }
   if (S.pwr === r) render();
 }
 function pwrClose() {
   const r = S.pwr; if (!r || r.busy) return;
-  Object.values(r.urls || {}).forEach(u => { if (u) URL.revokeObjectURL(u); });
   Object.keys(S.drafts).filter(k => /^pwr-/.test(k)).forEach(k => delete S.drafts[k]);
   S.pwr = null; render();
 }
