@@ -69,7 +69,7 @@ const Sheets = (() => {
   const offlineErr = () => Object.assign(new Error('You’re offline.'), { offline: true });
   // Calls that only read (everything else changes something in Google, so ⌘Z can't undo that step: store.js Undo).
   const AUTO = /^(saveRosterList)$/; // (the app saves roster lists on its own)
-  const READS = /^(cohortDates|docPdf|evalLinks|financeInfo|listCohorts|listInquiries|listScenarios|listShares|loadCohort|moduleReviews|rosterPdfFile|rosterSigs|shirtSheet|signLinks)$/;
+  const READS = /^(cohortDates|contactFile|contactFiles|docPdf|evalLinks|financeInfo|listCohorts|listInquiries|listScenarios|listShares|loadCohort|moduleReviews|rosterPdfFile|rosterSigs|shirtSheet|signLinks)$/;
   async function call(action, params = {}) {
     if (!READS.test(action) && !AUTO.test(action) && !flushing && typeof Undo !== 'undefined') Undo.sheet(action);
     if (navigator.onLine === false) throw offlineErr();
@@ -197,6 +197,9 @@ const Sheets = (() => {
     saveStudentRecord: (key, name, html) => call('saveStudentRecord', { cohort: key, name, html }),
     removeCohortData: (key, typed) => call('removeCohortData', { cohort: key, typed }),
     setPhone: (key, student, phone) => call('setPhone', { cohort: key, row: student.row, name: student.name, phone }), // the note on their name
+    contactFiles: (key, student) => call('contactFiles', { cohort: key, name: student.name, email: student.email }), // { files: [{ k ('tr' | '3'), to, id, mime, name, at }], folderUrl }
+    contactFile: (key, student, id) => call('contactFile', { cohort: key, name: student.name, email: student.email, id }), // { mime, data (base64) }
+    setContactsNote: (key, student, note) => call('setContactsNote', { cohort: key, row: student.row, name: student.name, note }), // the note on their Patient Contacts cell (column Q)
     evalLinks: key => call('evalLinks', { cohort: key }).then(o => o.links), // { peer, feedback }: the eval.html link codes
     setPortalStatus: (key, student, status, todo) => call('setPortalStatus', { cohort: key, name: student.name, email: student.email, status, todo }), // { status }
     dropStudent: (key, student, drop) => call('dropStudent', { cohort: key, name: student.name, email: student.email, ...drop }), // { line, docUrl, warnings }
@@ -346,6 +349,16 @@ function sampleSheets() {
     },
     async renameFolder(key, name) { console.log('Sample mode: the folder would be renamed', name); return wait({ cohort: key, name }); },
     async syncGrades() { return { students: 0, courseCells: 0 }; },
+    async contactFiles(key, student) { // sample: a Training Record and 5 contacts (the 5th a combined file of 3)
+      return wait({ files: [{ k: 'tr', id: 'tr', mime: 'image/svg+xml', name: student.name + ' - Clinical Training Record.pdf' }]
+        .concat([1, 2, 3, 4].map(n => ({ k: String(n), to: n, id: 'c' + n, mime: 'image/svg+xml', name: student.name + ' - Patient Contact #' + n + '.png' })),
+          [{ k: '5', to: 7, id: 'c5', mime: 'image/svg+xml', name: student.name + ' - Patient Contacts #5-7.pdf' }]), folderUrl: '' });
+    },
+    async contactFile(key, student, id) { // sample: a plain page with its name on it
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="850" height="1100"><rect width="850" height="1100" fill="#fff" stroke="#ccc"/><text x="60" y="120" font-family="sans-serif" font-size="40" fill="#02273d">${id === 'tr' ? 'Clinical Training Record' : 'Patient Contact ' + id.slice(1)}</text>${Array.from({ length: 24 }, (_, i) => `<line x1="60" x2="790" y1="${200 + i * 36}" y2="${200 + i * 36}" stroke="#dde"/>`).join('')}</svg>`;
+      return wait({ mime: 'image/svg+xml', data: btoa(svg) });
+    },
+    async setContactsNote(key, student, note) { console.log('Sample mode: the Patient Contacts cell note would be', note); return wait({ note }); },
     async scheduleWeeks() { // sample: a weekly schedule like the master's (week 0 = orientation)
       const L = ['State and course paperwork/signatures', 'Ch 1 EMS Systems Ch 2 Safety', 'Ch 3 Legal/Ethical Ch 4 Documentation Ch 5 Terminology', 'Ch 6 Human Body Ch 7 Lifespan Ch 8 Lifting/Moving **Module 1 Exam**',
         'Ch 9 Team Approach Ch 10 Assessment', 'Ch 11 Airway Ch 12 Pharm', 'Ch 13 Shock Ch 14 BLS Resuscitation', 'Ch 15 Medical Overview **Module 2 Exam** Ch 16 Respiratory', 'Ch 17 Cardiac Ch 18 Neuro',

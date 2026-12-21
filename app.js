@@ -1045,6 +1045,7 @@ function shell() {
   ${S.gb && S.gb.evals ? gbEvalsModal() : ''}
   ${S.gb && S.gb.brk ? gbBrkModal() : ''}
   ${S.gb && S.gb.credit ? gbCreditModal() : ''}
+  ${S.gb && S.gb.rep ? gbRepModal() : ''}
   ${S.discA ? discModalA() : ''}
   ${S.logs ? logsModal() : ''}
   ${S.tbRegrade ? tbRegradeModal() : ''}
@@ -1067,6 +1068,7 @@ function shell() {
   ${S.mciAsk ? mciModal() : ''}
   ${S.renameAsk ? renameModal() : ''}
   ${S.guardianAsk ? guardianModal() : ''}
+  ${S.pwr ? pwrModal() : ''}
   ${S.cellEd && !S.emailStu && !S.guardianAsk ? cellEdModal() : ''}
   ${S.psychEd && (S.sheet || /^p:/.test(String(S.psychEd.row))) ? psychEdModal() : ''}
   ${S.candTodo != null ? candTodoModal() : ''}
@@ -2120,8 +2122,8 @@ function gbModal() {
   const rows = list.map(s => {
     const gr = gradeOf(s), g = (S.grades || {})[s.sid] || {}, course = gr.counted != null ? gr.total : null;
     const done = course != null, pass = done && course >= PASS_MARK && gr.counted >= PASS_MARK;
-    return `<tr><th class="gb-name"><button class="link" data-act="gbStudent" data-sid="${s.sid}">${esc(s.name)}</button></th>
-      <td class="gb-sum ${done ? (pass ? 'pass' : 'fail') : ''}"><b>${num(course)}</b></td><td class="gb-sum">${num(gr.counted)}</td>
+    return `<tr id="gb-row-${s.sid}" class="${S.gb.focus === s.sid ? 'gb-focus' : ''}"><th class="gb-name"><button class="link" data-act="gbRep" data-sid="${s.sid}" title="Grade report (print or save as PDF)">${esc(s.name)}</button></th>
+      <td class="gb-sum ${done ? (pass ? 'pass' : 'fail') : ''}"><b>${num(course)}</b></td><td class="gb-sum"><button class="gb-fin" data-act="cellEd" data-sid="${s.sid}" data-k="final" title="Type the final exam (and retake)">${num(gr.counted)}</button></td>
       <td class="gb-sum gb-last" title="Quizzes ${num(g.quizAvg)} · Exams ${num(g.examAvg)}">${num(gr.coursework)}${g.missed ? `<em class="gb-miss" title="${g.missed} closed without being taken (0)">${g.missed} missed</em>` : ''}</td>
       ${[1, 2, 3, 4, 5].map(m => gbCell(s, 'exam-' + m)).join('')}
       ${gbCell(s, 'pharm')}${gbCell(s, 'ride')}${chs.map(k => gbCell(s, k)).join('')}</tr>`;
@@ -2137,6 +2139,58 @@ function gbModal() {
         ${[1, 2, 3, 4, 5].map(m => gbTh('exam-' + m, `M${m}<br>Exam`)).join('')}${gbTh('pharm', 'Pharm')}${gbTh('ride', 'Clin.<br>Ready')}${chs.map(k => gbTh(k, `Ch<br>${Number(k)}`)).join('')}</tr></thead>
         <tbody>${rows || '<tr><td colspan="50" class="muted">No students yet.</td></tr>'}</tbody></table></div>
     </div></div></div>`;
+}
+/* ---------- Grade report (Dec 2026: a name in the Gradebook) ----------
+   One student's grades on one page, for their records or an employer who's paying for the class: the academy's logo,
+   the course and its dates, where they stand, the module exams, Pharmacology / Clinical Readiness and Chapters 1–38.
+   Print / Save as PDF prints just the report (#print-root). Leaves out devices, flags and the notes on changed grades. */
+function gbRepHtml(s) {
+  const i = cohortInfo(), gr = gradeOf(s), g = (S.grades || {})[s.sid] || {}, num = v => v == null ? '–' : gradeNum(v) + '%';
+  const done = gr.counted != null, course = done ? gr.total : null;
+  const sc = k => { const e = gbEff(s.sid, k), missed = e.v == null && !e.open && e.retake !== 'unlocked' && gbClosed(k, s.sid);
+    return { v: e.v == null ? (missed ? '0% <span class="grr-mut">(not taken)</span>' : e.open ? '<span class="grr-mut">in progress</span>' : '<span class="grr-mut">–</span>') : num(e.v) + (e.ovr ? '*' : ''),
+      tries: e.tries || '', adj: !!e.ovr }; };
+  const keys = ['exam-1', 'exam-2', 'exam-3', 'exam-4', 'exam-5', 'pharm', 'ride', ...Array.from({ length: 38 }, (_, n) => String(n + 1).padStart(2, '0'))];
+  const all = Object.fromEntries(keys.map(k => [k, sc(k)])), adj = keys.some(k => all[k].adj);
+  const row = (label, k) => `<tr><td>${label}</td><td class="grr-n">${all[k].v}</td><td class="grr-n grr-mut">${all[k].tries}</td></tr>`;
+  const th = '<tr><th></th><th class="grr-n">Score</th><th class="grr-n">Attempts</th></tr>';
+  const chs = keys.slice(7), half = Math.ceil(chs.length / 2);
+  const chTable = list => `<table class="grr-t">${th}${list.map(k => row('Chapter ' + Number(k), k)).join('')}</table>`;
+  const box = (label, v, sub) => `<div class="grr-box"><span>${label}</span><b>${v}</b>${sub ? `<em>${sub}</em>` : ''}</div>`;
+  const today = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  const info = [['Student', esc(shortName(s.name))], ['Course', 'Emergency Medical Technician (EMT) · ' + esc(cname())],
+    i.courseNos ? ['VAOEMS course', esc(courseNoText(i.courseNos))] : null, isIsoDate(i.firstDay) ? ['Orientation', esc(longDate(i.firstDay))] : null,
+    isIsoDate(i.academyStart) ? ['Academy Week', esc(longDate(i.academyStart))] : null, ['Status', done ? 'Course complete' : 'Enrolled · in progress']].filter(Boolean);
+  return `<div class="grr">
+    <header class="grr-head"><img src="logo-full.png" alt="Elevate EMS Academy"><div><h1>Student Grade Report</h1><p>Elevate EMS Academy</p></div></header>
+    <table class="grr-info">${info.map(([a, b]) => `<tr><th>${a}</th><td>${b}</td></tr>`).join('')}</table>
+    <div class="grr-sum">${box('Course grade', num(course), done ? '' : 'after the final exam')}${box('Final exam', num(gr.counted), gr.retake != null ? 'retake (first ' + num(gr.final) + ')' : '')}
+      ${box('Pre-final grade', num(gr.coursework), 'quizzes and module exams')}${box('Quiz average', num(g.quizAvg))}${box('Module exam average', num(g.examAvg))}</div>
+    <p class="grr-note">Course grade: chapter quizzes 20%, module exams 50%, final exam 30%. Passing requires ${PASS_MARK}% or higher on both the course grade and the final exam.</p>
+    <div class="grr-cols"><div><h2>Module exams</h2><table class="grr-t">${th}${[1, 2, 3, 4, 5].map(m => row('Module ' + m + ' Exam', 'exam-' + m)).join('')}</table></div>
+      <div><h2>Other quizzes</h2><table class="grr-t">${th}${row('Pharmacology', 'pharm')}${row('Clinical Readiness', 'ride')}</table></div></div>
+    <h2>Chapter quizzes</h2>
+    <div class="grr-cols">${chTable(chs.slice(0, half))}${chTable(chs.slice(half))}</div>
+    <footer class="grr-foot">${adj ? '* Adjusted by an instructor. ' : ''}Generated ${today} · Elevate EMS Academy</footer>
+  </div>`;
+}
+function gbRepModal() {
+  const s = studentBySid(S.gb.rep); if (!s) return '';
+  return `<div class="overlay" data-act="gbRepClose"><div class="modal grr-modal" data-stop>
+    <div class="modal-head"><h2>Grade report <span class="muted small">${esc(s.name)}</span></h2>
+      <span class="grr-acts"><button class="btn small" data-act="gbStudent" data-sid="${s.sid}">Open student</button><button class="btn small primary" data-act="gbRepPrint">Print / Save as PDF</button></span>
+      <button class="x big" data-act="gbRepClose" aria-label="Close">×</button></div>
+    <div class="modal-body">${gbRepHtml(s)}</div></div></div>`;
+}
+async function gbRepPrint() {
+  const s = studentBySid(S.gb && S.gb.rep); if (!s) return;
+  const root = document.getElementById('print-root');
+  root.innerHTML = `<div class="grr-page">${gbRepHtml(s)}</div>`;
+  const img = root.querySelector('img');
+  if (img && !img.complete) await new Promise(r => { img.onload = img.onerror = r; setTimeout(r, 3000); }); // (the logo, loaded before printing)
+  const was = document.title; document.title = shortName(s.name) + ' - Grade Report'; // (the PDF's file name)
+  window.print();
+  document.title = was;
 }
 // One student's one quiz / exam (click their grade): a JBL-style review. Left: their attempts as tabs (opens on the
 // best), the attempt's times and points, and every question in the order they saw it (their answer, the right one ✓,
@@ -2460,6 +2514,12 @@ async function gbAct(a, d) {
   switch (a) {
     case 'gbOpen': S.gb = {}; gbPortalInfo(); render(); return true;
     case 'gbClose': S.gb = null; render(); return true;
+    case 'gbFocus': { // (a student pop-up's grade: the Gradebook, at their row)
+      S.gb = { focus: d.sid }; gbPortalInfo(); render();
+      setTimeout(() => { const r = document.getElementById('gb-row-' + d.sid); if (r) r.scrollIntoView({ block: 'center' }); }, 30); return true; }
+    case 'gbRep': S.gb.rep = d.sid; render(); return true;
+    case 'gbRepClose': S.gb.rep = null; render(); return true;
+    case 'gbRepPrint': gbRepPrint(); return true;
     case 'gbCell': gbCellOpen(d.sid, d.k); return true;
     case 'gbPick': S.gb.cell.pick = d.id; render(); return true;
     case 'gbGridFold': pref('gbrGrid', pref('gbrGrid') === 'off' ? 'on' : 'off'); render(); return true;
@@ -3182,12 +3242,28 @@ function exportTabs() {
     { name: 'Students', rows: stu, heads: heads(stu, dropRows.length ? dropHead : null), widths: w(36, 200, 90, 130, 110, 90, 100, 80, 90, 100, 85, 80, 80, 85, 80, 120, 120, 100, 90, 110, 110, 80, 80, 80, 100, 220, 220, 300) },
     { name: 'Enrollment & Payments', rows: en, heads: [1], widths: w(36, 200, 220, 110, 70, 180, 200, 110, 120, 110, 110, 80, 100, 80, 70, 100, 80, 70, 200, 110, 110, 100, 100, 100) },
     { name: 'Academy Week', rows: aw, heads: heads(aw, candRows.length ? candHead : null), widths: w(36, 220, 120, 80, 200, 90, 110, 110, 90, 110, 110, 90, 100, 260, 100) },
+    ...(svPortalClass() ? [gbExportTab(w)] : []),
   ];
+}
+// Gradebook (classes with portal quizzes, Dec 2026): every student's grades as the Gradebook shows them (for audits).
+// A changed-by-hand grade has * after it; a quiz that closed without being taken is 0.
+function gbExportTab(w) {
+  const chs = Array.from({ length: 38 }, (_, i) => String(i + 1).padStart(2, '0')), keys = ['exam-1', 'exam-2', 'exam-3', 'exam-4', 'exam-5', 'pharm', 'ride', ...chs];
+  const n = v => v == null ? '' : gradeNum(v);
+  const cell = (s, k) => { const e = gbEff(s.sid, k); return e.v == null ? (!e.open && e.retake !== 'unlocked' && gbClosed(k, s.sid) ? '0' : '') : gradeNum(e.v) + (e.ovr ? '*' : ''); };
+  const head = ['#', 'Student', 'Course grade', 'Final exam', 'Final retake', 'Pre-final', 'Quiz avg', 'Module exam avg',
+    ...[1, 2, 3, 4, 5].map(m => 'Module ' + m + ' Exam'), 'Pharmacology', 'Clinical Readiness', ...chs.map(k => 'Ch ' + Number(k))];
+  const rows = students().map((s, i) => { const gr = gradeOf(s), g = (S.grades || {})[s.sid] || {};
+    return [i + 1, s.name, n(gr.counted != null ? gr.total : null), n(gr.final), n(gr.retake), n(gr.coursework), n(g.quizAvg), n(g.examAvg), ...keys.map(k => cell(s, k))]; });
+  return { name: 'Gradebook', rows: [head, ...rows, [], ['', '* changed by hand in the Gradebook · 0 = closed without being taken']], heads: [1],
+    widths: w(36, 200, 90, 80, 80, 80, 70, 100, ...keys.map(() => 70)) };
 }
 async function cohortExport() {
   if (S.exportBusy || !S.sheet) return;
   S.exportBusy = true; render();
   try {
+    // The roster's Grades tab up to date first (it goes in the zip with the sheet); the export goes on if this can't.
+    if (svPortalClass()) { try { await Sheets.syncGrades(S.cohortKey); } catch (e) { console.warn('Grades sync before export:', e.message); } }
     const out = await Sheets.exportCohort(S.cohortKey, exportTabs());
     if (out.zip) {
       const bin = atob(out.zip), bytes = new Uint8Array(bin.length);
@@ -4237,31 +4313,182 @@ function raEditor(s) {
     ${r.date ? `<p class="muted small">${r.by ? 'Last changed by ' + esc(r.by) : 'From their portal'} · ${esc(shortWhen(r.date))}</p>` : ''}
     <div class="ce-save"><button class="btn small primary" data-act="raSave" data-sid="${s.sid}">Save</button></div></div>`;
 }
-// Their submitted contact sheets + Clinical Training Record, and your review (the student sees it with your note).
+// Their submitted contact sheets + Clinical Training Record, and your review (Review contacts: pwrModal).
 function pwBlock(s) {
-  const doc = S.studentsDoc[s.sid] || {}, pw = doc.paperwork || {}, rv = doc.pwReview || {}, dk = 'pw-' + s.sid, nk = 'pwn-' + s.sid;
-  const pick = S.drafts[dk] ?? rv.status ?? '', note = S.drafts[nk] ?? rv.note ?? '';
-  const changed = pick !== (rv.status || '') || note !== (rv.note || '') || pwItemKeys(s).some(k => pwItemNote(s, rv, k) !== ((rv.items || {})[k] || ''));
+  const doc = S.studentsDoc[s.sid] || {}, pw = doc.paperwork || {}, rv = doc.pwReview || {};
+  const word = { approved: 'Approved', revisions: 'Needs revisions', rejected: 'Rejected' }[rv.status] || '';
+  const fresh = pwrFresh(s);
   return `<dt>Paperwork</dt><dd>${pw.submitted ? `<span class="em-yes">✓</span> Submitted${pw.at ? ` <span class="muted small">· ${esc(shortWhen(pw.at))}</span>` : ''}` : '<span class="muted">Not submitted</span>'}</dd>
-    <dt>Review</dt><dd><select class="pw-sel ${pick}" data-change="pwSel" data-sid="${s.sid}" aria-label="Paperwork review"><option value="">—</option>${PW_REVIEWS.map(([v, l]) => `<option value="${v}" ${pick === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
-      ${pick && pick !== 'approved' ? `<textarea id="${nk}" data-draft="${nk}" rows="2" class="pw-note" placeholder="What they need to fix (they see this on their Patient Contacts card)">${esc(note)}</textarea>` : ''}
-      ${pick === 'revisions' ? pwItemNotes(s, rv) : ''}
-      ${changed ? `<div class="pw-save"><button class="btn tiny primary" data-act="pwSave" data-sid="${s.sid}">Save review</button><button class="link" data-act="pwUndo" data-sid="${s.sid}">Cancel</button></div>`
-        : rv.status ? `<span class="muted small pw-who">${esc(rv.by || '')}${rv.at ? ' · ' + esc(shortWhen(rv.at)) : ''}${rv.status !== 'approved' ? ' · the student sees this' : ''}</span>` : ''}
-      ${!pw.submitted && !rv.status ? '<span class="muted small pw-who">Nothing to review until they submit.</span>' : ''}</dd>`;
+    <dt>Review</dt><dd>${word && !fresh ? `<span class="pw-st ${rv.status}">${word}</span> <span class="muted small">${esc(rv.by || '')}${rv.at ? ' · ' + esc(shortWhen(rv.at)) : ''}</span>`
+      : pw.submitted ? `<span class="muted">${fresh ? 'Resubmitted · not reviewed yet' : 'Not reviewed yet'}</span>` : '<span class="muted">Nothing to review until they submit.</span>'}
+      ${pw.submitted || rv.status ? `<button class="btn tiny pw-open" data-act="pwrOpen" data-sid="${s.sid}">Review contacts</button>` : ''}</dd>`;
 }
-// Needs revisions: a note on any one item (their Clinical Training Record, Contact #1…), shown under that item on their
-// My Contacts page (pwReview.items { tr | "1" | "2"…: note }). "Add a note" opens its box; empty ones aren't saved.
-const pwItemKeys = s => ['tr', ...Array.from({ length: Math.max(s.contacts || 0, 1) }, (_, i) => String(i + 1))];
-const pwItemNote = (s, rv, k) => S.drafts['pwi-' + s.sid + '-' + k] ?? ((rv.items || {})[k] || '');
-function pwItemNotes(s, rv) {
-  const open = S.pwOpen || {};
-  return `<div class="pw-items"><p class="muted small">Notes on specific items (optional): they see each one under that item.</p>${pwItemKeys(s).map(k => {
-    const id = 'pwi-' + s.sid + '-' + k, v = pwItemNote(s, rv, k), label = k === 'tr' ? 'Clinical Training Record' : 'Contact #' + k;
-    return v || open[id] ? `<label class="pw-item"><span>${label}</span><textarea id="${id}" data-draft="${id}" rows="2" placeholder="What to fix on this one">${esc(v)}</textarea></label>`
-      : `<div class="pw-item"><span>${label}</span><button class="link" data-act="pwItemOpen" data-k="${id}">Add a note</button></div>`;
-  }).join('')}</div>`;
+/* ---------- Review contacts (Dec 2026) ----------
+   Their files on the left (Training Record, Contact #1…, a combined file as one: "#5–7"; Admin script contactFiles /
+   contactFile, read straight from their Student Records folder), a tall notepad on the right: "For all contacts" plus a
+   note under each item, then Approved / Needs revisions / Rejected and Send to student. Saved as students/{sid}.pwReview
+   { status, note, items { tr | "3": note }, at, by, from ("Instructor Brown": their My Contacts page), prev } and as the
+   note on their roster Patient Contacts cell. A new submission since the last review starts a clean notepad, with that
+   review faded under each item for reference (kept as prev once the next review is sent). */
+const PW_FROM = 'Instructor Brown'; // (Bella and Nick both)
+const PW_WORD = { approved: 'Approved', revisions: 'Needs revisions', rejected: 'Rejected' };
+// They've submitted again since the last review.
+const pwrFresh = s => { const doc = S.studentsDoc[s.sid] || {}, pw = doc.paperwork || {}, rv = doc.pwReview || {};
+  return !!(rv.status && pw.submitted && pw.at && new Date(pw.at).getTime() > (Number(rv.at) || 0)); };
+const pwrLabel = (k, to, short) => k === 'tr' ? (short ? 'Training Record' : 'Clinical Training Record')
+  : to && to > Number(k) ? (short ? '#' + k + '–' + to : 'Patient Contacts #' + k + '–' + to) : (short ? '#' + k : 'Patient Contact #' + k);
+// What the notepad starts from (this round's review, unless they've resubmitted) and what shows faded (the review before).
+function pwrBase(s) {
+  const rv = (S.studentsDoc[s.sid] || {}).pwReview || {};
+  return pwrFresh(s) ? { base: {}, ref: rv } : { base: rv, ref: rv.prev || null };
 }
+const pwrDraft = (s, k) => { const { base } = pwrBase(s); const v = S.drafts['pwr-' + k];
+  return v !== undefined ? v : k === 'st' ? base.status || '' : k === 'all' ? base.note || '' : ((base.items || {})[k.slice(2)] || ''); };
+// Every item: their files, plus any item a review has a note on that isn't a file any more.
+function pwrItems(s) {
+  const r = S.pwr, { base, ref } = pwrBase(s), out = (r.files || []).map(f => ({ k: f.k, to: f.to, f }));
+  [base, ref].forEach(x => Object.keys((x && x.items) || {}).forEach(k => { if (!out.some(i => i.k === k)) out.push({ k, to: null, f: null }); }));
+  if (!out.some(i => i.k === 'tr')) out.unshift({ k: 'tr', to: null, f: null });
+  return out.sort((a, b) => a.k === 'tr' ? -1 : b.k === 'tr' ? 1 : Number(a.k) - Number(b.k));
+}
+function pwrModal() {
+  const r = S.pwr, s = studentBySid(r.sid); if (!s) return '';
+  const doc = S.studentsDoc[s.sid] || {}, pw = doc.paperwork || {}, { ref } = pwrBase(s), st = pwrDraft(s, 'st'), items = pwrItems(s);
+  const refNote = (x, k) => { const v = x && (k === 'all' ? x.note : (x.items || {})[k]); return v ? `<p class="pwr-ref"><span>${esc(PW_WORD[x.status] || 'Last review')} · ${esc(shortWhen(x.at))}</span>${esc(v)}</p>` : ''; };
+  const area = (k, ph) => `<textarea id="pwr-${k}" data-draft="pwr-${k}" data-pwr-k="${k === 'all' ? '' : k.slice(2)}" data-grow rows="2" placeholder="${ph}">${esc(pwrDraft(s, k))}</textarea>`;
+  const allLabel = st === 'approved' ? 'Note to the student <span class="muted small">(optional: they see it from ' + PW_FROM + ')</span>'
+    : st === 'rejected' ? 'Why <span class="muted small">(they see this)</span>' : 'For all contacts';
+  const pad = `<div class="pwr-blk pwr-all"><h4>${allLabel}</h4>${area('all', st === 'approved' ? 'Great work on your contacts!' : 'e.g. Each contact needs your signature at the bottom and a SAMPLE history')}${refNote(ref, 'all')}</div>
+    ${st === 'approved' || st === 'rejected' ? '' : items.map(i => `<div class="pwr-blk ${r.cur === i.k ? 'on' : ''}" data-pwr-blk="${i.k}">
+      <button class="pwr-h" data-act="pwrGo" data-k="${i.k}">${esc(pwrLabel(i.k, i.to))}${i.f ? '' : ' <span class="muted small">(no file)</span>'}</button>
+      ${area('i-' + i.k, 'What to fix on this one')}${refNote(ref, i.k)}</div>`).join('')}`;
+  const tabs = items.filter(i => i.f).map(i => `<button class="${r.cur === i.k ? 'on' : ''}" data-act="pwrGo" data-k="${i.k}">${esc(pwrLabel(i.k, i.to, true))}</button>`).join('');
+  return `<div class="overlay" data-act="pwrClose"><div class="modal pwr" data-stop>
+    <div class="modal-head"><h2>Review contacts <span class="muted small">${esc(s.name)}${pw.at ? ' · submitted ' + esc(shortWhen(pw.at)) : ''}</span></h2>
+      ${r.folderUrl ? `<a class="btn small" href="${esc(r.folderUrl)}" target="_blank" rel="noopener">Their folder</a>` : ''}
+      <button class="x big" data-act="pwrClose" aria-label="Close">×</button></div>
+    <div class="modal-body pwr-body">
+      <div class="pwr-left">
+        ${r.files ? `<div class="pwr-bar"><div class="pwr-tabs">${tabs || '<span class="muted small">No contact files in their folder yet.</span>'}</div>
+          <span class="pwr-ctl"><button class="btn tiny" data-act="pwrStep" data-v="-1" aria-label="Previous">‹</button><button class="btn tiny" data-act="pwrStep" data-v="1" aria-label="Next">›</button>
+          <span class="pwr-zoom"><button class="btn tiny" data-act="pwrZoom" data-v="-1" aria-label="Zoom out">−</button><button class="btn tiny" data-act="pwrZoom" data-v="0">Fit</button><button class="btn tiny" data-act="pwrZoom" data-v="1" aria-label="Zoom in">+</button></span></span></div>` : ''}
+        <div class="pwr-view" id="pwrView">${pwrViewer()}</div>
+      </div>
+      <div class="pwr-right">
+        <div class="pwr-pad" data-keep-scroll="pwrpad">${pad}</div>
+        <div class="pwr-foot">
+          <div class="seg wide pwr-seg">${Object.entries(PW_WORD).map(([v, l]) => `<button class="${st === v ? 'on ' + v : ''}" data-act="pwrSt" data-v="${v}">${l}</button>`).join('')}</div>
+          <div class="pwr-send"><button class="btn primary" data-act="pwrSend" ${r.busy || !st ? 'disabled' : ''}>${r.busy ? 'Sending…' : 'Send to student'}</button>
+            ${(doc.pwReview || {}).status ? `<button class="link" data-act="pwrClear" ${r.busy ? 'disabled' : ''}>Clear review</button>` : ''}</div>
+        </div>
+      </div>
+    </div></div></div>`;
+}
+// The file on the left (only this part is redrawn when you move between items or zoom).
+function pwrViewer() {
+  const r = S.pwr; if (!r) return '';
+  if (r.err) return `<p class="pwr-msg">Couldn’t load their files: ${esc(r.err)}</p>`;
+  if (!r.files) return '<p class="pwr-msg muted">Loading their files…</p>';
+  const f = (r.files.find(x => x.k === r.cur) || {});
+  if (!f.id) return `<p class="pwr-msg muted">${r.files.length ? 'There’s no file for this one in their folder.' : 'No contact files in their folder yet.'}</p>`;
+  const u = (r.urls || {})[f.id];
+  if (u === false) return '<p class="pwr-msg">Couldn’t open this file. Try Their folder.</p>';
+  if (!u) { setTimeout(() => pwrFetch(f), 0); return '<p class="pwr-msg muted">Loading…</p>'; }
+  return /pdf/i.test(f.mime) ? `<iframe class="pwr-pdf" src="${u}#view=FitH" title="${esc(f.name)}"></iframe>`
+    : `<img class="pwr-img" src="${u}" alt="${esc(f.name)}" style="width:${Math.round((r.zoom || 1) * 100)}%">`;
+}
+async function pwrFetch(f) {
+  const r = S.pwr; if (!r || !f || (r.urls || {})[f.id] !== undefined || (r.getting || {})[f.id]) return;
+  r.getting = { ...(r.getting || {}), [f.id]: true };
+  const s = studentBySid(r.sid);
+  try {
+    const o = await Sheets.contactFile(S.cohortKey, s, f.id), bin = atob(o.data), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    if (S.pwr !== r) return;
+    r.urls = { ...(r.urls || {}), [f.id]: URL.createObjectURL(new Blob([bytes], { type: o.mime || f.mime })) };
+  } catch (e) { if (S.pwr === r) r.urls = { ...(r.urls || {}), [f.id]: false }; }
+  if (S.pwr === r && f.k === r.cur) pwrPaint();
+  // The next one, ready when you get there.
+  const i = (r.files || []).findIndex(x => x.id === f.id), nx = (r.files || [])[i + 1];
+  if (S.pwr === r && nx && (r.urls || {})[nx.id] === undefined) pwrFetch(nx);
+}
+// Moving between items: just the viewer and the highlighted note (typing isn't interrupted).
+function pwrPaint(scroll) {
+  const r = S.pwr, v = document.getElementById('pwrView'); if (!r || !v) { render(); return; }
+  v.innerHTML = pwrViewer();
+  document.querySelectorAll('.pwr-tabs button').forEach(b => b.classList.toggle('on', b.dataset.k === r.cur));
+  document.querySelectorAll('[data-pwr-blk]').forEach(b => b.classList.toggle('on', b.dataset.pwrBlk === r.cur));
+  if (scroll) { const b = document.querySelector(`[data-pwr-blk="${r.cur}"]`); if (b) b.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+}
+async function pwrOpen(sid) {
+  const s = studentBySid(sid); if (!s) return;
+  Object.keys(S.drafts).filter(k => /^pwr-/.test(k)).forEach(k => delete S.drafts[k]);
+  const r = S.pwr = { sid, files: null, cur: 'tr', zoom: 1, urls: {} };
+  render();
+  try {
+    const o = await Sheets.contactFiles(S.cohortKey, s);
+    if (S.pwr !== r) return;
+    r.files = o.files || []; r.folderUrl = o.folderUrl || '';
+    if (r.files.length && !r.files.some(f => f.k === 'tr')) r.cur = r.files[0].k;
+  } catch (e) { if (S.pwr === r) r.err = e.message; }
+  if (S.pwr === r) render();
+}
+function pwrClose() {
+  const r = S.pwr; if (!r || r.busy) return;
+  Object.values(r.urls || {}).forEach(u => { if (u) URL.revokeObjectURL(u); });
+  Object.keys(S.drafts).filter(k => /^pwr-/.test(k)).forEach(k => delete S.drafts[k]);
+  S.pwr = null; render();
+}
+// The note on their roster Patient Contacts cell: "Reviewed 12/21 · Needs revisions (Bella)", then All / TR / #3 lines.
+function pwrSheetNote(rv, s) {
+  if (!rv) return '';
+  const d = new Date(rv.at), items = pwrItems(s);
+  return ['Reviewed ' + (d.getMonth() + 1) + '/' + d.getDate() + ' · ' + PW_WORD[rv.status] + ' (' + rv.by + ')',
+    rv.note ? (rv.status === 'revisions' ? 'All: ' : rv.status === 'approved' ? 'Note: ' : 'Why: ') + rv.note : '',
+    ...Object.entries(rv.items || {}).sort(([a], [b]) => a === 'tr' ? -1 : b === 'tr' ? 1 : Number(a) - Number(b)).map(([k, v]) => { const i = items.find(x => x.k === k) || {}; return (k === 'tr' ? 'TR' : pwrLabel(k, i.to, true)) + ': ' + v; })].filter(Boolean).join('\n');
+}
+async function pwrSave(clear) {
+  const r = S.pwr, s = r && studentBySid(r.sid); if (!s || r.busy) return;
+  const old = (S.studentsDoc[s.sid] || {}).pwReview || null;
+  let rv = null;
+  if (!clear) {
+    const status = pwrDraft(s, 'st'), note = String(pwrDraft(s, 'all')).trim(), items = {};
+    if (status === 'revisions') pwrItems(s).forEach(i => { const v = String(pwrDraft(s, 'i-' + i.k)).trim(); if (v) items[i.k] = v; });
+    if (!status) { toast('Pick Approved, Needs revisions or Rejected.'); return; }
+    if (status === 'revisions' && !note && !Object.keys(items).length) { toast('Add a note for all contacts or on one of them.'); return; }
+    if (status === 'rejected' && !note) { toast('Add a note so they know why.'); return; }
+    const prev = old && old.status ? (pwrFresh(s) ? { status: old.status, note: old.note || '', items: old.items || {}, at: old.at } : old.prev || null) : null;
+    rv = { status, note, items, at: Date.now(), by: meName(), from: PW_FROM, prev };
+  }
+  r.busy = true; render();
+  try {
+    await Store.set(P('students/' + s.sid), { pwReview: rv });
+    let sheetOk = true;
+    try { await Sheets.setContactsNote(S.cohortKey, s, pwrSheetNote(rv, s)); } catch (e) { sheetOk = false; }
+    r.busy = false; pwrClose();
+    toast((rv ? 'Sent to ' + shortName(s.name) + '.' : 'Review cleared.') + (sheetOk ? '' : ' (The roster cell note didn’t update: the Admin script may need its new version.)'));
+  } catch (e) { r.busy = false; render(); toast('Couldn’t save: ' + e.message); }
+}
+async function pwrAct(a, d) {
+  const r = S.pwr;
+  switch (a) {
+    case 'pwrOpen': pwrOpen(d.sid); return true;
+    case 'pwrClose': pwrClose(); return true;
+    case 'pwrGo': if (r) { r.cur = d.k; pwrPaint(true); } return true;
+    case 'pwrStep': if (r && r.files && r.files.length) { const i = r.files.findIndex(f => f.k === r.cur), n = Math.min(r.files.length - 1, Math.max(0, (i < 0 ? 0 : i) + Number(d.v)));
+      r.cur = r.files[n].k; pwrPaint(true); } return true;
+    case 'pwrZoom': if (r) { r.zoom = d.v === '0' ? 1 : Math.min(3, Math.max(0.5, (r.zoom || 1) + Number(d.v) * 0.25)); pwrPaint(); } return true;
+    case 'pwrSt': S.drafts['pwr-st'] = d.v; render(); return true;
+    case 'pwrSend': await pwrSave(false); return true;
+    case 'pwrClear': if (confirm('Clear this review? They’ll no longer see your notes.')) await pwrSave(true); return true;
+  }
+  return false;
+}
+// Clicking into an item's note shows its file.
+document.addEventListener('focusin', e => {
+  const k = e.target && e.target.dataset && e.target.dataset.pwrK;
+  if (k && S.pwr && S.pwr.cur !== k && (S.pwr.files || []).some(f => f.k === k)) { S.pwr.cur = k; pwrPaint(); }
+});
 const CONTACTS_DONE = 10, CONTACTS_MIN = 5; // 10 = the assignment's done; at least 5 to attend Academy Week
 // The patient contact counts only turn colors (red under 5, yellow 5+) from 2 weeks before Academy Week; green = paperwork approved (any time).
 const CONTACTS_COLOR_DAYS = 14;
@@ -4647,11 +4874,12 @@ function studentPageTop(s) {
     // Grades: pre-final (coursework; from January the portal's quizzes/exams) → final exam (paper, typed) → final course grade.
     const finalCourse = gr.counted != null ? (gr.total ?? numOrNull(c[RC.grade])) : gr.override;
     const gNum = (n, cls = '') => `<b class="${n != null && n < PASS_MARK ? 'low' : ''} ${cls}">${gradeNum(n)}</b>`;
+    const toGb = svPortalClass() ? `data-act="gbFocus" data-sid="${s.sid}"` : `data-act="cellEd" data-sid="${s.sid}" data-k="grade"`; // (JBL classes: no Gradebook)
     return tabs + `<section class="sp-card sp-wide sp-grades"><h3>Grades ${edit('grade')}</h3>
         <div class="gr-bar">
-          <div class="gr-item"><span>Pre-final grade</span>${gNum(gr.coursework)}</div>
-          <div class="gr-item"><span>Final exam</span>${gNum(gr.counted)}${gr.retake != null ? `<em class="muted small">first ${gradeNum(gr.final)}, retake ${gradeNum(gr.retake)}</em>` : ''}</div>
-          <div class="gr-item gr-final ${finalCourse == null ? '' : finalCourse < PASS_MARK ? 'fail' : 'pass'}"><span>Final course grade</span>${gNum(finalCourse)}${gr.override != null ? '<em class="muted small">typed</em>' : ''}</div>
+          <button class="gr-item gr-go" ${toGb} title="${svPortalClass() ? 'Open the Gradebook' : 'Change the course grade'}"><span>Pre-final grade</span>${gNum(gr.coursework)}</button>
+          <button class="gr-item gr-go" data-act="cellEd" data-sid="${s.sid}" data-k="final" title="Type the final exam (and retake)"><span>Final exam</span>${gNum(gr.counted)}${gr.retake != null ? `<em class="muted small">first ${gradeNum(gr.final)}, retake ${gradeNum(gr.retake)}</em>` : ''}</button>
+          <button class="gr-item gr-go gr-final ${finalCourse == null ? '' : finalCourse < PASS_MARK ? 'fail' : 'pass'}" ${toGb} title="${svPortalClass() ? 'Open the Gradebook' : 'Change the course grade'}"><span>Final course grade</span>${gNum(finalCourse)}${gr.override != null ? '<em class="muted small">typed</em>' : ''}</button>
         </div></section>
       <div class="sp-cards">
       <section class="sp-card"><h3>Assignments <span class="muted small">${assignList().filter(([L]) => assignDone(s, L)).length} of ${assignList().length}</span></h3>
@@ -5542,7 +5770,6 @@ document.addEventListener('change', async e => {
   if (t.dataset.bagname != null || t.dataset.bagitem != null) { try { await bagRename(t); } catch (err) { toast(err.message); } return; }
   if (t.dataset.add === 'bagitem') { bagAddItem(Number(t.dataset.p)).catch(err => toast(err.message)); return; }
   if (t.dataset.add === 'bagpocket') { bagAddPocket().catch(err => toast(err.message)); return; }
-  if (t.dataset.change === 'pwSel') { S.drafts['pw-' + t.dataset.sid] = t.value; render(); return; } // (student page → Clinicals → Review)
   if (t.dataset.change === 'rnCohort') { S.drafts['rn-cohort'] = t.value; render(); return; }
   if (t.dataset.change === 'squadCount') { act('squadCount', t); return; }
   if (t.dataset.change === 'squadAdd') { act('squadAdd', t); return; }
@@ -5571,6 +5798,8 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if (S.pm) { if (!S.pm.busy) { S.pm = null; render(); } return; } // (partner messages: over the Partner window / student pop-up)
     if (S.pvEd) { if (!S.pvEd.busy) { S.pvEd = null; render(); } return; } // (Share progress: over the student pop-up)
+    if (S.pwr) { pwrClose(); return; } // (Review contacts: over the student pop-up)
+    if (S.gb && S.gb.rep && !S.cellEd) { S.gb.rep = null; render(); return; } // (Grade report: over the Gradebook)
     if (S.resetAsk) { if (!S.resetBusy) { S.resetAsk = false; delete S.drafts.resetName; render(); } return; }
     if (S.removeAsk) { if (!S.removeBusy) { S.removeAsk = false; delete S.drafts['remove-name']; render(); } return; }
     if (S.dropAsk && !S.datePick) { if (!S.dropBusy) dropClose(); return; }
@@ -5647,6 +5876,7 @@ async function act(a, el = {}, e) {
   const n = schedDay(); // (only the Schedule actions below use n)
   try {
     if (/^gb[A-Z]/.test(a) && await gbAct(a, d)) return; // (the Gradebook: gbAct)
+    if (/^pwr[A-Z]/.test(a) && await pwrAct(a, d)) return; // (Review contacts: pwrAct)
     if (/^disc[A-Z]/.test(a) && await discAct(a, d)) return; // (the discussion board: discAct)
     if (/^logs[A-Z]/.test(a) && logsAct(a, d)) return; // (Logs: logsAct)
     switch (a) {
@@ -5801,20 +6031,6 @@ async function act(a, el = {}, e) {
         await Store.set(P('students/' + s.sid), { rideAlongs: how ? { how, agency, date: todayIso(), by: meName() } : null });
         if ((cellsOf(s)[RC.sched] || '') !== how) await setCells(s.sid, { [RC.sched]: how }); // (column P says the same: Requested / Self Scheduled / blank)
         delete S.drafts[dk('h')]; delete S.drafts[dk('a')]; cellEdClose(); toast('Saved.'); break;
-      }
-      case 'pwUndo': delete S.drafts['pw-' + d.sid]; delete S.drafts['pwn-' + d.sid]; Object.keys(S.drafts).filter(k => k.indexOf('pwi-' + d.sid + '-') === 0).forEach(k => delete S.drafts[k]); S.pwOpen = {}; render(); break;
-      case 'pwSave': {
-        const rv = (S.studentsDoc[d.sid] || {}).pwReview || {}, status = S.drafts['pw-' + d.sid] ?? rv.status ?? '';
-        const note = status && status !== 'approved' ? String(S.drafts['pwn-' + d.sid] ?? rv.note ?? '').trim() : '';
-        if (status && status !== 'approved' && !note) { toast('Add a note so they know what to fix.'); break; }
-        const st = studentBySid(d.sid), items = {};
-        if (status === 'revisions' && st) pwItemKeys(st).forEach(k => { const v = String(pwItemNote(st, rv, k)).trim(); if (v) items[k] = v; });
-        await Store.set(P('students/' + d.sid), { pwReview: status ? { status, note, items, at: Date.now(), by: meName() } : null });
-        delete S.drafts['pw-' + d.sid]; delete S.drafts['pwn-' + d.sid];
-        Object.keys(S.drafts).filter(k => k.indexOf('pwi-' + d.sid + '-') === 0).forEach(k => delete S.drafts[k]); S.pwOpen = {};
-        render(); toast(status ? 'Review saved.' : 'Review cleared.'); break;
-      }
-      case 'pwItemOpen': { S.pwOpen = { ...(S.pwOpen || {}), [d.k]: true }; render(); setTimeout(() => { const el = document.getElementById(d.k); if (el) el.focus(); }, 0); break;
       }
       case 'gradeSave': {
         const s = studentBySid(d.sid); if (!s) break;

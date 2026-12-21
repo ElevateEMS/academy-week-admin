@@ -4028,3 +4028,85 @@ tr.lg-dim td { color: var(--muted); }
 /* Student pop-up → Coursework → Assignments (Dec 20): grouped like the portal (Getting Started · Clinicals · Academy Week). */
 .mini-head.ce-group { margin: 10px 0 2px; }
 .sp-card .mini-head.ce-group:first-of-type { margin-top: 2px; }
+
+/* ---------- Review contacts (Dec 2026; app.js pwrModal): their files left, the notepad right, each scrolls on its own ---------- */
+.pw-st { font-weight: 700; }
+.pw-st.approved { color: var(--sage); }
+.pw-st.revisions { color: #b7791f; }
+.pw-st.rejected { color: var(--rose); }
+.btn.pw-open { margin-left: 8px; }
+.modal.pwr { width: min(1320px, 97vw); max-width: none; height: min(900px, calc(100vh - 40px)); display: flex; flex-direction: column; }
+.modal.pwr .pwr-body { flex: 1; min-height: 0; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; }
+.pwr-left { min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.pwr-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.pwr-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.pwr-tabs button { padding: 5px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; }
+.pwr-tabs button.on { background: var(--taupe-dark); border-color: var(--taupe-dark); color: #fff; }
+.pwr-ctl { display: inline-flex; align-items: center; gap: 6px; }
+.pwr-zoom { display: inline-flex; gap: 4px; margin-left: 8px; }
+.pwr-view { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--line); border-radius: 12px; background: #f3f1ee; text-align: center; }
+.pwr-img { display: block; margin: 0 auto; max-width: none; background: #fff; }
+.pwr-pdf { width: 100%; height: 100%; border: 0; display: block; }
+.pwr-msg { margin: 40px 20px; }
+.pwr-right { min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.pwr-pad { flex: 1; min-height: 0; overflow-y: auto; display: grid; gap: 8px; align-content: start; padding-right: 2px; }
+.pwr-blk { border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; background: var(--paper); }
+.pwr-blk.on { border-color: var(--taupe-dark); box-shadow: 0 0 0 1px var(--taupe-dark); }
+.pwr-blk h4 { margin: 0 0 6px; font-size: 13.5px; }
+.pwr-all { background: #fbf7f1; }
+.pwr-h { display: block; width: 100%; margin: 0 0 6px; padding: 0; border: 0; background: none; text-align: left; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; color: inherit; }
+.pwr-h:hover { text-decoration: underline; }
+.pwr-blk textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 13.5px; resize: vertical; min-height: 44px; }
+.pwr-ref { margin: 6px 0 0; padding: 6px 8px; border-left: 3px solid var(--line); color: var(--muted); font-size: 12.5px; opacity: .8; white-space: pre-wrap; }
+.pwr-ref span { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+.pwr-foot { flex: none; border-top: 1px solid var(--line); padding-top: 10px; }
+.pwr-seg { margin-bottom: 10px; }
+.seg button.on.approved { background: var(--sage); color: #fff; }
+.seg button.on.revisions { background: var(--honey); color: #fff; }
+.seg button.on.rejected { background: var(--rose); color: #fff; }
+.pwr-send { display: flex; align-items: center; gap: 12px; }
+.pwr-send .btn.primary { flex: 1; }
+@media (max-width: 900px) {
+  .modal.pwr { height: calc(100vh - 20px); }
+  .modal.pwr .pwr-body { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+}
+
+/* ---------- Grades: student pop-up boxes open the Gradebook / Final exam; Gradebook Final cell; Grade report (Dec 2026) ---------- */
+button.gr-item.gr-go { font: inherit; text-align: left; background: var(--paper); cursor: pointer; color: inherit; }
+button.gr-item.gr-go:hover { border-color: var(--taupe-dark); }
+.gb-fin { border: 0; background: none; padding: 2px 6px; border-radius: 6px; font: inherit; color: inherit; cursor: pointer; min-width: 28px; }
+.gb-fin:hover { background: rgba(0,0,0,.06); text-decoration: underline; }
+tr.gb-focus > th, tr.gb-focus > td { background: #fff4d6 !important; }
+.modal.grr-modal { width: min(860px, 96vw); }
+.grr-acts { display: inline-flex; gap: 8px; margin-left: auto; }
+.grr { color: #1d2a33; font-size: 13px; }
+.grr-head { display: flex; align-items: center; gap: 18px; padding-bottom: 12px; border-bottom: 3px solid #EF892F; margin-bottom: 14px; }
+.grr-head img { height: 64px; width: auto; }
+.grr-head h1 { margin: 0; font-size: 22px; color: #02273d; }
+.grr-head p { margin: 2px 0 0; color: #5a6b76; font-weight: 600; }
+.grr-info { border-collapse: collapse; margin-bottom: 14px; }
+.grr-info th { text-align: left; padding: 3px 16px 3px 0; color: #5a6b76; font-weight: 600; white-space: nowrap; }
+.grr-info td { padding: 3px 0; font-weight: 600; }
+.grr-sum { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
+.grr-box { border: 1px solid #d9dee2; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+.grr-box span { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: #5a6b76; font-weight: 700; }
+.grr-box b { font-size: 19px; color: #02273d; }
+.grr-box em { font-style: normal; font-size: 11px; color: #5a6b76; }
+.grr-note { margin: 0 0 14px; color: #5a6b76; font-size: 12px; }
+.grr h2 { margin: 12px 0 6px; font-size: 14px; color: #02273d; }
+.grr-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+.grr-t { width: 100%; border-collapse: collapse; }
+.grr-t th, .grr-t td { padding: 3px 8px; border-bottom: 1px solid #e6e9ec; text-align: left; }
+.grr-t th { font-size: 11px; color: #5a6b76; font-weight: 700; }
+.grr-n { text-align: right !important; white-space: nowrap; }
+.grr-mut { color: #8a979f; }
+.grr-foot { margin-top: 16px; padding-top: 8px; border-top: 1px solid #e6e9ec; color: #5a6b76; font-size: 11.5px; }
+@media (max-width: 700px) { .grr-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grr-cols { grid-template-columns: 1fr; } }
+@media print {
+  #print-root .grr-page { padding: 0.45in 0.55in; }
+  #print-root .grr { font-size: 11px; }
+  #print-root .grr-sum { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  #print-root .grr-cols { grid-template-columns: 1fr 1fr; }
+  #print-root .grr-t th, #print-root .grr-t td { padding: 2px 6px; }
+  #print-root .grr-head { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
