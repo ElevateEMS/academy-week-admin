@@ -4124,3 +4124,27 @@ tr.gb-focus > th, tr.gb-focus > td { background: #fff4d6 !important; }
 .pct-rv .pct-rv-h { margin-bottom: 2px; }
 .pct-rv.old { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); opacity: .65; }
 .sp-cards > .sp-card.pct-notes:last-child { background: var(--paper); border-color: var(--line); }
+
+/* ---------- Dec 21: deadlines one row; Patient Contacts buttons (soft rectangles); Add paper contacts; CPR tiles ---------- */
+.qzx-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pct-btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
+.sbtn { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--taupe-dark);
+  background: var(--paper); color: var(--taupe-dark); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none; white-space: nowrap; }
+.sbtn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.sbtn:hover { background: rgba(0,0,0,.04); }
+.sbtn.primary { background: var(--taupe-dark); color: #fff; }
+.sbtn.primary:hover { filter: brightness(1.1); background: var(--taupe-dark); }
+.sbtn[disabled] { opacity: .45; cursor: default; }
+.pwr-comb { margin-left: auto; margin-right: 8px; }
+.pcp .modal-body { display: grid; gap: 8px; }
+.pcp-range { display: inline-flex; align-items: center; gap: 6px; }
+.pcp-n { width: 64px; }
+.cpr-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 8px; }
+.cpr-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--paper); font: inherit; text-align: left; cursor: pointer; color: inherit; }
+.cpr-tile b { font-size: 14px; }
+.cpr-tile span { font-size: 13px; color: var(--muted); }
+.cpr-tile em { font-style: normal; font-size: 12.5px; font-weight: 700; color: var(--sage); }
+.cpr-tile.on { border-color: var(--sage); box-shadow: 0 0 0 1px var(--sage); }
+.cpr-tile[disabled] { opacity: .5; cursor: default; }
+.ce-sub { margin: 4px 0 0; }

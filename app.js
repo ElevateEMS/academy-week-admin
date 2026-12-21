@@ -1069,6 +1069,7 @@ function shell() {
   ${S.renameAsk ? renameModal() : ''}
   ${S.guardianAsk ? guardianModal() : ''}
   ${S.pwr ? pwrModal() : ''}
+  ${S.pcPaper ? pcPaperModal() : ''}
   ${S.cellEd && !S.emailStu && !S.guardianAsk ? cellEdModal() : ''}
   ${S.psychEd && (S.sheet || /^p:/.test(String(S.psychEd.row))) ? psychEdModal() : ''}
   ${S.candTodo != null ? candTodoModal() : ''}
@@ -1800,8 +1801,8 @@ function qzExtCard(s) {
   return `<section class="sp-card sp-wide qzx"><h3>Quiz &amp; exam deadlines <span class="muted small">${d.mode === 'custom' ? 'custom schedule' : 'standard · ' + esc(qzWhen(qzStandard()))}</span></h3>
     ${list.length ? `<ul class="qzx-list">${list.map(k => { const x = ext[k];
       return `<li><span><b>${esc(qzLabel(k))}</b> extended to <b>${esc(qzWhen(x.due))}</b> <span class="muted small">(was ${esc(qzWhen(x.was))} · ${esc(x.by || '')} ${x.at ? esc(monthDay(isoOf(new Date(x.at)))) : ''})</span>${x.note ? `<span class="qzx-note">${esc(x.note)}</span>` : ''}</span>
-        <button class="x" data-act="qzxDel" data-sid="${sid}" data-k="${k}" title="Remove this extension" aria-label="Remove this extension">×</button></li>`; }).join('')}</ul>` : '<p class="muted small">No extensions.</p>'}
-    ${form}</section>`;
+        <button class="x" data-act="qzxDel" data-sid="${sid}" data-k="${k}" title="Remove this extension" aria-label="Remove this extension">×</button></li>`; }).join('')}</ul>` : ''}
+    ${S.qzxEd === sid ? form : `<div class="qzx-row">${list.length ? '<span></span>' : '<span class="muted small">No extensions.</span>'}${form}</div>`}</section>`;
 }
 async function qzxSave(sid) {
   const dk = f => 'qzx-' + f + '-' + sid, k = S.drafts[dk('k')], day = S.drafts[dk('d')];
@@ -1876,7 +1877,7 @@ function prCard(s) {
     ${at.length ? `<dl class="sp-kv prc-kv">
       <dt>Study Mode</dt><dd>${study.length ? `${sq.toLocaleString()} question${sq === 1 ? '' : 's'}${savg != null ? ` · ${savg}% right` : ''} <span class="muted small">· ${study.length} session${study.length === 1 ? '' : 's'}</span>` : '<span class="muted">Not used yet</span>'}</dd>
       <dt>Simulations</dt><dd>${sims.length ? `${sims.length} taken · ${sims.filter(a => a.passed).length} passed <span class="muted small">· last ${sims[sims.length - 1].pct}%</span>` : '<span class="muted">None taken yet</span>'}</dd></dl>` : ''}
-    ${flags.length ? `<ul class="prc-flags">${flags.map(f => `<li>⚑ ${esc(f)}</li>`).join('')}</ul>` : at.length ? '<p class="muted small">No flags.</p>' : ''}</section>`;
+    ${flags.length ? `<ul class="prc-flags">${flags.map(f => `<li>⚑ ${esc(f)}</li>`).join('')}</ul>` : ''}</section>`;
 }
 /* ---------- Gradebook (Phase 3 Step 3: the student page's top bar, right side; classes with portal quizzes) ----------
    Every student's portal grades in one grid: course grade, final, pre-final, quiz and exam averages, the 5 module exams,
@@ -4321,7 +4322,7 @@ function pwBlock(s) {
   return `<dt>Paperwork</dt><dd>${pw.submitted ? `<span class="em-yes">✓</span> Submitted${pw.at ? ` <span class="muted small">· ${esc(shortWhen(pw.at))}</span>` : ''}` : '<span class="muted">Not submitted</span>'}</dd>
     <dt>Review</dt><dd>${word && !fresh ? `<span class="pw-st ${rv.status}">${word}</span> <span class="muted small">${esc(rv.by || '')}${rv.at ? ' · ' + esc(shortWhen(rv.at)) : ''}</span>`
       : pw.submitted ? `<span class="muted">${fresh ? 'Resubmitted · not reviewed yet' : 'Not reviewed yet'}</span>` : '<span class="muted">Nothing to review until they submit.</span>'}
-      ${pw.submitted || rv.status ? `<button class="btn tiny pw-open" data-act="pwrOpen" data-sid="${s.sid}">Review contacts</button>` : ''}</dd>`;
+</dd>`;
 }
 // Coursework → Clinical overview: Paperwork ("Submitted Dec 20") and Review ("Needs revisions · Bella · Dec 21"), read-only.
 function pwLine(s) {
@@ -4339,7 +4340,7 @@ function pwRevLine(s) {
 function pcTab(s) {
   const doc = S.studentsDoc[s.sid] || {}, rv = doc.pwReview || {}, n = s.contacts || 0;
   const count = S.pcType === s.sid ? pcStepper(s)
-    : `<b>${n}</b> of ${CONTACTS_DONE} <span class="muted small">· ${CONTACTS_MIN} needed for Academy Week</span> <button class="link pct-chg" data-act="pcType" data-sid="${s.sid}">Change</button>`;
+    : `<b>${n}</b> of ${CONTACTS_DONE} <button class="link pct-chg" data-act="pcType" data-sid="${s.sid}">Change</button>`;
   const notes = (x, old) => {
     if (!x || !x.status) return '';
     const items = Object.entries(x.items || {}).sort(([a], [b]) => a === 'tr' ? -1 : b === 'tr' ? 1 : Number(a) - Number(b));
@@ -4347,13 +4348,108 @@ function pcTab(s) {
       ${x.note ? `<p><b>${x.status === 'revisions' ? 'All contacts' : x.status === 'approved' ? 'Note' : 'Why'}:</b> ${esc(x.note)}</p>` : ''}
       ${items.map(([k, v]) => `<p><b>${esc(pwrLabel(k))}:</b> ${esc(v)}</p>`).join('')}</div>`;
   };
-  return `<div class="sp-cards">
+  return `${pcBtns(s)}<div class="sp-cards">
     <section class="sp-card"><h3>Patient contacts</h3><dl class="sp-kv">
       <dt>Contacts</dt><dd>${count}</dd>
       <dt>Clinical site</dt><dd><button class="cell-link" data-act="cellEd" data-sid="${s.sid}" data-k="raSched" title="Where they're doing their clinical shifts">${siteText(s)}</button></dd>
       ${pwBlock(s)}</dl></section>
     <section class="sp-card pct-notes"><h3>Review notes</h3>${notes(rv) || '<p class="muted small">No review yet.</p>'}${notes(rv.prev, true)}</section>
   </div>`;
+}
+/* ---------- Patient Contacts tab buttons (Dec 21): Review contacts, Open folder, Add paper contacts, Combine into one PDF ----------
+   Paper contacts (Academy Week's simulated ones, turned in on paper): the scan / photos → one PDF in their folder by the
+   Student Hub's names ("… - Patient Contacts #6-10.pdf"), so Review contacts lists it; their count goes up to match.
+   Combine: the Training Record, then every contact in order (digital and paper) → one PDF, downloaded and saved in their
+   folder as "… - All Patient Contacts.pdf" (replaced each time). pdf-lib, loaded the first time it's needed. */
+const PC_ICONS = {
+  rev: '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg>',
+  paper: '<svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 12v6M9 15h6"/></svg>',
+  pdf: '<svg viewBox="0 0 24 24"><path d="M8 4h8M6 8h12M5 12h14v8H5z"/></svg>',
+};
+function pcBtns(s) {
+  const doc = S.studentsDoc[s.sid] || {}, url = doc.subUrl, busy = S.pcCombine === s.sid;
+  if (!url && !subLook[s.sid] && S.studentsLoaded) { subLook[s.sid] = 'busy'; setTimeout(() => findSubFolder(s), 0); }
+  return `<div class="pct-btns">
+    <button class="sbtn primary" data-act="pwrOpen" data-sid="${s.sid}">${PC_ICONS.rev}Review contacts</button>
+    ${url ? `<a class="sbtn" href="${esc(url)}" target="_blank" rel="noopener" data-name="${esc(s.name)} folder">${LINK_ICONS.folder}Open folder</a>`
+      : `<button class="sbtn" disabled title="${subLook[s.sid] === 'none' ? 'No folder yet' : 'Looking for their folder…'}">${LINK_ICONS.folder}Open folder</button>`}
+    <button class="sbtn" data-act="pcPaperOpen" data-sid="${s.sid}">${PC_ICONS.paper}Add paper contacts</button>
+    <button class="sbtn" data-act="pcCombine" data-sid="${s.sid}" ${busy ? 'disabled' : ''}>${PC_ICONS.pdf}${busy ? 'Combining…' : 'Combine into one PDF'}</button>
+  </div>`;
+}
+function pcPaperModal() {
+  const p = S.pcPaper, s = studentBySid(p.sid); if (!s) return '';
+  const n = f => `<input type="number" min="1" max="30" inputmode="numeric" class="pcp-n" data-pcp="${f}" value="${p[f]}">`;
+  return `<div class="overlay" data-act="pcPaperClose"><div class="modal confirm pcp" data-stop>
+    <div class="modal-head"><h2>Add paper contacts <span class="muted small">${esc(s.name)}</span></h2><button class="x big" data-act="pcPaperClose" aria-label="Close">×</button></div>
+    <div class="modal-body">
+      <label class="ce-row"><span>Scan or photos</span><input type="file" id="pcp-file" accept="application/pdf,image/*" multiple></label>
+      <p class="muted small">${p.files.length ? p.files.length + ' file' + (p.files.length === 1 ? '' : 's') + ': ' + p.files.map(f => esc(f.name)).join(', ') : 'A PDF, or one photo per page (they’re put together in this order).'}</p>
+      <div class="ce-row"><span>Contacts</span><span class="pcp-range">#${n('from')} to #${n('to')}</span></div>
+      <p class="muted small">They have ${s.contacts || 0} now; this makes it ${Math.max(s.contacts || 0, p.to)}.</p>
+    </div>
+    <div class="modal-foot"><button class="btn" data-act="pcPaperClose">Cancel</button><button class="btn primary" data-act="pcPaperSave" ${p.busy || !p.files.length ? 'disabled' : ''}>${p.busy ? 'Saving…' : 'Save to their folder'}</button></div>
+  </div></div>`;
+}
+// pdf-lib, the first time (cdnjs doesn't have it; jsDelivr does).
+let pdfLibP = null;
+function pdfLib() {
+  if (window.PDFLib) return Promise.resolve(window.PDFLib);
+  return pdfLibP = pdfLibP || new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js';
+    sc.onload = () => res(window.PDFLib); sc.onerror = () => { pdfLibP = null; rej(new Error('Couldn’t load the PDF tool. Check the connection and try again.')); }; document.head.appendChild(sc); });
+}
+// Any picture the browser can show → JPEG bytes (iPhone HEIC photos too, where the browser can open them).
+function imgToJpeg(blob) {
+  return new Promise((res, rej) => { const u = URL.createObjectURL(blob), im = new Image();
+    im.onload = () => { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, 0, 0); URL.revokeObjectURL(u);
+      c.toBlob(b => b ? b.arrayBuffer().then(x => res({ bytes: new Uint8Array(x), w: im.naturalWidth, h: im.naturalHeight })) : rej(new Error('Couldn’t read a picture.')), 'image/jpeg', 0.88); };
+    im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('Couldn’t read a picture (' + (blob.name || blob.type) + ').')); }; im.src = u; });
+}
+// Blobs (PDFs and pictures) → one PDF's bytes. Pictures get a letter-size page each, scaled to fit.
+async function pdfJoin(blobs) {
+  const { PDFDocument } = await pdfLib(), out = await PDFDocument.create();
+  for (const b of blobs) {
+    if (/pdf/i.test(b.type)) { const src = await PDFDocument.load(await b.arrayBuffer(), { ignoreEncryption: true }); (await out.copyPages(src, src.getPageIndices())).forEach(pg => out.addPage(pg)); }
+    else if (/svg/i.test(b.type)) continue; // (sample mode's pretend pages)
+    else {
+      const j = await imgToJpeg(b), img = await out.embedJpg(j.bytes), W = 612, H = 792, k = Math.min((W - 36) / j.w, (H - 36) / j.h);
+      const pg = out.addPage([W, H]); pg.drawImage(img, { x: (W - j.w * k) / 2, y: (H - j.h * k) / 2, width: j.w * k, height: j.h * k });
+    }
+  }
+  if (!out.getPageCount()) throw new Error('Nothing to put in the PDF.');
+  return out.save();
+}
+async function pcPaperSave() {
+  const p = S.pcPaper, s = p && studentBySid(p.sid); if (!s || p.busy) return;
+  const from = Number(p.from), to = Number(p.to);
+  if (!(from >= 1 && to >= from && to <= 30)) { toast('Check the contact numbers.'); return; }
+  p.busy = true; render();
+  try {
+    const bytes = await pdfJoin(p.files);
+    await Sheets.saveContactFile(S.cohortKey, s, { kind: 'paper', from, to, data: bytesB64(bytes) });
+    const by = Math.max(s.contacts || 0, to) - (s.contacts || 0);
+    S.pcPaper = null; render();
+    if (by > 0) await changePc(s.sid, by, { now: true });
+    toast('Saved ' + (to > from ? 'contacts #' + from + '–' + to : 'contact #' + from) + ' to their folder.');
+  } catch (e) { p.busy = false; render(); toast('Couldn’t save: ' + e.message); }
+}
+async function pcCombine(sid) {
+  const s = studentBySid(sid); if (!s || S.pcCombine) return;
+  S.pcCombine = sid; render();
+  try {
+    const list = ((await Sheets.contactFiles(S.cohortKey, s)).files || []);
+    if (!list.length) throw new Error('No contact files in their folder yet.');
+    const blobs = [];
+    for (const f of list) { const o = await Sheets.contactFile(S.cohortKey, s, f.id), bin = atob(o.data), b = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i); blobs.push(new Blob([b], { type: o.mime || f.mime })); }
+    const bytes = await pdfJoin(blobs), name = s.name + ' - All Patient Contacts.pdf';
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })), a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+    let saved = true;
+    try { await Sheets.saveContactFile(S.cohortKey, s, { kind: 'all', data: bytesB64(bytes) }); } catch (e) { saved = false; }
+    toast('Downloaded ' + name + (saved ? ' and saved a copy in their folder.' : '. (The copy in their folder didn’t save: the Admin script may need its new version.)'));
+  } catch (e) { toast('Couldn’t combine: ' + e.message); }
+  S.pcCombine = null; render();
 }
 /* ---------- Review contacts (Dec 2026) ----------
    Their files on the left (Training Record, Contact #1…, a combined file as one: "#5–7"; Admin script contactFiles /
@@ -4397,6 +4493,7 @@ function pwrModal() {
   const tabs = items.filter(i => i.f).map(i => `<button class="${r.cur === i.k ? 'on' : ''}" data-act="pwrGo" data-k="${i.k}">${esc(pwrLabel(i.k, i.to, true))}</button>`).join('');
   return `<div class="overlay" data-act="pwrClose"><div class="modal pwr" data-stop>
     <div class="modal-head"><h2>Review contacts <span class="muted small">${esc(s.name)}${pw.at ? ' · submitted ' + esc(shortWhen(pw.at)) : ''}</span></h2>
+      <button class="sbtn pwr-comb" data-act="pcCombine" data-sid="${s.sid}" ${S.pcCombine ? 'disabled' : ''}>${PC_ICONS.pdf}${S.pcCombine ? 'Combining…' : 'Combine into one PDF'}</button>
       <button class="x big" data-act="pwrClose" aria-label="Close">×</button></div>
     <div class="modal-body pwr-body">
       <div class="pwr-left">
@@ -4628,6 +4725,7 @@ function rosterCell(s, k) {
   }
   if (k === 'assign') { const al = assignList(), n = al.filter(([L]) => assignDone(s, L)).length; return btn(n === al.length ? yes : !n ? no : n + ' of ' + al.length, n === al.length || !n ? '' : 'soft'); }
   if (k === 'comp') return btn(c[RC.comp] ? yes : no);
+  if (k === 'review') return btn(c[RC.review] ? yes : no, '', 'Review session attended (Review Session: Assessment)');
   if (k === 'final') { // the final exam, or just the retake once there is one (both in the hover label and the pop-up)
     const g = gradeOf(s);
     // How the final went (the better of final and retake): under 75 rose (like missing items), 75–79 yellow (like contacts 5–9),
@@ -4667,13 +4765,13 @@ function rosterCell(s, k) {
 // Roster columns, left to right. Notes and Portal status are on each student's page instead (a Paused / Limited
 // student's name is highlighted here; so is one you're keeping an eye on).
 // All the same width (after # 3 and Student 17), so the columns are evenly spaced.
-const ROSTER_W = Object.fromEntries(['cpr', 'fp', 'ride', 'pc', 'assign', 'comp', 'final', 'grade', 'nremt'].map(k => [k, 80 / 9]));
 const ROSTER_COLS = [['cpr', 'CPR'], ['fp', 'Background<br>Check'],
-  ['ride', 'Clinical<br>Clearance'], ['pc', 'Patient<br>Contacts'], ['assign', 'Assignments'], ['comp', '<span class="off-phone">Academy Week</span><span class="on-phone">AW</span><br>Attestation'], ['final', 'Final<br>Exam'], ['grade', 'Course<br>Grade'],
+  ['review', 'Review<br>Session'], ['ride', 'Clinical<br>Clearance'], ['pc', 'Patient<br>Contacts'], ['assign', 'Assignments'], ['final', 'Final<br>Exam'], ['grade', 'Course<br>Grade'],
   ['nremt', 'NREMT<br>Exam']]; // (Last Class Paperwork, Final Disposition, Skills and Psychomotor: the In-Person view)
 // The grade column says Current Grade until the first final exam is in, then Course Grade.
 const finalsIn = () => students().some(s => { const g = gradeOf(s); return g.final != null || g.retake != null; });
-const rosterCols = () => { const fin = finalsIn(); return ROSTER_COLS.map(([k, l]) => [k, k === 'grade' && !fin ? 'Current<br>Grade' : l]); };
+// (Review Session: only classes that require the review session assessment, Dec 21. The Academy Week Attestation is an assignment now.)
+const rosterCols = () => { const fin = finalsIn(); return ROSTER_COLS.filter(([k]) => k !== 'review' || reviewReq()).map(([k, l]) => [k, k === 'grade' && !fin ? 'Current<br>Grade' : l]); };
 // Enrollment (folds open right after Student; the rest slides off to the right): px widths while it's open.
 const ENROLL_COLS = [['email', 'Email', 250], ['book', 'Textbook', 84], ['pay', 'Payments', 170], ['orient', 'Orientation', 140], ['paper', 'First Class<br>Paperwork', 104]];
 // Enrollment columns, per cohort: open until the standard final payment date (orientation + 29 days, emails.js usualDue),
@@ -4750,7 +4848,7 @@ function rosterStudentsView() {
   const open = enrollOpen(), ec = open ? ENROLL_COLS : [], ROSTER_COLS = rosterCols();
   // Folded: % widths that fill the box. Open: px widths, wider than the box (scroll sideways; # and Student stay put).
   const cols = open ? `<col style="width:44px"><col style="width:240px">${ec.map(([, , w]) => `<col style="width:${w}px">`).join('')}${ROSTER_COLS.map(() => '<col style="width:112px">').join('')}`
-    : `<col style="width:3%"><col style="width:17%">${ROSTER_COLS.map(([k]) => `<col style="width:${ROSTER_W[k]}%">`).join('')}`;
+    : `<col style="width:3%"><col style="width:17%">${ROSTER_COLS.map(() => `<col style="width:${80 / ROSTER_COLS.length}%">`).join('')}`;
   const pk = phoneCol('roster', [...ec, ...ROSTER_COLS]), on = k => k === pk ? ' pc-on' : '';
   return `<section class="box table-box roster-box" data-keep-scroll="rosterTable">
     <table class="roster roster-main phone-cols ${open ? 'enroll-open' : ''}">
@@ -4842,6 +4940,7 @@ const CELL_EDITS = {
   raSched: ['Clinical site', []],
   get assign() { return ['Assignments', assignList()]; }, // (the portal's list)
   comp: ['Academy Week Attestation', [[RC.comp, 'Academy Week Attestation']]],
+  review: ['Review Session', [[RC.review, 'Attended (Review Session: Assessment)']]],
   aw: ['Academy Week', [[RC.skills, 'All skills'], [RC.psych, 'Psychomotor exam', 'select'], [RC.lcp, 'Last Class Paperwork']]],
   dispo: ['Disposition', [[RC.vaoems, 'VAOEMS', 'select'], [RC.nremtDispo, 'NREMT', 'select']]],
   nremt: ['NREMT exam', [[RC.n1, '1st attempt', 'select'], [RC.n2, '2nd attempt', 'select'], [RC.n3, '3rd attempt', 'select']]],
@@ -4943,6 +5042,27 @@ function spAwRows(s) {
     ${row('NREMT exam', [[RC.n1, '1st', 'select'], [RC.n2, '2nd', 'select'], [RC.n3, '3rd', 'select']], 'sp-nremt')}
   </section>`;
 }
+// CPR pop-up (Dec 21): their CPR class sign-up as the two tiles students pick from, the mid-course CPR day (Course Details →
+// Full CPR course) or Academy Week. Writes what the portal writes (J: "9/12/26" or "Academy"); no 2-week cutoff here
+// (an override: a late sign-up, or a student who emailed). Tapping the picked one clears it.
+const cprShort = iso => { const d = parseIso(iso); return (d.getMonth() + 1) + '/' + d.getDate() + '/' + String(d.getFullYear()).slice(2); };
+function cprPicked(s) {
+  const v = String(cellsOf(s)[RC.cprSign] || '').trim(), i = cohortInfo();
+  if (!v) return '';
+  if (/^academy/i.test(v)) return 'aw';
+  const m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+  return m && isIsoDate(i.cpr) && cprShort(i.cpr) === m[1] + '/' + m[2] + '/' + m[3].slice(-2) ? 'mid' : 'other';
+}
+function cprTiles(s) {
+  const i = cohortInfo(), pick = cprPicked(s), v = String(cellsOf(s)[RC.cprSign] || '').trim();
+  const dayTxt = iso => isIsoDate(iso) ? esc(parseIso(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })) : '';
+  const tile = (k, t, sub, off) => `<button class="cpr-tile ${pick === k ? 'on' : ''}" data-act="cprPick" data-sid="${s.sid}" data-v="${k}" ${off ? 'disabled' : ''}>
+    <b>${t}</b><span>${sub}</span>${pick === k ? '<em>Signed up ✓</em>' : ''}</button>`;
+  return `<p class="mini-head ce-group">CPR class sign-up</p><div class="cpr-tiles">
+    ${tile('mid', 'Mid-course CPR day', isIsoDate(i.cpr) ? dayTxt(i.cpr) : 'Date not set', !isIsoDate(i.cpr))}
+    ${tile('aw', 'Academy Week', isIsoDate(i.academyStart) ? dayTxt(i.academyStart) : 'Date not set', false)}</div>
+    ${pick === 'other' ? `<p class="muted small ce-sub">On the roster now: ${esc(v)}</p>` : ''}`;
+}
 function cellEdModal() {
   const ed = S.cellEd, s = ed && studentBySid(ed.sid);
   if (!s || !CELL_EDITS[ed.k]) return '';
@@ -4957,8 +5077,9 @@ function cellEdModal() {
     body = `<dl class="sp-kv"><dt>Code</dt><dd>${p.bookCode ? copyLine(p.bookCode, 'Book code') : '<span class="muted">No code issued yet</span>'}</dd>
       ${p.bookCode ? `<dt>Issued</dt><dd>${when || '<span class="muted">–</span>'}</dd>` : ''}</dl>` + body;
   }
-  if (ed.k === 'cpr') body += `<label class="ce-row"><span>CPR class sign-up</span><input id="${dk(RC.cprSign)}" data-draft="${dk(RC.cprSign)}" value="${esc(S.drafts[dk(RC.cprSign)] ?? c[RC.cprSign] ?? '')}" placeholder="e.g. 9/13/2026"></label>
-    <div class="ce-save"><button class="btn small primary" data-act="cellText" data-sid="${s.sid}" data-l="${RC.cprSign}">Save sign-up</button></div>`;
+  if (ed.k === 'cpr') body += cprTiles(s);
+  if (ed.k === 'review') { revLoad(); const x = ((S.rev && S.rev.rows) || []).find(r => revStudent(r) === s), ds = x ? x.dates : [];
+    body += `<p class="muted small ce-sub">${ds.length ? 'Signed up for ' + ds.map(d => esc(monthDay(d))).join(', ') : S.rev && S.rev.loading ? 'Loading their sign-ups…' : 'No review session sign-ups.'}</p>`; }
   if (ed.k === 'final') { // just the final and the retake (the cursor starts in Final exam, or Retake once there's a final)
     const g = gradeOf(s), v = (f, cur) => esc(S.drafts[dk(f)] ?? (cur == null ? '' : gradeNum(cur)));
     const inp = (f, label, cur, note) => `<label class="ce-row"><span>${label}</span><input id="${dk(f)}" data-draft="${dk(f)}" data-grade="${s.sid}" data-grade-enter="${s.sid}" data-sid="${s.sid}" inputmode="decimal" value="${v(f, cur)}" placeholder="–"><span class="muted small">${note}</span></label>`;
@@ -5684,6 +5805,12 @@ addEventListener('resize', fitBoard);
 
 /* ---------- Events ---------- */
 document.addEventListener('change', e => { if (e.target.id === 'ql-file') adminInput(e.target); }); // (some phones only send change for a photo)
+// Add paper contacts: the files picked, and the contact numbers.
+document.addEventListener('change', e => {
+  const t = e.target, p = S.pcPaper; if (!p) return;
+  if (t.id === 'pcp-file') { p.files = [...(t.files || [])]; render(); }
+  else if (t.dataset && t.dataset.pcp) { p[t.dataset.pcp] = Math.max(1, Math.min(30, parseInt(t.value, 10) || 1)); if (p.to < p.from) p.to = p.from; render(); }
+});
 document.addEventListener('input', e => {
   const t = e.target, k = t.dataset.draft;
   if (t.dataset.mci != null) { S.drafts[k] = t.value; return; } // MCI rosters email: typing waits for Make Gmail draft
@@ -5814,6 +5941,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if (S.pm) { if (!S.pm.busy) { S.pm = null; render(); } return; } // (partner messages: over the Partner window / student pop-up)
     if (S.pvEd) { if (!S.pvEd.busy) { S.pvEd = null; render(); } return; } // (Share progress: over the student pop-up)
+    if (S.pcPaper) { if (!S.pcPaper.busy) { S.pcPaper = null; render(); } return; } // (Add paper contacts)
     if (S.pwr) { pwrClose(); return; } // (Review contacts: over the student pop-up)
     if (S.gb && S.gb.rep && !S.cellEd) { S.gb.rep = null; render(); return; } // (Grade report: over the Gradebook)
     if (S.resetAsk) { if (!S.resetBusy) { S.resetAsk = false; delete S.drafts.resetName; render(); } return; }
@@ -6035,6 +6163,15 @@ async function act(a, el = {}, e) {
       case 'spTab': S.spTab = d.id; render(); { const b = document.querySelector('.drawer-body'); if (b) b.scrollTop = 0; } break;
       case 'spNoteSave': { const key = 'sp-AC-' + d.sid; await setCells(d.sid, { [RC.notes]: String(S.drafts[key] ?? '').trim() }); delete S.drafts[key]; render(); toast('Note saved.'); break; }
       case 'cellTick': { const s = studentBySid(d.sid); if (s) await setCells(d.sid, { [d.l]: !cellsOf(s)[d.l] }); break; }
+      case 'pcPaperOpen': { const st = studentBySid(d.sid), n = Math.min(10, (st && st.contacts || 0) + 1); S.pcPaper = { sid: d.sid, files: [], from: n, to: Math.max(n, 10) }; render(); break; }
+      case 'pcPaperClose': if (S.pcPaper && !S.pcPaper.busy) { S.pcPaper = null; render(); } break;
+      case 'pcPaperSave': await pcPaperSave(); break;
+      case 'pcCombine': await pcCombine(d.sid); break;
+      case 'cprPick': { // CPR pop-up tiles (cprTiles): the same value the portal writes; the picked one again clears it
+        const st = studentBySid(d.sid), i = cohortInfo(); if (!st) break;
+        const v = cprPicked(st) === d.v ? '' : d.v === 'aw' ? 'Academy' : isIsoDate(i.cpr) ? cprShort(i.cpr) : '';
+        await setCells(d.sid, { [RC.cprSign]: v }); toast(v ? 'Signed up for ' + (d.v === 'aw' ? 'Academy Week' : 'the mid-course CPR day') + '.' : 'CPR sign-up cleared.'); break;
+      }
       case 'cellText': { // CPR sign-up (J)
         const key = 'ce-' + d.l + '-' + d.sid, s = studentBySid(d.sid);
         if (s && S.drafts[key] !== undefined) await setCells(d.sid, { [d.l]: String(S.drafts[key]).trim() });

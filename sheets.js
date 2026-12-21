@@ -199,6 +199,7 @@ const Sheets = (() => {
     setPhone: (key, student, phone) => call('setPhone', { cohort: key, row: student.row, name: student.name, phone }), // the note on their name
     contactFiles: (key, student) => call('contactFiles', { cohort: key, name: student.name, email: student.email }), // { files: [{ k ('tr' | '3'), to, id, mime, name, at }], folderUrl }
     contactFile: (key, student, id) => call('contactFile', { cohort: key, name: student.name, email: student.email, id }), // { mime, data (base64) }
+    saveContactFile: (key, student, f) => call('saveContactFile', { cohort: key, name: student.name, email: student.email, kind: f.kind, from: f.from, to: f.to, data: f.data }), // { id, name, url }: paper contacts / All Patient Contacts.pdf into their folder
     setContactsNote: (key, student, note) => call('setContactsNote', { cohort: key, row: student.row, name: student.name, note }), // the note on their Patient Contacts cell (column Q)
     evalLinks: key => call('evalLinks', { cohort: key }).then(o => o.links), // { peer, feedback }: the eval.html link codes
     setPortalStatus: (key, student, status, todo) => call('setPortalStatus', { cohort: key, name: student.name, email: student.email, status, todo }), // { status }
@@ -358,6 +359,7 @@ function sampleSheets() {
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="850" height="1100"><rect width="850" height="1100" fill="#fff" stroke="#ccc"/><text x="60" y="120" font-family="sans-serif" font-size="40" fill="#02273d">${id === 'tr' ? 'Clinical Training Record' : 'Patient Contact ' + id.slice(1)}</text>${Array.from({ length: 24 }, (_, i) => `<line x1="60" x2="790" y1="${200 + i * 36}" y2="${200 + i * 36}" stroke="#dde"/>`).join('')}</svg>`;
       return wait({ mime: 'image/svg+xml', data: btoa(svg) });
     },
+    async saveContactFile(key, student, f) { console.log('Sample mode: a PDF would be saved to their folder', f.kind, f.from, f.to, Math.round(f.data.length * 0.75 / 1024) + ' KB'); return wait({ id: 'x', name: f.kind, url: '' }); },
     async setContactsNote(key, student, note) { console.log('Sample mode: the Patient Contacts cell note would be', note); return wait({ note }); },
     async scheduleWeeks() { // sample: a weekly schedule like the master's (week 0 = orientation)
       const L = ['State and course paperwork/signatures', 'Ch 1 EMS Systems Ch 2 Safety', 'Ch 3 Legal/Ethical Ch 4 Documentation Ch 5 Terminology', 'Ch 6 Human Body Ch 7 Lifespan Ch 8 Lifting/Moving **Module 1 Exam**',
