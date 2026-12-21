@@ -4160,3 +4160,7 @@ tr.gb-focus > th, tr.gb-focus > td { background: #fff4d6 !important; }
 .pwr-hrow .pwr-h { width: auto; margin: 0; min-width: 0; }
 .pwr-hrow .pwr-good { margin: 0; flex: none; }
 .pwr-pad { padding-top: 8px; }
+/* Dec 21: the note boxes in the app's style (rounded, soft border, padding; they grow as you type, so no drag handle) */
+.pwr-blk textarea { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fff; color: var(--ink); line-height: 1.45; resize: none; outline: none; transition: border-color .15s, box-shadow .15s; }
+.pwr-blk textarea::placeholder { color: var(--muted); opacity: .75; }
+.pwr-blk textarea:focus { border-color: var(--taupe-dark); box-shadow: 0 0 0 3px rgba(2, 39, 61, .08); }
