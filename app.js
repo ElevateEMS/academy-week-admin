@@ -4346,7 +4346,7 @@ function pcTab(s) {
     const items = Object.entries(x.items || {}).sort(([a], [b]) => a === 'tr' ? -1 : b === 'tr' ? 1 : Number(a) - Number(b));
     return `<div class="pct-rv ${old ? 'old' : ''}"><p class="pct-rv-h"><span class="pw-st ${old ? '' : x.status}">${PW_WORD[x.status]}</span> <span class="muted small">· ${[x.by, x.at ? shortWhen(x.at) : '', old ? 'earlier review' : ''].filter(Boolean).map(esc).join(' · ')}</span></p>
       ${x.note ? `<p><b>${x.status === 'revisions' ? 'All contacts' : x.status === 'approved' ? 'Note' : 'Why'}:</b> ${esc(x.note)}</p>` : ''}
-      ${items.map(([k, v]) => `<p><b>${esc(pwrLabel(k))}${(x.good || {})[k] ? ' <span class="pw-st approved">(looks good)</span>' : ''}:</b> ${esc(v)}</p>`).join('')}</div>`;
+      ${items.map(([k, v]) => `<p><b>${esc(pwrLabel(k))}${(x.good || {})[k] ? ' <span class="pw-st approved">(looks good)</span>' : ''}${v ? ':' : ''}</b> ${esc(v)}</p>`).join('')}</div>`;
   };
   return `${pcBtns(s)}<div class="sp-cards">
     <section class="sp-card"><h3>Patient contacts</h3><dl class="sp-kv">
@@ -4575,7 +4575,7 @@ function pwrSheetNote(rv, s) {
   const d = new Date(rv.at), items = pwrItems(s);
   return ['Reviewed ' + (d.getMonth() + 1) + '/' + d.getDate() + ' · ' + PW_WORD[rv.status] + ' (' + rv.by + ')',
     rv.note ? (rv.status === 'revisions' ? 'All: ' : rv.status === 'approved' ? 'Note: ' : 'Why: ') + rv.note : '',
-    ...Object.entries(rv.items || {}).sort(([a], [b]) => a === 'tr' ? -1 : b === 'tr' ? 1 : Number(a) - Number(b)).map(([k, v]) => { const i = items.find(x => x.k === k) || {}; return (k === 'tr' ? 'TR' : pwrLabel(k, i.to, true)) + ((rv.good || {})[k] ? ' (looks good)' : '') + ': ' + v; })].filter(Boolean).join('\n');
+    ...Object.entries(rv.items || {}).sort(([a], [b]) => a === 'tr' ? -1 : b === 'tr' ? 1 : Number(a) - Number(b)).map(([k, v]) => { const i = items.find(x => x.k === k) || {}; return (k === 'tr' ? 'TR' : pwrLabel(k, i.to, true)) + ((rv.good || {})[k] ? ' (looks good)' : '') + (v ? ': ' + v : ''); })].filter(Boolean).join('\n');
 }
 async function pwrSave(clear) {
   const r = S.pwr, s = r && studentBySid(r.sid); if (!s || r.busy) return;
@@ -4583,7 +4583,8 @@ async function pwrSave(clear) {
   let rv = null;
   if (!clear) {
     const status = pwrDraft(s, 'st'), note = String(pwrDraft(s, 'all')).trim(), items = {}, good = {};
-    if (status === 'revisions') pwrItems(s).forEach(i => { const v = String(pwrDraft(s, 'i-' + i.k)).trim(); if (v) { items[i.k] = v; if (pwrGood(s, i.k)) good[i.k] = true; } });
+    if (status === 'revisions') pwrItems(s).forEach(i => { const v = String(pwrDraft(s, 'i-' + i.k)).trim(), g = pwrGood(s, i.k) && !!(v || S.drafts['pwr-g-' + i.k] === '1' || (pwrBase(s).base.good || {})[i.k]);
+      if (g) { items[i.k] = v; good[i.k] = true; } else if (v) items[i.k] = v; }); // (Looks good counts with or without a note)
     if (!status) { toast('Pick Approved, Needs revisions or Rejected.'); return; }
     if (status === 'revisions' && !note && !Object.keys(items).some(k => !good[k])) { toast('Add general feedback or a Needs a fix note on one of them.'); return; }
     if (status === 'rejected' && !note) { toast('Add a note so they know why.'); return; }
@@ -4592,7 +4593,8 @@ async function pwrSave(clear) {
   }
   r.busy = true; render();
   try {
-    await Store.set(P('students/' + s.sid), { pwReview: rv });
+    await Store.set(P('students/' + s.sid), { pwReview: null }); // (cleared first: a merge kept notes you'd removed, Dec 21)
+    if (rv) await Store.set(P('students/' + s.sid), { pwReview: rv });
     let sheetOk = true;
     try { await Sheets.setContactsNote(S.cohortKey, s, pwrSheetNote(rv, s)); } catch (e) { sheetOk = false; }
     r.busy = false; pwrClose();
