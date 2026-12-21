@@ -540,7 +540,7 @@ function students() {
       return {
         ...s, sid, out: !!notAttending[sid], droppedDay: typeof notAttending[sid] === 'number' ? notAttending[sid] : null,
         skill: doc.skill || 'on', behind: doc.behind || [], note: doc.note || '', minor: !!doc.minor,
-        fixes: S.contacts.filter(c => c.sid === sid && !c.fixed).length,
+        fixes: (doc.pwReview || {}).status === 'revisions' && !pwrFresh({ sid }) ? 1 : 0, // (paperwork: Needs revisions, not resubmitted yet)
         warns: S.warnings.filter(w => w.sid === sid).length,
       };
     })
@@ -2685,7 +2685,7 @@ function dayView() {
   ${!S.sheet.academyStart ? '<p class="muted small center">Tip: fill in “Academy Week Start” on the cohort’s Student Roster tab (cell AG8) and the app will open on the right day by itself.</p>' : ''}
   ${behind || fixes ? `<div class="pills">
     ${behind ? `<button class="pill" data-act="goStudents" data-f="behind">${behind} behind on skills</button>` : ''}
-    ${fixes ? `<button class="pill" data-act="goStudents" data-f="fixes">${fixes} contact${fixes === 1 ? '' : 's'} waiting on fixes</button>` : ''}
+    ${fixes ? `<button class="pill" data-act="goStudents" data-f="fixes">${fixes} student${fixes === 1 ? '' : 's'}: paperwork needs revisions</button>` : ''}
   </div>` : ''}
   <div class="board ${cfg().board.wide ? 'wide' : ''} ${cfg().board.wideLeft ? 'wide-left final-board' : ''} ${n === PREP ? 'prep-board' : ''}">
     ${cfg().layout.map((col, i) => `<div class="board-col" data-drop="boxes" data-col="${i}">${col.map(b => box(b, n)).join('')}</div>`).join('')}
@@ -4196,7 +4196,7 @@ function awStudentsView() {
         ${pre ? (p => `<td class="c${o('textbook')}" data-k="textbook">${yes(p.textbook)}</td><td class="c${o('next')}" data-k="next">${yes(p.paidNext)}</td><td class="c${o('final')}" data-k="final">${yes(p.paidFinal)}</td>
         <td class="c${o('orient')}" data-k="orient"><button class="cell-link" data-act="emLateOpen" data-sid="${p.sid}" title="Late enrollee: their own orientation">${p.orient ? monthDay(p.orient) + (p.late ? ' · ' + esc(p.time || 'time?') : '') : 'TBD'}</button></td>
         <td class="c${o('due')}" data-k="due"><button class="cell-link" data-act="emExtOpen" data-sid="${p.sid}" title="Extension: different payment deadlines">${p.next ? monthDay(p.next) : 'TBD'} / ${p.final ? monthDay(p.final) : 'TBD'}</button></td>`)(emPerson(s))
-        : `<td class="c${o('pc')}" data-k="pc"><span class="pc-cell"><span></span>${pcStepper(s, { row: true })}${s.fixes ? `<span class="to-fix" data-part="fix" title="Open their patient contacts">To fix: ${s.fixes}</span>` : pwTag(s) || '<span></span>'}</span></td>
+        : `<td class="c${o('pc')}" data-k="pc"><span class="pc-cell"><span></span>${(w => `<b class="pc-num ${w ? w.cls : ''}" data-act="openStudent" data-sid="${s.sid}" data-part="contacts" title="${esc(w ? w.title : 'Patient contacts')}">${s.contacts || 0}</b>`)(pwState(s))}${pwTag(s) || '<span></span>'}</span></td>
         <td class="c${o('skills')}" data-k="skills" data-part="skills"><span class="status ${s.skill}">${skillLabel[s.skill]}</span>${s.skill === 'behind' && s.behind.length ? `<span class="muted small"> ${esc(s.behind.join(', '))}</span>` : ''}</td>
         <td class="c psy-col${o('psy')}" data-k="psy">${rosterCell(s, 'psyMed')}</td><td class="c psy-col${o('psy')}" data-k="psy">${rosterCell(s, 'psyTrauma')}</td><td class="c${o('awW')}" data-k="awW">${rosterCell(s, 'awW')}</td><td class="c${o('dispo')}" data-k="dispo">${rosterCell(s, 'dispo')}</td>`}
         ${hasPeer ? `<td class="c${o('peers')}" data-k="peers" data-part="peers">${peerCell(peers[s.name])}</td>` : ''}
@@ -4239,6 +4239,7 @@ function firstName(name) {
 // Their contact paperwork review, at a glance (approved = done done): { cls, tag, title }, or null (nothing submitted or reviewed).
 function pwState(s) {
   const doc = S.studentsDoc[s.sid] || {}, rv = doc.pwReview || {}, pw = doc.paperwork || {};
+  if (pwrFresh(s)) return { cls: 'pw-new', tag: 'to review', title: 'Resubmitted, not reviewed yet' };
   if (rv.status === 'approved') return { cls: 'pw-ok', tag: '', title: 'Paperwork approved' + (rv.by ? ' by ' + rv.by : '') };
   if (rv.status === 'revisions') return { cls: 'pw-fix', tag: 'fix', title: 'Needs revisions' + (rv.note ? ': ' + rv.note : '') };
   if (rv.status === 'rejected') return { cls: 'pw-rej', tag: 'rejected', title: 'Rejected' + (rv.note ? ': ' + rv.note : '') };
@@ -4322,12 +4323,37 @@ function pwBlock(s) {
       : pw.submitted ? `<span class="muted">${fresh ? 'Resubmitted · not reviewed yet' : 'Not reviewed yet'}</span>` : '<span class="muted">Nothing to review until they submit.</span>'}
       ${pw.submitted || rv.status ? `<button class="btn tiny pw-open" data-act="pwrOpen" data-sid="${s.sid}">Review contacts</button>` : ''}</dd>`;
 }
-// Coursework → Clinical overview: one read-only line ("Submitted Dec 20 · Needs revisions").
+// Coursework → Clinical overview: Paperwork ("Submitted Dec 20") and Review ("Needs revisions · Bella · Dec 21"), read-only.
 function pwLine(s) {
+  const pw = (S.studentsDoc[s.sid] || {}).paperwork || {};
+  return pw.submitted ? 'Submitted' + (pw.at ? ' ' + esc(shortWhen(pw.at)) : '') : '<span class="muted">Not submitted</span>';
+}
+function pwRevLine(s) {
   const doc = S.studentsDoc[s.sid] || {}, pw = doc.paperwork || {}, rv = doc.pwReview || {};
-  if (!pw.submitted) return '<span class="muted">Not submitted</span>';
-  const word = pwrFresh(s) ? 'resubmitted, not reviewed yet' : PW_WORD[rv.status] || 'not reviewed yet';
-  return `Submitted${pw.at ? ' ' + esc(shortWhen(pw.at)) : ''} · <span class="pw-st ${pwrFresh(s) ? '' : rv.status || ''}">${esc(word)}</span>`;
+  if (pwrFresh(s)) return '<span class="muted">Resubmitted · not reviewed yet</span>';
+  if (!rv.status) return `<span class="muted">${pw.submitted ? 'Not reviewed yet' : '–'}</span>`;
+  return `<span class="pw-st ${rv.status}">${PW_WORD[rv.status]}</span> <span class="muted small">· ${esc(rv.by || '')}${rv.at ? ' · ' + esc(shortWhen(rv.at)) : ''}</span>`;
+}
+// Patient Contacts tab: how many (from their submissions; Change for a correction), clinical site, the paperwork and
+// Review contacts, and your review's notes (read-only; the review before it faded).
+function pcTab(s) {
+  const doc = S.studentsDoc[s.sid] || {}, rv = doc.pwReview || {}, n = s.contacts || 0;
+  const count = S.pcType === s.sid ? pcStepper(s)
+    : `<b>${n}</b> of ${CONTACTS_DONE} <span class="muted small">· ${CONTACTS_MIN} needed for Academy Week</span> <button class="link pct-chg" data-act="pcType" data-sid="${s.sid}">Change</button>`;
+  const notes = (x, old) => {
+    if (!x || !x.status) return '';
+    const items = Object.entries(x.items || {}).sort(([a], [b]) => a === 'tr' ? -1 : b === 'tr' ? 1 : Number(a) - Number(b));
+    return `<div class="pct-rv ${old ? 'old' : ''}"><p class="pct-rv-h"><span class="pw-st ${old ? '' : x.status}">${PW_WORD[x.status]}</span> <span class="muted small">· ${[x.by, x.at ? shortWhen(x.at) : '', old ? 'earlier review' : ''].filter(Boolean).map(esc).join(' · ')}</span></p>
+      ${x.note ? `<p><b>${x.status === 'revisions' ? 'All contacts' : x.status === 'approved' ? 'Note' : 'Why'}:</b> ${esc(x.note)}</p>` : ''}
+      ${items.map(([k, v]) => `<p><b>${esc(pwrLabel(k))}:</b> ${esc(v)}</p>`).join('')}</div>`;
+  };
+  return `<div class="sp-cards">
+    <section class="sp-card"><h3>Patient contacts</h3><dl class="sp-kv">
+      <dt>Contacts</dt><dd>${count}</dd>
+      <dt>Clinical site</dt><dd><button class="cell-link" data-act="cellEd" data-sid="${s.sid}" data-k="raSched" title="Where they're doing their clinical shifts">${siteText(s)}</button></dd>
+      ${pwBlock(s)}</dl></section>
+    <section class="sp-card pct-notes"><h3>Review notes</h3>${notes(rv) || '<p class="muted small">No review yet.</p>'}${notes(rv.prev, true)}</section>
+  </div>`;
 }
 /* ---------- Review contacts (Dec 2026) ----------
    Their files on the left (Training Record, Contact #1…, a combined file as one: "#5–7"; Admin script contactFiles /
@@ -4364,14 +4390,13 @@ function pwrModal() {
   const area = (k, ph) => `<textarea id="pwr-${k}" data-draft="pwr-${k}" data-pwr-k="${k === 'all' ? '' : k.slice(2)}" data-grow rows="2" placeholder="${ph}">${esc(pwrDraft(s, k))}</textarea>`;
   const allLabel = st === 'approved' ? 'Note to the student <span class="muted small">(optional: they see it from ' + PW_FROM + ')</span>'
     : st === 'rejected' ? 'Why <span class="muted small">(they see this)</span>' : 'For all contacts';
-  const pad = `<div class="pwr-blk pwr-all"><h4>${allLabel}</h4>${area('all', st === 'approved' ? 'Great work on your contacts!' : 'e.g. Each contact needs your signature at the bottom and a SAMPLE history')}${refNote(ref, 'all')}</div>
+  const pad = `<div class="pwr-blk pwr-all"><h4>${allLabel}</h4>${area('all', st === 'approved' ? 'Great work on your contacts!' : 'General feedback applied to multiple/all contacts')}${refNote(ref, 'all')}</div>
     ${st === 'approved' || st === 'rejected' ? '' : items.map(i => `<div class="pwr-blk ${r.cur === i.k ? 'on' : ''}" data-pwr-blk="${i.k}">
       <button class="pwr-h" data-act="pwrGo" data-k="${i.k}">${esc(pwrLabel(i.k, i.to))}${i.f ? '' : ' <span class="muted small">(no file)</span>'}</button>
       ${area('i-' + i.k, 'What to fix on this one')}${refNote(ref, i.k)}</div>`).join('')}`;
   const tabs = items.filter(i => i.f).map(i => `<button class="${r.cur === i.k ? 'on' : ''}" data-act="pwrGo" data-k="${i.k}">${esc(pwrLabel(i.k, i.to, true))}</button>`).join('');
   return `<div class="overlay" data-act="pwrClose"><div class="modal pwr" data-stop>
     <div class="modal-head"><h2>Review contacts <span class="muted small">${esc(s.name)}${pw.at ? ' · submitted ' + esc(shortWhen(pw.at)) : ''}</span></h2>
-      ${r.folderUrl ? `<a class="btn small" href="${esc(r.folderUrl)}" target="_blank" rel="noopener">Their folder</a>` : ''}
       <button class="x big" data-act="pwrClose" aria-label="Close">×</button></div>
     <div class="modal-body pwr-body">
       <div class="pwr-left">
@@ -4794,7 +4819,7 @@ function evalsModal() {
 function awTopRight() {
   const all = students().filter(s => !s.out), counts = { behind: all.filter(s => s.skill === 'behind').length, fixes: all.filter(s => s.fixes).length };
   const chip = (k, l) => counts[k] ? `<button class="chip ${S.filter === k ? 'on' : ''}" data-act="filter" data-f="${S.filter === k ? 'all' : k}">${l} <b>${counts[k]}</b></button>` : '';
-  return `<span class="aw-chips">${chip('behind', 'Behind on skills') + chip('fixes', 'Contacts to fix') + evalsBtn('on-phone')}</span>`;
+  return `<span class="aw-chips">${chip('behind', 'Behind on skills') + chip('fixes', 'Needs revisions') + evalsBtn('on-phone')}</span>`;
 }
 function studentsView() {
   if (!S.sheet) return loadingView();
@@ -4832,7 +4857,7 @@ function ceLine(s, [L, label, kind], { bare = false } = {}) {
   if (kind === 'status') { // (followed, not ticked: the quiz score, their clinical site, their paperwork submission)
     const done = assignDone(s, L), e = L === 'qz:ride' ? gbEff(s.sid, 'ride') : null;
     const txt = L === 'qz:ride' ? (e.v != null ? esc(gradeNum(e.v)) + '%' : 'Not taken') : L === RC.sched ? siteText(s)
-      : done ? 'Submitted' : esc((s.contacts || 0) + ' of ' + CONTACTS_DONE + ' contacts');
+      : done ? '' : esc((s.contacts || 0) + ' of ' + CONTACTS_DONE + ' contacts'); // (paperwork: the check says it's in)
     return `<div class="ce-row ce-tick">${circle(done, 'disabled')}<span>${esc(label)}</span><span class="muted small ce-aside">${txt}</span></div>`;
   }
   if (L === RC.contacts) return `<div class="ce-row"><span>${esc(label)}</span>${pcStepper(s)}${bare ? '' : `<span class="muted small">${s.contacts || 0} of ${CONTACTS_DONE} · at least ${CONTACTS_MIN} to attend Academy Week</span>`}</div>`;
@@ -4845,7 +4870,7 @@ function ceLine(s, [L, label, kind], { bare = false } = {}) {
 }
 // The top of a student's page (their pop-up, opened from any name): everything but Academy Week, which follows.
 // One tab at a time (S.spTab); opening a student from an Academy Week cell goes straight to that part.
-const SP_SECTIONS = [['overview', 'Overview'], ['course', 'Coursework'], ['aw', 'Academy Week'], ['logs', 'Logs']];
+const SP_SECTIONS = [['overview', 'Overview'], ['course', 'Coursework'], ['contacts', 'Patient Contacts'], ['aw', 'Academy Week'], ['logs', 'Logs']];
 const spTab = () => SP_SECTIONS.some(([k]) => k === S.spTab) ? S.spTab : 'overview';
 function studentPageTop(s) {
   const p = emPerson(s), c = cellsOf(s), doc = S.studentsDoc[s.sid] || {}, g = doc.guardian || {}, gr = gradeOf(s);
@@ -4853,6 +4878,7 @@ function studentPageTop(s) {
   const dk = 'sp-AC-' + s.sid, tab = spTab(), info = cohortInfo(), lateNo = p.late && !p.makeup && info.lateCourseNo;
   const tabs = `<nav class="sp-tabs" role="tablist">${SP_SECTIONS.map(([id, l]) => `<button class="${tab === id ? 'on' : ''}" role="tab" data-act="spTab" data-id="${id}">${l}</button>`).join('')}</nav>`;
   if (tab === 'logs') return tabs + logsStudent(s); // (their uploads and sign-ins: Logs)
+  if (tab === 'contacts') return tabs + pcTab(s); // (Patient Contacts: count, paperwork, your review notes)
   if (tab === 'overview') return tabs + `<div class="sp-cards">
       <section class="sp-card"><h3>Contact</h3>
         <dl class="sp-kv">
@@ -4897,10 +4923,14 @@ function studentPageTop(s) {
       <section class="sp-card sp-clin"><h3>Clinical overview</h3>
         <dl class="sp-kv">
           <dt>Clearance</dt><dd><button class="clr-pill ${isCleared(s) ? 'on' : ''}" data-act="cellEd" data-sid="${s.sid}" data-k="ride" title="What's done and what's missing">${isCleared(s) ? '✓ Cleared' : `Not cleared · ${clearDone(s)} of ${clearItems().length}`}</button></dd>
+          <dt>Clinical site</dt><dd><button class="cell-link" data-act="cellEd" data-sid="${s.sid}" data-k="raSched" title="Where they're doing their clinical shifts (change it if they need help)">${siteText(s)}</button></dd>
+          <dt>Contacts</dt><dd>${s.contacts || 0} of ${CONTACTS_DONE}</dd>
           <dt>Paperwork</dt><dd>${pwLine(s)}</dd>
+          <dt>Review</dt><dd>${pwRevLine(s)}</dd>
         </dl></section>
+      ${prCard(s)}
       ${qzExtCard(s)}</div>
-    </div>${svCard(s)}${prCard(s)}`;
+    </div>${svCard(s)}`;
   }
   return tabs; // (Academy Week: its sections follow, in drawer())
 }
@@ -5036,26 +5066,6 @@ function drawer() {
 
       ${part || !awOn ? '' : `<label class="attend-line">${circle(!s.out, `data-act="attend" data-sid="${s.sid}"`)} Attending academy week
         ${s.out ? `<span class="muted small">(${outLabel(s)}: left off binder covers, squads and counts)</span>` : ''}</label>`}
-
-      ${show('contacts') ? `<section>
-        <h3>Patient Contacts</h3>
-        <div class="pc-big">${pcStepper(s)}</div>
-        <dl class="sp-kv pw-kv">${pwBlock(s)}</dl>
-        <div class="log-form">
-          <div class="row2">
-            <label>Contact #<input id="${dk('cnum')}" data-draft="${dk('cnum')}" type="number" min="1" placeholder="#" value="${esc(allC ? '' : S.drafts[dk('cnum')] ?? '')}" ${allC ? 'disabled' : ''}></label>
-            <button class="chip small ${allC ? 'on' : ''}" data-act="callToggle" data-sid="${s.sid}" title="A note about all of their contacts, not one">All contacts</button>
-            <label class="grow check-inline ${allC ? 'muted' : ''}"><input type="checkbox" class="circle" id="${dk('cadd')}" ${!allC && S.drafts[dk('cadd')] !== false ? 'checked' : ''} ${allC ? 'disabled' : ''} data-act="cadd" data-sid="${s.sid}"> New simulated contact (adds 1 to their count)</label>
-          </div>
-          <textarea id="${dk('cfix')}" data-draft="${dk('cfix')}" rows="2" placeholder="What needs fixed?">${esc(S.drafts[dk('cfix')] || '')}</textarea>
-          <button class="btn primary" data-act="logContact" data-sid="${s.sid}">Save contact</button>
-        </div>
-        <ul class="log">${contacts.map(c => `<li class="${c.fixed ? 'done' : ''}">
-          <div><b>${c.num === 'all' ? 'All contacts' : '#' + esc(c.num)}</b> <span class="muted small">${monthDay(c.date)}</span>
-            ${c.fix ? `<p>${esc(c.fix)}</p>` : '<p class="muted">No fixes needed.</p>'}</div>
-          ${c.fix ? `<label class="fixed">${circle(c.fixed, `data-act="fixed" data-id="${c.id}"`)} Fixed</label>` : ''}
-          <button class="x" data-act="delContact" data-id="${c.id}" aria-label="Delete">×</button></li>`).join('') || '<li class="empty">No contact notes yet.</li>'}</ul>
-      </section>` : ''}
 
       ${show('skills') ? `<section>
         <h3>Skills</h3>
@@ -6436,7 +6446,9 @@ async function act(a, el = {}, e) {
       case 'openStudent': {
         // Clicking Skills / the contact number / To fix / Attendance opens just that part.
         const cell = e && e.target.closest && e.target.closest('[data-part]');
-        S.open = d.sid; S.openPart = d.part || (cell && cell.dataset.part) || null; S.spTab = 'overview'; render(); break;
+        S.open = d.sid; S.openPart = d.part || (cell && cell.dataset.part) || null; S.spTab = 'overview';
+        if (S.openPart === 'contacts' || S.openPart === 'fix') { S.openPart = null; S.spTab = 'contacts'; } // (their Patient Contacts tab)
+        render(); break;
       }
       case 'openAll': S.openPart = null; S.spTab = 'aw'; render(); break; // (from one Academy Week part: that tab, all of it)
       case 'closeStudent': S.open = null; S.openPart = null; render(); break;
