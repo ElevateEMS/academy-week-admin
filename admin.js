@@ -629,8 +629,21 @@ async function loadInquiries(check = false) {
 }
 const INQ_STATUSES = ['Missed call', 'Needs follow-up', 'Plans to enroll', 'Responded', 'Enrolled', 'Close Out'];
 const NEW_CALL_STATUSES = ['Responded', 'Plans to enroll', 'Needs follow-up', 'Missed call']; // what an inquiry you're adding can be (Missed call: calls only)
-// Adding one you've talked to: Responded, follow up in 2 weeks. A missed call: due today (no date). Needs follow-up: today too.
-const newInqFollow = st => st === 'Missed call' || st === 'Needs follow-up' ? '' : addDays(todayIso(), 14);
+// Adding one: no date filled in. Responded / Plans to enroll come back on their own (inqAutoDue: 2 weeks before their
+// cohort starts, the hint under Follow up on says when); a missed call or Needs follow-up is due today.
+const newInqFollow = () => '';
+// When the hourly check brings a Responded / Plans to enroll back to Needs follow-up (the same rule as the Admin script's
+// inqAutoDue_): 2 weeks before their cohort's first day; less than 2 weeks before (or in late enrollment) 3 days after you
+// last talked; Not sure yet / not set up: 14 days after.
+function inqAutoDue(last, cohort) {
+  const c = ((S.inq && S.inq.cohortDays) || {})[String(cohort || '').trim()];
+  if (c && c.firstDay) {
+    const pre = addDays(c.firstDay, -14);
+    if (last < pre) return { due: pre, why: '2 weeks before ' + cohort };
+    if (last <= c.lateEnd) return { due: addDays(last, 3), why: '3 days after' };
+  }
+  return { due: addDays(last, 14), why: '14 days after' };
+}
 const NEW_INQ_SOURCES = ['Call', 'Email', 'Text']; // how they reached out (Website forms and voicemails come in by themselves)
 const TEXT_ICON = '<svg viewBox="0 0 24 24"><path d="M4.5 5.5h15a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17h-1A1.5 1.5 0 0 1 3 15.5V7a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M8 10h8M8 13h5"/></svg>';
 const SOURCE_ICONS = { Call: () => LINK_ICONS.phone, Email: () => LINK_ICONS.mail, Text: () => TEXT_ICON };
@@ -652,12 +665,13 @@ function followUpField(key, empty = 'No date') {
       ${quick.map(([l, n, sh]) => `<button class="chip small" data-act="fuQuick" data-k="${key}" data-n="${n}" title="${l}"><span class="fu-l">${l}</span><span class="fu-s">${sh}</span></button>`).join('')}
       ${S.drafts[key] ? `<button class="x fu-clear" data-act="fuQuick" data-k="${key}" data-n="" title="Clear the date" aria-label="Clear the date">×</button>` : ''}</div></div>`;
 }
-// An inquiry with no date picked: what the hourly check will do on its own (14 days after the last contact).
-function inqAutoFollow(it, status) {
+// An inquiry with no date picked: what the hourly check will do on its own (inqAutoDue: 2 weeks before their cohort).
+function inqAutoFollow(it, status, cohort) {
   if (['Needs follow-up', 'Missed call'].includes(status)) return 'Now: ' + inqDate(it.statusChanged || it.received || todayIso()); // (since it went there)
   if (['Enrolled', 'Close Out'].includes(status)) return 'None';
   const last = [it.received || todayIso(), it.statusChanged, ...inqContacts(it).map(c => c.d)].filter(isIsoDate).sort().pop() || todayIso();
-  return 'Auto: ' + inqDate(addDays(last, 14));
+  const a = inqAutoDue(last, cohort === undefined ? it.cohort : cohort);
+  return 'Auto: ' + inqDate(a.due) + (/^2 weeks/.test(a.why) ? ' (' + a.why + ')' : '');
 }
 const monthAhead = () => { const x = parseIso(todayIso()), day = x.getDate(); x.setDate(1); x.setMonth(x.getMonth() + 1); x.setDate(Math.min(day, new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate())); return isoOf(x); };
 // The list's grey line: the latest "What happened" you logged, otherwise Notes (or what they wrote).
@@ -1182,7 +1196,7 @@ function inqEdModal() {
       ${e.isNew ? `<div class="field">Date of the ${(S.drafts['ie2-source'] || 'Call').toLowerCase()}<span class="ai-date">${datePicker('ie2-received', { title: 'Date of the ' + (S.drafts['ie2-source'] || 'Call').toLowerCase() })}</span></div>` : ''}
       ${e.isNew && S.drafts['ie2-source'] === 'Email' ? `<label class="field">What they wrote<textarea id="ie2-message" data-draft="ie2-message" rows="4" placeholder="Paste their email (optional)">${v('message')}</textarea></label>` : ''}
       <label class="field">Notes<textarea id="ie2-notes" data-draft="ie2-notes" rows="4" placeholder="What they asked, when to call back…">${v('notes')}</textarea></label>
-      ${followUpField('ie2-follow', inqAutoFollow(it, S.drafts['ie2-status']))}
+      ${followUpField('ie2-follow', inqAutoFollow(it, S.drafts['ie2-status'], S.drafts['ie2-cohort']))}
       ${e.isNew ? '' : inqHistory(it, e)}
     </div>
     <div class="modal-foot">${e.isNew ? '' : `<button class="trash-btn foot-trash" data-act="inqDelete" title="Delete" aria-label="Delete">${ICONS.trash}</button>`}
