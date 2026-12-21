@@ -4872,7 +4872,7 @@ function studentPageTop(s) {
           <dt>VAOEMS #</dt><dd>${(lateNo || info.courseNo) ? esc(lateNo || info.courseNo) : '<span class="muted">–</span>'}${lateNo ? ' <span class="muted small">(late enrollment course)</span>' : ''}</dd>
         </dl></section>
     </div>
-    <section class="sp-card sp-wide"><h3>Notes <span class="muted small">the cohort sheet’s Notes column</span></h3>
+    <section class="sp-card sp-wide"><h3>Notes</h3>
       <textarea id="${dk}" data-draft="${dk}" rows="5" placeholder="Anything about ${esc(firstName(s.name))}">${esc(S.drafts[dk] ?? c[RC.notes] ?? '')}</textarea>
       <div class="ce-save"><button class="btn small" data-act="spNoteSave" data-sid="${s.sid}">Save note</button></div>
     </section>${pmStudentSection(s)}`;
@@ -5039,7 +5039,7 @@ function drawer() {
 
       ${show('contacts') ? `<section>
         <h3>Patient Contacts</h3>
-        <div class="pc-big">${pcStepper(s)}<span class="muted small">in the Google Sheet (column P)</span></div>
+        <div class="pc-big">${pcStepper(s)}</div>
         <dl class="sp-kv pw-kv">${pwBlock(s)}</dl>
         <div class="log-form">
           <div class="row2">
@@ -6018,17 +6018,17 @@ async function act(a, el = {}, e) {
       case 'phoneSave': { // into the note on their name in the cohort sheet (where the Tally form puts it)
         const raw = S.sheet && S.sheet.students.find(x => slug(x.name) === d.sid), phone = String(S.drafts['ph-' + d.sid] ?? '').trim();
         if (!raw) break;
-        try { await Sheets.setPhone(S.cohortKey, raw, phone); raw.phone = phone; S.phoneEd = null; delete S.drafts['ph-' + d.sid]; render(); toast(phone ? 'Phone saved to the cohort sheet.' : 'Phone removed.'); }
+        try { await Sheets.setPhone(S.cohortKey, raw, phone); raw.phone = phone; S.phoneEd = null; delete S.drafts['ph-' + d.sid]; render(); toast(phone ? 'Phone saved.' : 'Phone removed.'); }
         catch (e) { toast(e.message); }
         break;
       }
       case 'spTab': S.spTab = d.id; render(); { const b = document.querySelector('.drawer-body'); if (b) b.scrollTop = 0; } break;
-      case 'spNoteSave': { const key = 'sp-AC-' + d.sid; await setCells(d.sid, { [RC.notes]: String(S.drafts[key] ?? '').trim() }); delete S.drafts[key]; render(); toast('Note saved to the cohort sheet.'); break; }
+      case 'spNoteSave': { const key = 'sp-AC-' + d.sid; await setCells(d.sid, { [RC.notes]: String(S.drafts[key] ?? '').trim() }); delete S.drafts[key]; render(); toast('Note saved.'); break; }
       case 'cellTick': { const s = studentBySid(d.sid); if (s) await setCells(d.sid, { [d.l]: !cellsOf(s)[d.l] }); break; }
       case 'cellText': { // CPR sign-up (J)
         const key = 'ce-' + d.l + '-' + d.sid, s = studentBySid(d.sid);
         if (s && S.drafts[key] !== undefined) await setCells(d.sid, { [d.l]: String(S.drafts[key]).trim() });
-        delete S.drafts[key]; render(); toast('Saved to the cohort sheet.'); break;
+        delete S.drafts[key]; render(); toast('Saved.'); break;
       }
       case 'raSave': {
         const s = studentBySid(d.sid); if (!s) break;

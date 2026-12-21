@@ -431,7 +431,7 @@ function emailDraftModal() {
       ${dr.cc ? `<div><span>Cc</span><b>${esc(dr.cc)}</b></div>` : ''}
       ${dr.group ? `<div><span>Bcc</span><details><summary>${dr.people.length - dr.noEmail.length} student${dr.people.length - dr.noEmail.length === 1 ? '' : 's'}</summary>
         <span class="muted small">${dr.people.filter(p => validEmail(p.email)).map(p => esc(p.name)).join(', ')}</span></details></div>` : ''}
-      ${dr.noEmail.length ? `<p class="em-warn">No email in the cohort sheet for ${dr.noEmail.map(p => esc(p.name)).join(', ')}, so ${dr.group ? 'they’re left out' : 'this one is skipped'} for now.</p>` : ''}
+      ${dr.noEmail.length ? `<p class="em-warn">No email on file for ${dr.noEmail.map(p => esc(p.name)).join(', ')}, so ${dr.group ? 'they’re left out' : 'this one is skipped'} for now.</p>` : ''}
       ${dr.missing.length ? `<p class="em-warn">Blank in Course Details, so the email says TBD: ${dr.missing.map(esc).join(', ')}</p>` : ''}
     </div>` : '';
   const nav = drafts.length > 1 ? `<div class="em-nav"><button class="x" data-act="emIdx" data-dir="-1" ${ed.idx ? '' : 'disabled'} aria-label="Previous">‹</button>
@@ -440,7 +440,7 @@ function emailDraftModal() {
   const ready = drafts.filter(x => x.to), skipped = drafts.length - ready.length;
   const blocked = !drafts.length ? 'Nobody to email.' : lateList.length ? 'Add their orientation date and time first.'
     : ed.linksBusy ? 'Making their orientation roster signing links…'
-    : !ready.length ? 'Nobody here has an email in the cohort sheet.' : ready.some(x => /\[\[[^\]]+\]\]/.test(x.subject + x.body)) ? 'Fill in the highlighted parts first.' : '';
+    : !ready.length ? 'Nobody here has an email on file.' : ready.some(x => /\[\[[^\]]+\]\]/.test(x.subject + x.body)) ? 'Fill in the highlighted parts first.' : '';
   return `<div class="overlay" data-act="emDraftClose"><div class="modal em-draft" data-stop>
     <div class="modal-head"><h2>${esc(t.name)}</h2>${ed.busy ? '' : '<button class="x big" data-act="emDraftClose" aria-label="Close">×</button>'}</div>
     <div class="modal-body pad-top" data-keep-scroll="emDraft">
