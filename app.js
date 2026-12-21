@@ -4504,7 +4504,8 @@ function pwrModal() {
       <div class="pwr-right">
         <div class="pwr-pad" data-keep-scroll="pwrpad">${pad}</div>
         <div class="pwr-foot">
-          <div class="seg wide pwr-seg">${Object.entries(PW_WORD).map(([v, l]) => `<button class="${st === v ? 'on ' + v : ''}" data-act="pwrSt" data-v="${v}">${l}</button>`).join('')}</div>
+          <div class="seg wide pwr-seg">${Object.entries(PW_WORD).filter(([v]) => v !== 'rejected' || st === 'rejected').map(([v, l]) => // (Rejected: not offered since Dec 21; an old one still shows)
+           `<button class="${st === v ? 'on ' + v : ''}" data-act="pwrSt" data-v="${v}">${l}</button>`).join('')}</div>
           <div class="pwr-send"><button class="btn primary" data-act="pwrSend" ${r.busy || !st ? 'disabled' : ''}>${r.busy ? 'Sending…' : 'Send to student'}</button>
             ${(doc.pwReview || {}).status ? `<button class="link" data-act="pwrClear" ${r.busy ? 'disabled' : ''}>Clear review</button>` : ''}</div>
         </div>
