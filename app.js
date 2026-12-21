@@ -2008,13 +2008,13 @@ function logsStudent(s) {
       <td>${/^https?:/.test(x.link) ? `<a class="link" href="${esc(x.link)}" target="_blank" rel="noopener">Open file</a>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="muted small">None yet.</p>';
   else if (sec === 'in') body = l.length ? logsLoginRows(l, false) : '<p class="muted small">None yet.</p>';
   else if (sec === 'sv') {
-    // Skills videos (the same record as Coursework's card), as a log: most recently watched first, not started last.
+    // Skills videos (the same record as Coursework's card), in chapter order (the portal's Skills library order).
     const day = ms => ms ? esc(new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) : '–';
-    const list = SKILL_VIDEOS.map(([id, title, ch]) => ({ id, title, ch, x: svV[id] })).sort((a, b) => ((b.x && b.x.last) || 0) - ((a.x && a.x.last) || 0));
+    const list = SKILL_VIDEOS.map(([id, title, ch]) => ({ id, title, ch, x: svV[id] }));
     body = !svOn ? '<p class="muted small">Skills video tracking started with Spring 2027.</p>' : svD === undefined ? '<p class="muted small">Loading…</p>'
       : `<table class="lg-t"><colgroup><col><col style="width:130px"><col style="width:110px"><col style="width:110px"><col style="width:110px"></colgroup>
         <thead><tr><th>Video</th><th>Status</th><th>First watched</th><th>Last watched</th><th>Played</th></tr></thead><tbody>${list.map(({ title, ch, x }) => `<tr class="${x ? '' : 'lg-dim'}">
-          <td>${esc(title)} <span class="muted small">Ch ${ch}</span></td><td>${!x ? '<span class="muted">Not started</span>' : x.done ? '<span class="lg-yes">✓ Watched</span>' : `<b>${x.pct || 0}%</b>`}</td>
+          <td><span class="lg-vid"><span class="lg-vn" title="${esc(title)}">${esc(title)}</span><span class="muted small">(Ch ${ch})</span></span></td><td>${!x ? '<span class="muted">Not started</span>' : x.done ? '<span class="lg-yes">✓ Watched</span>' : `<b>${x.pct || 0}%</b>`}</td>
           <td class="lg-when">${day(x && x.first)}</td><td class="lg-when">${day(x && x.last)}</td><td>${x ? Math.round((x.secs || 0) / 60) + ' min' : '–'}</td></tr>`).join('')}</tbody></table>
         <p class="muted small">Only time the video actually played counts (skipping ahead doesn’t); 90% = watched.</p>`;
   }
@@ -4240,13 +4240,27 @@ function raEditor(s) {
 // Their submitted contact sheets + Clinical Training Record, and your review (the student sees it with your note).
 function pwBlock(s) {
   const doc = S.studentsDoc[s.sid] || {}, pw = doc.paperwork || {}, rv = doc.pwReview || {}, dk = 'pw-' + s.sid, nk = 'pwn-' + s.sid;
-  const pick = S.drafts[dk] ?? rv.status ?? '', note = S.drafts[nk] ?? rv.note ?? '', changed = pick !== (rv.status || '') || note !== (rv.note || '');
+  const pick = S.drafts[dk] ?? rv.status ?? '', note = S.drafts[nk] ?? rv.note ?? '';
+  const changed = pick !== (rv.status || '') || note !== (rv.note || '') || pwItemKeys(s).some(k => pwItemNote(s, rv, k) !== ((rv.items || {})[k] || ''));
   return `<dt>Paperwork</dt><dd>${pw.submitted ? `<span class="em-yes">✓</span> Submitted${pw.at ? ` <span class="muted small">· ${esc(shortWhen(pw.at))}</span>` : ''}` : '<span class="muted">Not submitted</span>'}</dd>
     <dt>Review</dt><dd><select class="pw-sel ${pick}" data-change="pwSel" data-sid="${s.sid}" aria-label="Paperwork review"><option value="">—</option>${PW_REVIEWS.map(([v, l]) => `<option value="${v}" ${pick === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
       ${pick && pick !== 'approved' ? `<textarea id="${nk}" data-draft="${nk}" rows="2" class="pw-note" placeholder="What they need to fix (they see this on their Patient Contacts card)">${esc(note)}</textarea>` : ''}
+      ${pick === 'revisions' ? pwItemNotes(s, rv) : ''}
       ${changed ? `<div class="pw-save"><button class="btn tiny primary" data-act="pwSave" data-sid="${s.sid}">Save review</button><button class="link" data-act="pwUndo" data-sid="${s.sid}">Cancel</button></div>`
         : rv.status ? `<span class="muted small pw-who">${esc(rv.by || '')}${rv.at ? ' · ' + esc(shortWhen(rv.at)) : ''}${rv.status !== 'approved' ? ' · the student sees this' : ''}</span>` : ''}
       ${!pw.submitted && !rv.status ? '<span class="muted small pw-who">Nothing to review until they submit.</span>' : ''}</dd>`;
+}
+// Needs revisions: a note on any one item (their Clinical Training Record, Contact #1…), shown under that item on their
+// My Contacts page (pwReview.items { tr | "1" | "2"…: note }). "Add a note" opens its box; empty ones aren't saved.
+const pwItemKeys = s => ['tr', ...Array.from({ length: Math.max(s.contacts || 0, 1) }, (_, i) => String(i + 1))];
+const pwItemNote = (s, rv, k) => S.drafts['pwi-' + s.sid + '-' + k] ?? ((rv.items || {})[k] || '');
+function pwItemNotes(s, rv) {
+  const open = S.pwOpen || {};
+  return `<div class="pw-items"><p class="muted small">Notes on specific items (optional): they see each one under that item.</p>${pwItemKeys(s).map(k => {
+    const id = 'pwi-' + s.sid + '-' + k, v = pwItemNote(s, rv, k), label = k === 'tr' ? 'Clinical Training Record' : 'Contact #' + k;
+    return v || open[id] ? `<label class="pw-item"><span>${label}</span><textarea id="${id}" data-draft="${id}" rows="2" placeholder="What to fix on this one">${esc(v)}</textarea></label>`
+      : `<div class="pw-item"><span>${label}</span><button class="link" data-act="pwItemOpen" data-k="${id}">Add a note</button></div>`;
+  }).join('')}</div>`;
 }
 const CONTACTS_DONE = 10, CONTACTS_MIN = 5; // 10 = the assignment's done; at least 5 to attend Academy Week
 // The patient contact counts only turn colors (red under 5, yellow 5+) from 2 weeks before Academy Week; green = paperwork approved (any time).
@@ -5764,13 +5778,19 @@ async function act(a, el = {}, e) {
         if ((cellsOf(s)[RC.sched] || '') !== how) await setCells(s.sid, { [RC.sched]: how }); // (column P says the same: Requested / Self Scheduled / blank)
         delete S.drafts[dk('h')]; delete S.drafts[dk('a')]; cellEdClose(); toast('Saved.'); break;
       }
-      case 'pwUndo': delete S.drafts['pw-' + d.sid]; delete S.drafts['pwn-' + d.sid]; render(); break;
+      case 'pwUndo': delete S.drafts['pw-' + d.sid]; delete S.drafts['pwn-' + d.sid]; Object.keys(S.drafts).filter(k => k.indexOf('pwi-' + d.sid + '-') === 0).forEach(k => delete S.drafts[k]); S.pwOpen = {}; render(); break;
       case 'pwSave': {
         const rv = (S.studentsDoc[d.sid] || {}).pwReview || {}, status = S.drafts['pw-' + d.sid] ?? rv.status ?? '';
         const note = status && status !== 'approved' ? String(S.drafts['pwn-' + d.sid] ?? rv.note ?? '').trim() : '';
         if (status && status !== 'approved' && !note) { toast('Add a note so they know what to fix.'); break; }
-        await Store.set(P('students/' + d.sid), { pwReview: status ? { status, note, at: Date.now(), by: meName() } : null });
-        delete S.drafts['pw-' + d.sid]; delete S.drafts['pwn-' + d.sid]; render(); toast(status ? 'Review saved.' : 'Review cleared.'); break;
+        const st = studentBySid(d.sid), items = {};
+        if (status === 'revisions' && st) pwItemKeys(st).forEach(k => { const v = String(pwItemNote(st, rv, k)).trim(); if (v) items[k] = v; });
+        await Store.set(P('students/' + d.sid), { pwReview: status ? { status, note, items, at: Date.now(), by: meName() } : null });
+        delete S.drafts['pw-' + d.sid]; delete S.drafts['pwn-' + d.sid];
+        Object.keys(S.drafts).filter(k => k.indexOf('pwi-' + d.sid + '-') === 0).forEach(k => delete S.drafts[k]); S.pwOpen = {};
+        render(); toast(status ? 'Review saved.' : 'Review cleared.'); break;
+      }
+      case 'pwItemOpen': { S.pwOpen = { ...(S.pwOpen || {}), [d.k]: true }; render(); setTimeout(() => { const el = document.getElementById(d.k); if (el) el.focus(); }, 0); break;
       }
       case 'gradeSave': {
         const s = studentBySid(d.sid); if (!s) break;

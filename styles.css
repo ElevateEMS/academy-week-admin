@@ -4012,3 +4012,15 @@ table.lg-ch td { padding: 5px 10px; }
 .lg-tabs button { justify-content: center; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lg-tabs button { padding: 7px 11px; }
 tr.lg-dim td { color: var(--muted); }
+
+/* Logs → Skills videos (Dec 20): one line each, a long name cut off with "…", the chapter always showing. */
+.lg-vid { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.lg-vn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lg-vid .muted { flex: none; white-space: nowrap; }
+/* Paperwork review: notes on specific items (Needs revisions). */
+.pw-items { margin-top: 8px; display: grid; gap: 6px; }
+.pw-items > p { margin: 0; }
+.pw-item { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: start; gap: 8px; font-size: 13px; }
+.pw-item > span { padding-top: 4px; font-weight: 600; }
+.pw-item textarea { width: 100%; font: inherit; font-size: 13px; }
+.pw-item .link { justify-self: start; }
