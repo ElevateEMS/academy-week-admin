@@ -4281,10 +4281,10 @@ const assignDone = (s, L) => L === RC.contacts ? (s.contacts || 0) >= CONTACTS_M
 function assignList() {
   const G = 'Getting Started', C = 'Clinicals', A = 'Academy Week';
   const a = [[RC.fcp, 'First Class Paperwork', null, G], [RC.agree, 'Clinical Agreement', null, G], [RC.orient, 'Orientation Roster', null, G],
-    [RC.fp, 'Background Check', null, G], [RC.cpr, 'CPR Card', null, G], [RC.vitals, 'Vital Signs Practice', null, C]];
+    [RC.fp, 'Background Check', null, G], [RC.cpr, 'CPR Card', null, G], [RC.sched, 'Schedule Clinicals', 'status', C]];
   if (svPortalClass()) a.push(['qz:ride', 'Clinical Readiness Quiz', 'status', C]);
   if (reviewReq()) a.push([RC.review, 'Review Session: Assessment', null, C]);
-  a.push([RC.clear, 'Clinical Readiness Attestation', null, C], [RC.sched, 'Schedule Clinicals', 'status', C], ['pw', 'Clinical Paperwork & Patient Contacts', 'status', C],
+  a.push([RC.clear, 'Clinical Readiness Attestation', null, C], [RC.vitals, 'Vital Signs Practice', null, C], ['pw', 'Clinical Paperwork & Patient Contacts', 'status', C],
     [RC.prep, 'Test Prep Practice Quiz', null, A], [RC.comp, 'Academy Week Attestation', null, A]);
   return a;
 }
