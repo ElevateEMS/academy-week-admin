@@ -4155,3 +4155,8 @@ tr.gb-focus > th, tr.gb-focus > td { background: #fff4d6 !important; }
 .pwr-good button + button { border-left: 1px solid var(--line); }
 .pwr-good button.on.fix { background: #fdf0e4; color: #b4581a; }
 .pwr-good button.on.good { background: var(--sage-soft, #e6f4ea); color: var(--sage, #1e7e34); }
+/* Dec 21: the toggle on the heading's row (right); a gap above the first box like the ones between them */
+.pwr-hrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 6px; }
+.pwr-hrow .pwr-h { width: auto; margin: 0; min-width: 0; }
+.pwr-hrow .pwr-good { margin: 0; flex: none; }
+.pwr-pad { padding-top: 8px; }

@@ -4487,8 +4487,7 @@ function pwrModal() {
     : st === 'rejected' ? 'Why <span class="muted small">(they see this)</span>' : 'For all contacts';
   const pad = `<div class="pwr-blk pwr-all"><h4>${allLabel}</h4>${area('all', st === 'approved' ? 'Great work on your contacts!' : 'General feedback applied to multiple/all contacts')}${refNote(ref, 'all')}</div>
     ${st === 'approved' || st === 'rejected' ? '' : items.map(i => `<div class="pwr-blk ${r.cur === i.k ? 'on' : ''}" data-pwr-blk="${i.k}">
-      <button class="pwr-h" data-act="pwrGo" data-k="${i.k}">${esc(pwrLabel(i.k, i.to))}${i.f === null ? ' <span class="muted small">(no file)</span>' : ''}</button>
-      <div class="pwr-good"><button class="${pwrGood(s, i.k) ? '' : 'on fix'}" data-act="pwrGood" data-k="${i.k}" data-v="0">Needs a fix</button><button class="${pwrGood(s, i.k) ? 'on good' : ''}" data-act="pwrGood" data-k="${i.k}" data-v="1">Looks good</button></div>
+      <div class="pwr-hrow"><button class="pwr-h" data-act="pwrGo" data-k="${i.k}">${esc(pwrLabel(i.k, i.to))}${i.f === null ? ' <span class="muted small">(no file)</span>' : ''}</button><div class="pwr-good"><button class="${pwrGood(s, i.k) ? '' : 'on fix'}" data-act="pwrGood" data-k="${i.k}" data-v="0">Needs a fix</button><button class="${pwrGood(s, i.k) ? 'on good' : ''}" data-act="pwrGood" data-k="${i.k}" data-v="1">Looks good</button></div></div>
       ${area('i-' + i.k, pwrGood(s, i.k) ? 'What’s good about this one' : 'What to fix on this one')}${refNote(ref, i.k)}</div>`).join('')}`;
   const tabs = items.filter(i => i.f).map(i => `<button class="${r.cur === i.k ? 'on' : ''}" data-act="pwrGo" data-k="${i.k}">${esc(pwrLabel(i.k, i.to, true))}</button>`).join('');
   return `<div class="overlay" data-act="pwrClose"><div class="modal pwr" data-stop>
