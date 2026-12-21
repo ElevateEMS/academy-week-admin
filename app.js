@@ -1861,10 +1861,10 @@ function prCard(s) {
   if (!svPortalClass()) return '';
   const d = prLoad(s.sid);
   if (d === undefined) return `<section class="sp-card sp-wide prc"><h3>NREMT Practice <span class="muted small">loading…</span></h3></section>`;
-  const at = d.attempts || [], sims = at.filter(a => a.mode === 'sim'), qs = at.reduce((t, a) => t + (a.total || 0), 0);
-  const avg = qs ? Math.round(at.reduce((t, a) => t + (a.right || 0), 0) / qs * 100) : null;
+  const at = d.attempts || [], sims = at.filter(a => a.mode === 'sim');
   const last = at.length ? Math.max(...at.map(a => a.at || 0)) : 0, day = ms => monthDay(isoOf(new Date(ms)));
-  const today = (d.days || {})[todayIso()] || 0;
+  const study = at.filter(a => a.mode !== 'sim'), sq = study.reduce((t, a) => t + (a.total || 0), 0); // (Study Mode; Simulations below)
+  const savg = sq ? Math.round(study.reduce((t, a) => t + (a.right || 0), 0) / sq * 100) : null;
   // Flags
   const capDays = Object.keys(d.capDays || {}).sort(), flags = [];
   if (capDays.length) flags.push(`Hit the ${PR_DAY_CAP}-a-day limit: ${capDays.map(x => monthDay(x)).join(', ')}`);
@@ -1874,9 +1874,8 @@ function prCard(s) {
   (d.fast || []).forEach(f => flags.push(`Fast answering: ${f.n} questions at ${f.avg} s each (${day(f.at)})`));
   return `<section class="sp-card sp-wide prc"><h3>NREMT Practice <span class="muted small">${at.length ? `${at.length} session${at.length === 1 ? '' : 's'} · last used ${day(last)}` : 'not used yet'}</span></h3>
     ${at.length ? `<dl class="sp-kv prc-kv">
-      <dt>Questions answered</dt><dd>${qs.toLocaleString()}${avg != null ? ` <span class="muted small">· ${avg}% right</span>` : ''}</dd>
-      <dt>Simulations</dt><dd>${sims.length ? `${sims.length} · ${sims.filter(a => a.passed).length} passed <span class="muted small">· last ${sims[sims.length - 1].pct}%</span>` : '<span class="muted">none yet</span>'}</dd>
-      <dt>Today</dt><dd>${today} of ${PR_DAY_CAP} questions</dd></dl>` : ''}
+      <dt>Study Mode</dt><dd>${study.length ? `${sq.toLocaleString()} question${sq === 1 ? '' : 's'}${savg != null ? ` · ${savg}% right` : ''} <span class="muted small">· ${study.length} session${study.length === 1 ? '' : 's'}</span>` : '<span class="muted">Not used yet</span>'}</dd>
+      <dt>Simulations</dt><dd>${sims.length ? `${sims.length} taken · ${sims.filter(a => a.passed).length} passed <span class="muted small">· last ${sims[sims.length - 1].pct}%</span>` : '<span class="muted">None taken yet</span>'}</dd></dl>` : ''}
     ${flags.length ? `<ul class="prc-flags">${flags.map(f => `<li>⚑ ${esc(f)}</li>`).join('')}</ul>` : at.length ? '<p class="muted small">No flags.</p>' : ''}</section>`;
 }
 /* ---------- Gradebook (Phase 3 Step 3: the student page's top bar, right side; classes with portal quizzes) ----------
@@ -4323,6 +4322,13 @@ function pwBlock(s) {
       : pw.submitted ? `<span class="muted">${fresh ? 'Resubmitted · not reviewed yet' : 'Not reviewed yet'}</span>` : '<span class="muted">Nothing to review until they submit.</span>'}
       ${pw.submitted || rv.status ? `<button class="btn tiny pw-open" data-act="pwrOpen" data-sid="${s.sid}">Review contacts</button>` : ''}</dd>`;
 }
+// Coursework → Clinical overview: one read-only line ("Submitted Dec 20 · Needs revisions").
+function pwLine(s) {
+  const doc = S.studentsDoc[s.sid] || {}, pw = doc.paperwork || {}, rv = doc.pwReview || {};
+  if (!pw.submitted) return '<span class="muted">Not submitted</span>';
+  const word = pwrFresh(s) ? 'resubmitted, not reviewed yet' : PW_WORD[rv.status] || 'not reviewed yet';
+  return `Submitted${pw.at ? ' ' + esc(shortWhen(pw.at)) : ''} · <span class="pw-st ${pwrFresh(s) ? '' : rv.status || ''}">${esc(word)}</span>`;
+}
 /* ---------- Review contacts (Dec 2026) ----------
    Their files on the left (Training Record, Contact #1…, a combined file as one: "#5–7"; Admin script contactFiles /
    contactFile, read straight from their Student Records folder), a tall notepad on the right: "For all contacts" plus a
@@ -4887,14 +4893,14 @@ function studentPageTop(s) {
           + (r[0] === RC.cpr ? ceLine(s, r).replace('</label>', ` <button class="cell-link ce-aside" data-act="cellEd" data-sid="${s.sid}" data-k="cpr" title="CPR class sign-up">${c[RC.cprSign] ? 'Class ' + esc(c[RC.cprSign]) : 'no class yet'}</button></label>`)
           : ceLine(s, r))).join(''); })()}
       </section>
-      <section class="sp-card sp-clin"><h3>Clinicals</h3>
+      <div class="sp-col">
+      <section class="sp-card sp-clin"><h3>Clinical overview</h3>
         <dl class="sp-kv">
           <dt>Clearance</dt><dd><button class="clr-pill ${isCleared(s) ? 'on' : ''}" data-act="cellEd" data-sid="${s.sid}" data-k="ride" title="What's done and what's missing">${isCleared(s) ? '✓ Cleared' : `Not cleared · ${clearDone(s)} of ${clearItems().length}`}</button></dd>
-          <dt>Clinical site</dt><dd><button class="cell-link" data-act="cellEd" data-sid="${s.sid}" data-k="raSched" title="Where they're doing their clinical shifts (change it if they need help)">${siteText(s)}</button></dd>
-          <dt>Contacts</dt><dd>${pcStepper(s)} <span class="muted small">of ${CONTACTS_DONE}</span></dd>
-          ${pwBlock(s)}
+          <dt>Paperwork</dt><dd>${pwLine(s)}</dd>
         </dl></section>
-    </div>${qzExtCard(s)}${svCard(s)}${prCard(s)}`;
+      ${qzExtCard(s)}</div>
+    </div>${svCard(s)}${prCard(s)}`;
   }
   return tabs; // (Academy Week: its sections follow, in drawer())
 }
