@@ -4148,3 +4148,10 @@ tr.gb-focus > th, tr.gb-focus > td { background: #fff4d6 !important; }
 .cpr-tile.on { border-color: var(--sage); box-shadow: 0 0 0 1px var(--sage); }
 .cpr-tile[disabled] { opacity: .5; cursor: default; }
 .ce-sub { margin: 4px 0 0; }
+
+/* Review contacts (Dec 21): each item's Needs a fix / Looks good toggle */
+.pwr-good { display: inline-flex; margin: 0 0 6px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.pwr-good button { border: 0; background: var(--paper); padding: 4px 10px; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--muted); cursor: pointer; }
+.pwr-good button + button { border-left: 1px solid var(--line); }
+.pwr-good button.on.fix { background: #fdf0e4; color: #b4581a; }
+.pwr-good button.on.good { background: var(--sage-soft, #e6f4ea); color: var(--sage, #1e7e34); }

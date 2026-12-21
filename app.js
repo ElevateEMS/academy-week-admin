@@ -4346,7 +4346,7 @@ function pcTab(s) {
     const items = Object.entries(x.items || {}).sort(([a], [b]) => a === 'tr' ? -1 : b === 'tr' ? 1 : Number(a) - Number(b));
     return `<div class="pct-rv ${old ? 'old' : ''}"><p class="pct-rv-h"><span class="pw-st ${old ? '' : x.status}">${PW_WORD[x.status]}</span> <span class="muted small">· ${[x.by, x.at ? shortWhen(x.at) : '', old ? 'earlier review' : ''].filter(Boolean).map(esc).join(' · ')}</span></p>
       ${x.note ? `<p><b>${x.status === 'revisions' ? 'All contacts' : x.status === 'approved' ? 'Note' : 'Why'}:</b> ${esc(x.note)}</p>` : ''}
-      ${items.map(([k, v]) => `<p><b>${esc(pwrLabel(k))}:</b> ${esc(v)}</p>`).join('')}</div>`;
+      ${items.map(([k, v]) => `<p><b>${esc(pwrLabel(k))}${(x.good || {})[k] ? ' <span class="pw-st approved">(looks good)</span>' : ''}:</b> ${esc(v)}</p>`).join('')}</div>`;
   };
   return `${pcBtns(s)}<div class="sp-cards">
     <section class="sp-card"><h3>Patient contacts</h3><dl class="sp-kv">
@@ -4465,6 +4465,8 @@ function pwrBase(s) {
   const rv = (S.studentsDoc[s.sid] || {}).pwReview || {};
   return pwrFresh(s) ? { base: {}, ref: rv } : { base: rv, ref: rv.prev || null };
 }
+// An item marked Looks good (pwReview.good { k: true }): an example to keep, not something to fix (Dec 21).
+const pwrGood = (s, k) => { const v = S.drafts['pwr-g-' + k]; return v !== undefined ? v === '1' : !!((pwrBase(s).base.good || {})[k]); };
 const pwrDraft = (s, k) => { const { base } = pwrBase(s); const v = S.drafts['pwr-' + k];
   return v !== undefined ? v : k === 'st' ? base.status || '' : k === 'all' ? base.note || '' : ((base.items || {})[k.slice(2)] || ''); };
 // Every item: their files, plus any item a review has a note on that isn't a file any more.
@@ -4479,14 +4481,15 @@ function pwrItems(s) {
 function pwrModal() {
   const r = S.pwr, s = studentBySid(r.sid); if (!s) return '';
   const doc = S.studentsDoc[s.sid] || {}, pw = doc.paperwork || {}, { ref } = pwrBase(s), st = pwrDraft(s, 'st'), items = pwrItems(s);
-  const refNote = (x, k) => { const v = x && (k === 'all' ? x.note : (x.items || {})[k]); return v ? `<p class="pwr-ref"><span>${esc(PW_WORD[x.status] || 'Last review')} · ${esc(shortWhen(x.at))}</span>${esc(v)}</p>` : ''; };
+  const refNote = (x, k) => { const v = x && (k === 'all' ? x.note : (x.items || {})[k]); return v ? `<p class="pwr-ref"><span>${esc(PW_WORD[x.status] || 'Last review')} · ${esc(shortWhen(x.at))}${k !== 'all' && (x.good || {})[k] ? ' · looks good' : ''}</span>${esc(v)}</p>` : ''; };
   const area = (k, ph) => `<textarea id="pwr-${k}" data-draft="pwr-${k}" data-pwr-k="${k === 'all' ? '' : k.slice(2)}" data-grow rows="2" placeholder="${ph}">${esc(pwrDraft(s, k))}</textarea>`;
   const allLabel = st === 'approved' ? 'Note to the student <span class="muted small">(optional: they see it from ' + PW_FROM + ')</span>'
     : st === 'rejected' ? 'Why <span class="muted small">(they see this)</span>' : 'For all contacts';
   const pad = `<div class="pwr-blk pwr-all"><h4>${allLabel}</h4>${area('all', st === 'approved' ? 'Great work on your contacts!' : 'General feedback applied to multiple/all contacts')}${refNote(ref, 'all')}</div>
     ${st === 'approved' || st === 'rejected' ? '' : items.map(i => `<div class="pwr-blk ${r.cur === i.k ? 'on' : ''}" data-pwr-blk="${i.k}">
       <button class="pwr-h" data-act="pwrGo" data-k="${i.k}">${esc(pwrLabel(i.k, i.to))}${i.f === null ? ' <span class="muted small">(no file)</span>' : ''}</button>
-      ${area('i-' + i.k, 'What to fix on this one')}${refNote(ref, i.k)}</div>`).join('')}`;
+      <div class="pwr-good"><button class="${pwrGood(s, i.k) ? '' : 'on fix'}" data-act="pwrGood" data-k="${i.k}" data-v="0">Needs a fix</button><button class="${pwrGood(s, i.k) ? 'on good' : ''}" data-act="pwrGood" data-k="${i.k}" data-v="1">Looks good</button></div>
+      ${area('i-' + i.k, pwrGood(s, i.k) ? 'What’s good about this one' : 'What to fix on this one')}${refNote(ref, i.k)}</div>`).join('')}`;
   const tabs = items.filter(i => i.f).map(i => `<button class="${r.cur === i.k ? 'on' : ''}" data-act="pwrGo" data-k="${i.k}">${esc(pwrLabel(i.k, i.to, true))}</button>`).join('');
   return `<div class="overlay" data-act="pwrClose"><div class="modal pwr" data-stop>
     <div class="modal-head"><h2>Review contacts <span class="muted small">${esc(s.name)}${pw.at ? ' · submitted ' + esc(shortWhen(pw.at)) : ''}</span></h2>
@@ -4572,20 +4575,20 @@ function pwrSheetNote(rv, s) {
   const d = new Date(rv.at), items = pwrItems(s);
   return ['Reviewed ' + (d.getMonth() + 1) + '/' + d.getDate() + ' · ' + PW_WORD[rv.status] + ' (' + rv.by + ')',
     rv.note ? (rv.status === 'revisions' ? 'All: ' : rv.status === 'approved' ? 'Note: ' : 'Why: ') + rv.note : '',
-    ...Object.entries(rv.items || {}).sort(([a], [b]) => a === 'tr' ? -1 : b === 'tr' ? 1 : Number(a) - Number(b)).map(([k, v]) => { const i = items.find(x => x.k === k) || {}; return (k === 'tr' ? 'TR' : pwrLabel(k, i.to, true)) + ': ' + v; })].filter(Boolean).join('\n');
+    ...Object.entries(rv.items || {}).sort(([a], [b]) => a === 'tr' ? -1 : b === 'tr' ? 1 : Number(a) - Number(b)).map(([k, v]) => { const i = items.find(x => x.k === k) || {}; return (k === 'tr' ? 'TR' : pwrLabel(k, i.to, true)) + ((rv.good || {})[k] ? ' (looks good)' : '') + ': ' + v; })].filter(Boolean).join('\n');
 }
 async function pwrSave(clear) {
   const r = S.pwr, s = r && studentBySid(r.sid); if (!s || r.busy) return;
   const old = (S.studentsDoc[s.sid] || {}).pwReview || null;
   let rv = null;
   if (!clear) {
-    const status = pwrDraft(s, 'st'), note = String(pwrDraft(s, 'all')).trim(), items = {};
-    if (status === 'revisions') pwrItems(s).forEach(i => { const v = String(pwrDraft(s, 'i-' + i.k)).trim(); if (v) items[i.k] = v; });
+    const status = pwrDraft(s, 'st'), note = String(pwrDraft(s, 'all')).trim(), items = {}, good = {};
+    if (status === 'revisions') pwrItems(s).forEach(i => { const v = String(pwrDraft(s, 'i-' + i.k)).trim(); if (v) { items[i.k] = v; if (pwrGood(s, i.k)) good[i.k] = true; } });
     if (!status) { toast('Pick Approved, Needs revisions or Rejected.'); return; }
-    if (status === 'revisions' && !note && !Object.keys(items).length) { toast('Add a note for all contacts or on one of them.'); return; }
+    if (status === 'revisions' && !note && !Object.keys(items).some(k => !good[k])) { toast('Add general feedback or a Needs a fix note on one of them.'); return; }
     if (status === 'rejected' && !note) { toast('Add a note so they know why.'); return; }
-    const prev = old && old.status ? (pwrFresh(s) ? { status: old.status, note: old.note || '', items: old.items || {}, at: old.at } : old.prev || null) : null;
-    rv = { status, note, items, at: Date.now(), by: meName(), from: PW_FROM, prev };
+    const prev = old && old.status ? (pwrFresh(s) ? { status: old.status, note: old.note || '', items: old.items || {}, good: old.good || {}, at: old.at } : old.prev || null) : null;
+    rv = { status, note, items, good, at: Date.now(), by: meName(), from: PW_FROM, prev };
   }
   r.busy = true; render();
   try {
@@ -4606,6 +4609,7 @@ async function pwrAct(a, d) {
       r.cur = r.files[n].k; pwrPaint(true); } return true;
     case 'pwrZoom': if (r) { r.zoom = d.v === '0' ? 1 : Math.min(3, Math.max(0.5, (r.zoom || 1) + Number(d.v) * 0.25)); pwrPaint(); } return true;
     case 'pwrSt': S.drafts['pwr-st'] = d.v; render(); return true;
+    case 'pwrGood': S.drafts['pwr-g-' + d.k] = d.v; render(); return true;
     case 'pwrSend': await pwrSave(false); return true;
     case 'pwrClear': if (confirm('Clear this review? They’ll no longer see your notes.')) await pwrSave(true); return true;
   }
