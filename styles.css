@@ -4171,3 +4171,8 @@ tr.gb-focus > th, tr.gb-focus > td { background: #fff4d6 !important; }
 /* Dec 21: the highlighted note box's border drawn inside (the column clipped the outside one on the left); a gap under the header line */
 .pwr-blk.on { box-shadow: inset 0 0 0 1px var(--taupe-dark); }
 .pwr-left { padding-top: 8px; }
+
+/* ---------- Syllabus Quiz (Dec 21): its line in First Class Assignments / a student's Assignments (click: its review) ---------- */
+button.ce-row.ce-syl { width: 100%; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+button.ce-row.ce-syl:hover > span { text-decoration: underline; }
+.tb-syl-tog { cursor: pointer; border: 0; font: inherit; }

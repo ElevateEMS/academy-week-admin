@@ -24,7 +24,7 @@ const TB_TITLES = ['', 'EMS Systems/Public Health', 'Workforce Safety and Wellne
   'Vehicle Extrication and Special Rescue', 'Incident Management / MCIM I', 'Terrorism Response and Disaster Management'];
 const tbTitle = cid => /^\d+$/.test(cid) ? TB_TITLES[Number(cid)] || 'Chapter ' + Number(cid) : ((tb().chapters || {})[cid] || {}).title || '';
 const TB_MODULES = { 1: [1, 8], 2: [9, 15], 3: [16, 23], 4: [24, 31], 5: [32, 39] };
-const TB_OTHER = [['ride', 'Clinical Readiness'], ['pharm', 'Pharmacology']];
+const TB_OTHER = [['syl', 'Syllabus'], ['ride', 'Clinical Readiness'], ['pharm', 'Pharmacology']];
 const TB_TABS = [['quiz', 'Quiz'], ['spec', 'Specialty'], ['all', 'All questions']];
 const TB_EXAM_ICON = '<svg viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/></svg>';
 const TB_QUIZ_SIZE = 20, TB_SPEC_PICKS = 2, TB_EXAM_SIZE = 70, TB_EXAM_SPEC = 5;
@@ -64,6 +64,74 @@ function tbImgs(html) {
   });
 }
 
+/* ---------- Syllabus Quiz (Dec 21): tbChapters/syl + tbSets/syl ----------
+   The set: { kind: quiz, title, qids (every question), always: [qid…] (on every attempt), size: 20, pass: 100, tries: 2,
+   counts: false (not in the grade), intro }. Each attempt = every "always" question + random others up to 20. The starter
+   questions below are added once with "Add the starter questions" (Bella's 16 always included; 16 more in the pool). */
+const SYL_SIZE = 20;
+const SYL_INTRO = 'You must score 100% to pass, and you have 2 attempts. This quiz, along with your other first-day requirements, must be completed on Day 1 to continue in the course. Use the Syllabus button to look things up as you go.';
+const SYL_SEED = [
+  // Bella's (always on the quiz)
+  { a: 1, type: 'drag', stem: 'Drag each answer into place: Questions about clinical shifts go to {{0}}. Questions or issues with the Student Portal (LMS) go to {{1}}.', choices: ['Nick', 'Bella', 'Call 911'], gaps: [0, 1], ref: 'Syllabus: Contact Information' },
+  { a: 1, type: 'mc', stem: 'You have a general question about the course. What should you do first?', choices: ['Email Nick', 'Email Bella', 'Call the office', 'Check the syllabus'], correct: [3], ref: 'Syllabus: Contact Information' },
+  { a: 1, type: 'mc', stem: 'How do I find answers to my questions?', choices: ['Email Nick', 'Email Bella', 'Call 911', 'Reference the syllabus first'], correct: [3], ref: 'Syllabus: Contact Information' },
+  { a: 1, type: 'mc', stem: 'This course is primarily self-paced, but when is the deadline for all coursework (including your first 5 patient contacts, quizzes, exams, and all assignments)?', choices: ['8:00 AM the day before Academy Week starts', 'The first day of Academy Week', '30 days before Academy Week', 'There is no deadline because the course is self-paced'], correct: [0], ref: 'Syllabus: Assignments and Deadlines' },
+  { a: 1, type: 'mc', stem: 'When is fingerprinting (the background check) due?', choices: ['Day 1 of the course', '1 month before Academy Week', 'The first day of Academy Week', 'Before the final exam'], correct: [1], ref: 'Syllabus: Course Eligibility & Prerequisites (Background Check)' },
+  { a: 1, type: 'mc', stem: 'What is the minimum overall course grade required to pass the class?', choices: ['70%', '75%', '80%', '85%'], correct: [2], ref: 'Syllabus: Grading Policy' },
+  { a: 1, type: 'mc', stem: 'How many attempts do you have at the final exam?', choices: ['1', '2: your first attempt, plus one retake if you haven\'t already used your one course exam retake', '3', 'Unlimited'], correct: [1], ref: 'Syllabus: Testing and Retesting Policy' },
+  { a: 1, type: 'mc', stem: 'What happens if you score below 80% on the final exam?', choices: ['Your quiz average replaces the final exam score', 'Nothing, as long as your overall course grade is 80% or higher', 'You may use your one course exam retake (if unused) on the final day of Academy Week; if you still don\'t reach 80%, you are dismissed from the course', 'You can retake it with the next class at no cost'], correct: [2], ref: 'Syllabus: Testing and Retesting Policy / Grading Policy' },
+  { a: 1, type: 'mc', stem: 'If you need assistance arranging ride-alongs (clinical shifts), how much notice do you need to provide?', choices: ['1 week', '2 weeks', '1 month', '2 months'], correct: [2], ref: 'Syllabus: Clinical Policy' },
+  { a: 1, type: 'multi', stem: 'Which of the following are due today, Day 1 of the course? Select all that apply.', choices: ['Syllabus Quiz', 'State paperwork and signatures (including the syllabus attestation)', 'Clinical Agreement', 'Orientation Roster', 'CPR Card', 'Background Check (Fieldprint)'], correct: [0, 1, 2, 3], ref: 'Syllabus: Assignments and Deadlines (Day 1)' },
+  { a: 1, type: 'multi', stem: 'Which of the following are required before beginning patient contacts? Select all that apply.', choices: ['Complete Modules 1–2 (every quiz and both module exams)', 'Pass the Clinical Readiness Quiz', 'Review Session: Assessment', 'Clinical Readiness Attestation', 'Academy Week Readiness Attestation', 'The final exam'], correct: [0, 1, 2, 3], ref: 'Syllabus: Patient Contact Requirements' },
+  { a: 1, type: 'tf', stem: 'I must attend a review session and demonstrate a patient assessment before beginning patient contacts.', correct: [0], ref: 'Syllabus: Patient Contact Requirements' },
+  { a: 1, type: 'tf', stem: '100% attendance is required at Academy Week. No tardiness is tolerated: class starts on time, and missed content can result in dismissal from the course.', correct: [0], ref: 'Syllabus: Academy Attendance Policy' },
+  { a: 1, type: 'mc', stem: 'Which statement about quizzes and exams is correct?', choices: ['Quizzes and exams are both open-note', 'Quizzes allow unlimited attempts and are open-note, but exams must be completed independently to prepare you for the final, the NREMT, and the field; there is no tolerance for cheating', 'Exams can be retaken as many times as you like', 'Quizzes are closed-note and timed'], correct: [1], ref: 'Syllabus: Grading Policy / Academic Integrity' },
+  { a: 1, type: 'mc', stem: 'What happens if a tuition payment is late?', choices: ['Nothing, as long as it\'s paid before Academy Week', 'A one-time $25 fee', 'A $25 per day late fee', 'You are removed from the course the same day'], correct: [2], ref: 'Syllabus: Tuition, Payment, and Refund Policy' },
+  { a: 1, type: 'tf', stem: 'Students are expected to demonstrate professionalism, integrity, and accountability in all online and in-person settings, toward each other and toward staff, and staff are expected to do the same toward students. Any issues should be reported to Nicholas or Bella so they can be addressed right away.', correct: [0], ref: 'Syllabus: Code of Conduct & Professional Expectations' },
+  // The pool (4 of these on each attempt)
+  { type: 'mc', stem: 'When does the course officially begin?', choices: ['When you buy the textbook', 'At the mandatory virtual orientation on Day 1', 'The first day of Academy Week', 'When you finish Module 1'], correct: [1], ref: 'Syllabus: Course Start Date & Orientation' },
+  { type: 'mc', stem: 'How many patient contacts are required for this course?', choices: ['5', '8', '10', '12'], correct: [2], ref: 'Syllabus: Patient Contact Requirements' },
+  { type: 'mc', stem: 'How many real (not simulated) patient contacts must be completed and submitted before Academy Week?', choices: ['3', '5', '8', '10'], correct: [1], ref: 'Syllabus: Patient Contact Requirements' },
+  { type: 'tf', stem: 'Typed signatures are accepted on course paperwork.', correct: [1], ref: 'Syllabus: Assignments and Deadlines (Signature Requirements)' },
+  { type: 'mc', stem: 'How is the course grade weighted?', choices: ['Quizzes 30%, module exams 40%, final exam 30%', 'Quizzes 20%, module exams 50%, final exam 30%', 'Quizzes 10%, module exams 50%, final exam 40%', 'Module exams 70%, final exam 30%'], correct: [1], ref: 'Syllabus: Grading Policy' },
+  { type: 'tf', stem: 'Because quizzes are open-note, AI tools may be used on them.', correct: [1], ref: 'Syllabus: Code of Conduct (Academic Integrity)' },
+  { type: 'mc', stem: 'If your course access is paused (for example, a missed payment or background check) and stays paused for 2 weeks, what happens?', choices: ['Nothing; it unpauses on its own', 'You are dismissed from the program without a refund', 'You move to the next class for free', 'You receive a $25 fee'], correct: [1], ref: 'Syllabus: Assignments and Deadlines (Paused Course Access)' },
+  { type: 'tf', stem: 'Instructors send reminders before each deadline.', correct: [1], ref: 'Syllabus: Assignments and Deadlines' },
+  { type: 'mc', stem: 'How early must you arrive for a clinical shift?', choices: ['Right at the start time', '5 minutes early', '15 minutes early', '30 minutes early'], correct: [2], ref: 'Syllabus: Clinical Policy' },
+  { type: 'mc', stem: 'What must you wear to clinical shifts and Academy Week?', choices: ['Any comfortable clothes', 'Scrubs', 'Your issued class shirt, long pants, closed-toe shoes, and a watch with a second hand or digital seconds', 'Business casual'], correct: [2], ref: 'Syllabus: Academy Uniform' },
+  { type: 'mc', stem: 'How many NREMT cognitive exam attempts are included in tuition?', choices: ['None', 'The first attempt', 'Two attempts', 'Three attempts'], correct: [1], ref: 'Syllabus: NREMT Testing and Remediation' },
+  { type: 'mc', stem: 'How many psychomotor (skills) exam attempts per skill are included in tuition?', choices: ['1', '2', '3', 'Unlimited'], correct: [2], ref: 'Syllabus: Psychomotor (Skills) Exam' },
+  { type: 'tf', stem: 'Fingerprinting done for a previous job always counts for this course.', correct: [1], ref: 'Syllabus: Course Eligibility & Prerequisites (Background Check)' },
+  { type: 'mc', stem: 'An injury or exposure happens during a clinical shift. Within how long must an incident report be completed?', choices: ['24 hours', '48 hours', '1 week', 'By Academy Week'], correct: [0], ref: 'Syllabus: Incident Reporting & Injury Notification' },
+  { type: 'tf', stem: 'Sharing course videos or handouts with people outside the class is allowed.', correct: [1], ref: 'Syllabus: Code of Conduct (Use of Course Materials)' },
+  { type: 'mc', stem: 'When can a student receive a refund?', choices: ['Any time before Academy Week', 'If they withdraw within one week of the course start date (minus the deposit)', 'Within 30 days of the start date', 'Refunds are never given'], correct: [1], ref: 'Syllabus: Tuition, Payment, and Refund Policy' },
+];
+async function tbSylSeed() {
+  const t = tb(); if (t.sylSeeding) return;
+  if (((t.chapters || {}).syl || {}).q && Object.keys(t.chapters.syl.q).length) { toast('The Syllabus questions are already in.'); return; }
+  t.sylSeeding = true; render();
+  const now = Date.now(), by = S.user && S.user.email || '', q = {}, qids = [], always = [];
+  SYL_SEED.forEach((x, i) => {
+    const qid = 'syl-s' + String(i + 1).padStart(2, '0'), stem = '<p>' + esc(x.stem).replace(/\{\{(\d+)\}\}/g, '{{$1}}') + '</p>';
+    const base = { kind: 'quiz', mine: true, name: x.stem.slice(0, 80), type: x.type, stem, ref: x.ref, order: i + 1, created: now, updated: now, by };
+    q[qid] = x.type === 'drag' ? { ...base, choices: x.choices.map(esc), gaps: x.gaps, groups: x.choices.map(() => 1) }
+      : { ...base, choices: (x.type === 'tf' ? ['True', 'False'] : x.choices).map(esc), correct: x.correct };
+    qids.push(qid); if (x.a) always.push(qid);
+  });
+  try {
+    await Store.set('tbChapters/syl', { title: 'Syllabus', q });
+    await Store.set('tbSets/syl', { kind: 'quiz', title: 'Syllabus Quiz', qids, always, size: SYL_SIZE, pass: 100, tries: 2, counts: false, intro: SYL_INTRO });
+    toast('Added ' + qids.length + ' Syllabus questions (' + always.length + ' always on the quiz).');
+  } catch (e) { toast('Couldn’t add them: ' + e.message); }
+  t.sylSeeding = false; render();
+}
+// One question: on every attempt (Always) or in the pool.
+async function tbSylAlways(qid, on) {
+  const set = tbQuizSet('syl'); if (!set) return;
+  const always = new Set(set.always || []); on ? always.add(qid) : always.delete(qid);
+  await Store.set('tbSets/syl', { always: [...always] });
+}
+
 /* ---------- The page ---------- */
 function testBankTitle() { return '<h1>Test Bank</h1>'; }
 function testBankView() {
@@ -74,7 +142,7 @@ function testBankView() {
   setTimeout(tbPairsOnce, 0);
   if (!t.sideShown) { t.sideShown = true; setTimeout(tbSideToCurrent, 0); }
   const exam = /^exam-/.test(t.ch);
-  if (exam ? !t.sets[t.ch] : !t.chapters[t.ch]) t.ch = '01';
+  if (exam ? !t.sets[t.ch] : !t.chapters[t.ch] && t.ch !== 'syl') t.ch = '01'; // (Syllabus: its page offers the starter questions until it has some)
   if (!exam) tbHistoryWatch(t.ch);
   return `<div class="tb">${tbSide()}<section class="tb-main box">${exam ? tbExamMain() : tbMain()}</section></div>`;
 }
@@ -127,6 +195,9 @@ function tbSide() {
 }
 function tbMain() {
   const t = tb(), cid = t.ch, ch = t.chapters[cid] || {}, q = ch.q || {}, set = tbQuizSet(cid), other = !/^\d+$/.test(cid);
+  if (cid === 'syl' && !Object.keys(q).length) return `<div class="tb-head">${tbPhonePrac()}<div class="tb-ph-row on-phone-flex">${tbPhonePick()}</div><div class="off-phone"><h2>Syllabus</h2></div></div>
+    <p>The Syllabus Quiz: 20 questions, 100% to pass, 2 attempts (classes starting in 2027 or later). Start with the questions drafted from the Spring 2027 syllabus: 16 always on the quiz and 16 more in the pool. You can edit, add, or remove any of them after.</p>
+    <button class="btn primary" data-act="tbSylSeed" ${t.sylSeeding ? 'disabled' : ''}>${t.sylSeeding ? 'Adding…' : 'Add the starter questions (32)'}</button>`;
   const tabs = other ? [['quiz', 'Quiz']] : TB_TABS;
   const tab = tabs.some(([k]) => k === t.tab) ? t.tab : 'quiz';
   const ids = Object.keys(q).filter(id => !q[id].deleted);
@@ -146,7 +217,9 @@ function tbMain() {
   const find = t.q.trim().toLowerCase();
   if (find) list = list.filter(id => (tbPlain(q[id].stem) + ' ' + q[id].choices.map(tbPlain).join(' ')).toLowerCase().includes(find));
   const spec = set ? set.qids.filter(id => (q[id] || {}).kind === 'specialty').length : 0;
-  const counter = !set ? '' : set.counts === false && other ? `<span class="tb-count">${set.qids.length} questions${set.pass ? ' · pass ' + set.pass + '%' : ''}</span>`
+  const sylAlw = new Set((set && set.always) || []);
+  const counter = !set ? '' : cid === 'syl' ? `<span class="tb-count">${sylAlw.size} always + ${Math.max(0, (set.size || SYL_SIZE) - sylAlw.size)} from the pool of ${set.qids.length - sylAlw.size} = ${set.size || SYL_SIZE} per attempt · pass ${set.pass || 100}% · ${set.tries || 2} attempts</span>`
+    : set.counts === false && other ? `<span class="tb-count">${set.qids.length} questions${set.pass ? ' · pass ' + set.pass + '%' : ''}</span>`
     : `<span class="tb-count ${set.qids.length === TB_QUIZ_SIZE && spec === TB_SPEC_PICKS ? 'ok' : ''}">Quiz: ${set.qids.length - spec} + ${spec} specialty = ${set.qids.length}${set.counts === false ? ' · not graded' : ' of ' + TB_QUIZ_SIZE}${set.qids.length > TB_QUIZ_SIZE ? ` · take ${set.qids.length - TB_QUIZ_SIZE} off` : ''}</span>`;
   const pv = set ? tbPvBtn(/^\d+$/.test(cid) ? 'quiz-' + cid : cid) : '';
   // Phones: one row = the chapter picker (it already says the title), ▷ and a short count ("20/20").
@@ -180,7 +253,9 @@ function tbCard(cid, qid, q, o) {
     : ib('exam', 1, `Add to the Module ${m} exam`, TB_EXAM_ICON);
   const cfm = t.cfm && t.cfm.key === key ? t.cfm : null;
   const qx = t.qx && t.qx.key === key ? t.qx : null, del = t.del === key;
-  const pills = `${o.inQuiz && o.tab !== 'quiz' && !o.exam ? '<span class="tb-tag ok">✓ On quiz</span>' : ''}${onExamTag}${tags}`;
+  const sylSet = cid === 'syl' ? tbQuizSet('syl') : null, sylOn = !!(sylSet && (sylSet.always || []).includes(qid));
+  const sylTag = sylSet && (sylSet.qids || []).includes(qid) ? `<button class="tb-tag ${sylOn ? 'ok' : ''} tb-syl-tog" data-act="tbSylAlways" data-q="${qid}" data-on="${sylOn ? 0 : 1}" title="${sylOn ? 'On every attempt (click to put it in the pool)' : 'In the pool: some attempts (click to put it on every attempt)'}">${sylOn ? 'Always included' : 'Pool'}</button>` : '';
+  const pills = `${sylTag}${o.inQuiz && o.tab !== 'quiz' && !o.exam ? '<span class="tb-tag ok">✓ On quiz</span>' : ''}${onExamTag}${tags}`;
   const btns = `<span class="tb-card-btns">${edit ? '' : `${quizBtn}${examBtn}<button class="copy-btn" data-act="tbEdit" data-ch="${cid}" data-q="${qid}" title="Fix the wording" aria-label="Fix the wording">${ICONS.pencil}</button>${q.mine ? `<button class="copy-btn" data-act="tbDel" data-key="${key}" title="Delete this question" aria-label="Delete this question">${ICONS.trash}</button>` : ''}`}</span>`;
   const asks = `${qx ? `<div class="tb-ask">This one is also on the <b>Module ${qx.m} exam</b>. Take it off the exam too? <button class="btn tiny primary" data-act="tbQx" data-both="1">Take off both</button><button class="btn tiny" data-act="tbQx" data-both="0">Just the quiz</button><button class="link" data-act="tbQxNo">Cancel</button></div>` : ''}
     ${cfm ? `<div class="tb-ask">${cfm.what === 'quiz' ? (cfm.on ? `Add this to the <b>Chapter ${Number(cid)} quiz</b>?` : `Take this off the <b>Chapter ${Number(cid)} quiz</b>?`)
@@ -925,6 +1000,8 @@ async function tbAct(a, el) {
     case 'tbNewFlag': if (t.newQ) { t.newQ[d.k] = !t.newQ[d.k]; render(); } return true;
     case 'tbNewNo': t.newQ = null; Object.keys(S.drafts).filter(k => k.startsWith('tbn-')).forEach(k => delete S.drafts[k]); render(); return true;
     case 'tbNewSave': await tbNewSave(); return true;
+    case 'tbSylSeed': await tbSylSeed(); return true;
+    case 'tbSylAlways': await tbSylAlways(d.q, d.on === '1'); return true;
     case 'tbPreview': await tbPreview(d.set); return true;
     case 'tbPractice': tbPractice(); return true;
     case 'tbUseCase': await tbExamCase(tbModuleOf(d.ch), d.ch); return true;

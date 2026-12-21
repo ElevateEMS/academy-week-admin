@@ -1040,7 +1040,7 @@ function shell() {
   ${S.infoEdit ? infoEditModal() : ''}
   ${S.revPop ? revModal() : ''}
   ${S.qzDlEd ? qzDlModal() : ''}
-  ${S.gb ? gbModal() : ''}
+  ${S.gb && !S.gb.solo ? gbModal() : ''}
   ${S.gb && S.gb.cell ? gbDetailModal() : ''}
   ${S.gb && S.gb.evals ? gbEvalsModal() : ''}
   ${S.gb && S.gb.brk ? gbBrkModal() : ''}
@@ -1688,7 +1688,7 @@ function revDeepLink() {
    schedule doc heading to "Course Schedule" (the portal's Resources card follows the mode); Standard changes it back. */
 const QZ_KEYS = (() => { const out = []; Object.entries(TB_MODULES).forEach(([m, [a, b]]) => {
   for (let n = a; n <= Math.min(b, 38); n++) { out.push(String(n).padStart(2, '0')); if (n === 12) out.push('pharm'); } out.push('exam-' + m); if (m === '2') out.push('ride'); }); return out; })();
-const qzLabel = k => k === 'pharm' ? 'Pharmacology Quiz' : k === 'ride' ? 'Clinical Readiness Quiz' : /^exam-/.test(k) ? 'Module ' + k.slice(5) + ' Exam' : 'Ch ' + Number(k) + ' Quiz';
+const qzLabel = k => k === 'pharm' ? 'Pharmacology Quiz' : k === 'ride' ? 'Clinical Readiness Quiz' : k === 'syl' ? 'Syllabus Quiz' : /^exam-/.test(k) ? 'Module ' + k.slice(5) + ' Exam' : 'Ch ' + Number(k) + ' Quiz';
 const qzNow = () => { const n = new Date(); return isoOf(n) + 'T' + String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0'); };
 function qzStandard() { const a = cohortInfo().academyStart; if (!isIsoDate(a)) return ''; const d = parseIso(a); d.setDate(d.getDate() - 1); return isoOf(d) + 'T08:00'; }
 const qzDl = () => (S.cohortDoc && S.cohortDoc.qzDeadlines) || { mode: 'standard', due: {} };
@@ -1895,7 +1895,7 @@ function prCard(s) {
    first exam; anonymous, no names): the Module evaluations button. */
 const GB_ICON = '<svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M4 9h16M9 9v11.5M4 14.5h16"/></svg>';
 const gbBtn = () => svPortalClass() ? `<button class="btn small gb-btn" data-act="gbOpen" title="Gradebook: every student's quiz and exam grades">${GB_ICON}<span>Gradebook</span></button>` : '';
-const GB_PASS = { pharm: 80, ride: 90 };
+const GB_PASS = { pharm: 80, ride: 90, syl: 100 };
 const gbPass = k => ((tb().sets || {})[k] || {}).pass || GB_PASS[k] || PASS_MARK;
 const gbExam = k => /^exam-\d$/.test(k);
 function gbEff(sid, k) {
@@ -2125,7 +2125,7 @@ function gbModal() {
     return `<tr id="gb-row-${s.sid}" class="${S.gb.focus === s.sid ? 'gb-focus' : ''}"><th class="gb-name"><button class="link" data-act="gbRep" data-sid="${s.sid}" title="Grade report (print or save as PDF)">${esc(s.name)}</button></th>
       <td class="gb-sum ${done ? (pass ? 'pass' : 'fail') : ''}"><b>${num(course)}</b></td><td class="gb-sum"><button class="gb-fin" data-act="cellEd" data-sid="${s.sid}" data-k="final" title="Type the final exam (and retake)">${num(gr.counted)}</button></td>
       <td class="gb-sum gb-last" title="Quizzes ${num(g.quizAvg)} · Exams ${num(g.examAvg)}">${num(gr.coursework)}${g.missed ? `<em class="gb-miss" title="${g.missed} closed without being taken (0)">${g.missed} missed</em>` : ''}</td>
-      ${[1, 2, 3, 4, 5].map(m => gbCell(s, 'exam-' + m)).join('')}
+      ${gbCell(s, 'syl')}${[1, 2, 3, 4, 5].map(m => gbCell(s, 'exam-' + m)).join('')}
       ${gbCell(s, 'pharm')}${gbCell(s, 'ride')}${chs.map(k => gbCell(s, k)).join('')}</tr>`;
   }).join('');
   return `<div class="overlay" data-act="gbClose"><div class="modal gb-modal" data-stop>
@@ -2136,7 +2136,7 @@ function gbModal() {
       <button class="x big" data-act="gbClose" aria-label="Close">×</button></div>
     <div class="modal-body">
       <div class="gb-wrap" data-keep-scroll="gb"><table class="gb"><thead><tr><th class="gb-name">Student</th><th>Course</th><th>Final</th><th class="gb-last">Pre-final</th>
-        ${[1, 2, 3, 4, 5].map(m => gbTh('exam-' + m, `M${m}<br>Exam`)).join('')}${gbTh('pharm', 'Pharm')}${gbTh('ride', 'Clin.<br>Ready')}${chs.map(k => gbTh(k, `Ch<br>${Number(k)}`)).join('')}</tr></thead>
+        ${gbTh('syl', 'Syl-<br>labus')}${[1, 2, 3, 4, 5].map(m => gbTh('exam-' + m, `M${m}<br>Exam`)).join('')}${gbTh('pharm', 'Pharm')}${gbTh('ride', 'Clin.<br>Ready')}${chs.map(k => gbTh(k, `Ch<br>${Number(k)}`)).join('')}</tr></thead>
         <tbody>${rows || '<tr><td colspan="50" class="muted">No students yet.</td></tr>'}</tbody></table></div>
     </div></div></div>`;
 }
@@ -2212,12 +2212,12 @@ function gbDetailModal() {
         ${e.ovr ? `<span class="gbd-ovr">changed by hand${e.best != null ? ` (their best was ${gradeNum(e.best)}%)` : ''} · ${esc(e.ovr.by || '')} ${e.ovr.at ? esc(when(e.ovr.at)) : ''}${e.ovr.note ? ` · “${esc(e.ovr.note)}”` : ''}</span>` : ''}</p>
       ${a && a.kind === 'exam' ? `<h3 class="gbd-h">Devices <span class="muted small">(attempt ${att.indexOf(a) + 1})</span></h3>${gbDevices(a)}
         ${!a.submittedAt && a.endsAt > Date.now() && a.device ? `<button class="link" data-act="gbRelease" data-id="${a.id}" title="Use when the exam is stuck on a device (a dead laptop): the next device they open it on takes it over, same timer, saved answers">Release device</button>` : ''}` : ''}
-      ${gbExam(c.k) ? gbExamExtras(c, s, e, att) : ''}
+      ${gbExam(c.k) ? gbExamExtras(c, s, e, att) : ''}${c.k === 'syl' ? gbSylBox(c.sid) : ''}
       <h3 class="gbd-h">Change it by hand</h3>
       <div class="gbd-form"><input id="${dk('v')}" data-draft="${dk('v')}" inputmode="decimal" placeholder="Grade (0–100)" value="${esc(S.drafts[dk('v')] ?? '')}">
         <input id="${dk('n')}" data-draft="${dk('n')}" placeholder="Why (required)" value="${esc(S.drafts[dk('n')] ?? '')}">
         <button class="btn small primary" data-act="gbOvrSave">Save</button>${e.ovr ? '<button class="link" data-act="gbOvrDel">Remove (go back to their best)</button>' : ''}</div>
-      ${c.log && c.log.length ? `<h3 class="gbd-h">Changes</h3><ul class="gbd-log">${c.log.map(l => `<li>${esc(when(l.at))} · ${esc(l.by || '')}: ${l.kind === 'credit' ? `gave credit on a question ${l.before == null ? '–' : gradeNum(l.before)} → ${l.after == null ? '–' : gradeNum(l.after)}` : /^retake/.test(l.kind) ? (l.kind === 'retake unlocked' ? 'allowed one retake' : l.kind === 'retake another try' ? 'allowed another try' : 'took the retake back') : `${l.kind === 'regrade' ? 'regraded after an answer fix' : l.kind === 'override removed' ? 'removed the change' : 'changed by hand'} ${l.before == null ? '–' : gradeNum(l.before)} → ${l.after == null ? '–' : gradeNum(l.after)}`}${l.note ? ` · “${esc(l.note)}”` : ''}</li>`).join('')}</ul>` : ''}
+      ${c.log && c.log.length ? `<h3 class="gbd-h">Changes</h3><ul class="gbd-log">${c.log.map(l => `<li>${esc(when(l.at))} · ${esc(l.by || '')}: ${l.kind === 'reopened' ? 'reopened it (1 more attempt)' : l.kind === 'credit' ? `gave credit on a question ${l.before == null ? '–' : gradeNum(l.before)} → ${l.after == null ? '–' : gradeNum(l.after)}` : /^retake/.test(l.kind) ? (l.kind === 'retake unlocked' ? 'allowed one retake' : l.kind === 'retake another try' ? 'allowed another try' : 'took the retake back') : `${l.kind === 'regrade' ? 'regraded after an answer fix' : l.kind === 'override removed' ? 'removed the change' : 'changed by hand'} ${l.before == null ? '–' : gradeNum(l.before)} → ${l.after == null ? '–' : gradeNum(l.after)}`}${l.note ? ` · “${esc(l.note)}”` : ''}</li>`).join('')}</ul>` : ''}
     </div>`;
   const ok = a && a.submittedAt ? Object.fromEntries((a.results || []).map(r => [r.id, r])) : {};
   // The question grid: smaller squares; folds away (remembered) so the notes box is right at the top.
@@ -2416,6 +2416,34 @@ const GB_EVENT = { left: 'left the exam screen', back: 'came back', fsExit: 'lef
   copy: 'tried to copy', paste: 'tried to paste', menu: 'right-clicked', shot: 'screenshot keys', small: 'window small / split', untrusted: 'fake click or key press',
   other: 'Student Portal opened on another device', resume: 'reopened the exam on the same device', takeover: 'continued on another device (released by staff)',
   move: 'moved the exam to another device (their one move)' };
+/* Syllabus Quiz (Dec 21): attempts used / allowed (2 + each Reopen), locked after them; Reopen = one more attempt
+   (qzScores.quizzes.syl.extra +1, logged in gradeLog). The quiz server enforces it. */
+function gbSylInfo(sid) {
+  const mine = (((S.qzScores || {})[sid] || {}).quizzes || {}).syl || {}, set = (tb().sets || {}).syl || {};
+  const allowed = (set.tries || 2) + (Number(mine.extra) || 0), used = Math.max(Number(mine.started) || 0, Number(mine.tries) || 0);
+  const e = gbEff(sid, 'syl'), passed = e.v != null && e.v >= (set.pass || 100);
+  return { allowed, used, passed, locked: !passed && used >= allowed, best: e.v, tries: Number(mine.tries) || 0 };
+}
+function gbSylBox(sid) {
+  const x = gbSylInfo(sid);
+  return `<h3 class="gbd-h">Attempts</h3><p class="gbd-now">${x.used} of ${x.allowed} used${x.passed ? ' · <b>passed</b>' : x.locked ? ' · <b>locked</b>' : ''}</p>
+    ${x.locked ? `<button class="btn small primary" data-act="gbSylReopen" data-sid="${sid}">Reopen (1 more attempt)</button>` : ''}`;
+}
+// "Syllabus Quiz (100% · 1 attempt)": the roster's First Class Assignments and a student's Assignments list; click = its review.
+const sylRow = s => `<button class="ce-row ce-tick ce-syl" data-act="gbSylOpen" data-sid="${s.sid}" title="Each attempt and the questions missed">${circle(gbSylInfo(s.sid).passed, 'disabled')}<span>Syllabus Quiz <span class="muted small">(${esc(sylLine(s.sid))})</span></span></button>`;
+// "Syllabus Quiz (100% · 1 attempt)": the roster's First Class Assignments and a student's Assignments list.
+function sylLine(sid) {
+  const x = gbSylInfo(sid);
+  if (!x.used && x.best == null) return 'Not taken';
+  return (x.best != null ? gradeNum(x.best) + '%' : 'in progress') + ' · ' + (x.passed ? x.tries + (x.tries === 1 ? ' attempt' : ' attempts') : x.locked ? 'locked' : x.used + ' of ' + x.allowed + ' attempts');
+}
+async function gbSylReopen(sid) {
+  const mine = (((S.qzScores || {})[sid] || {}).quizzes || {}).syl || {}, s = studentBySid(sid);
+  await Store.set(P('qzScores/' + sid), { quizzes: { syl: { extra: (Number(mine.extra) || 0) + 1 } } });
+  await Store.add(P('gradeLog'), { at: Date.now(), by: meName(), sid, name: s ? s.name : '', key: 'syl', kind: 'reopened', note: 'Syllabus Quiz reopened: 1 more attempt' });
+  toast('Syllabus Quiz reopened: ' + (s ? shortName(s.name) : 'they') + ' get 1 more attempt.');
+  if (S.gb && S.gb.cell) gbCellOpen(S.gb.cell.sid, S.gb.cell.k); else render();
+}
 function gbExamExtras(c, s, e, att) {
   const flags = gbFlags(c.sid, c.k), byId = Object.fromEntries((att || []).map(a => [a.id, a]));
   const day = ms => new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -2538,13 +2566,15 @@ async function gbAct(a, d) {
     case 'gbCrHow': S.gb.credit.how = d.v; render(); return true;
     case 'gbCrApply': await gbCreditApply(); return true;
     case 'gbBrkQ': S.gb.brk.open = S.gb.brk.open === d.q ? null : d.q; render(); return true;
-    case 'gbCellClose': S.gb.cell = null; render(); return true;
+    case 'gbCellClose': if (S.gb.solo) S.gb = null; else S.gb.cell = null; render(); return true;
+    case 'gbSylOpen': S.cellEd = null; S.gb = { solo: true }; tbLoad(); gbCellOpen(d.sid, 'syl'); return true; // (the roster / a student's pop-up: just the Syllabus Quiz review)
     case 'gbOvrSave': await gbOvrSave(false); return true;
     case 'gbOvrDel': await gbOvrSave(true); return true;
     case 'gbFlag': await gbFlagSet(d.id, d.st); return true;
     case 'gbRetake': await gbRetake(d.on === '1'); return true;
     case 'gbRetakeMore': await gbRetake(true, true); return true;
     case 'gbRelease': await gbRelease(d.id); return true;
+    case 'gbSylReopen': await gbSylReopen(d.sid); return true;
     case 'gbEvals': S.gb.evals = d.m || '1'; render(); return true;
     case 'gbEvalsClose': S.gb.evals = null; render(); return true;
     case 'gbStudent': S.gb = null; S.open = d.sid; S.openPart = null; S.spTab = 'course'; render(); return true;
@@ -4631,6 +4661,7 @@ function contactsCrunch() {
 }
 const cellsOf = s => s.cells || {};
 const assignDone = (s, L) => L === RC.contacts ? (s.contacts || 0) >= CONTACTS_MIN // contacts: 5+ = the pre-Academy Week assignment's done
+  : L === 'qz:syl' ? gbSylInfo(s.sid).passed // (the Syllabus Quiz: passed)
   : L === 'qz:ride' ? (e => e.v != null && e.v >= gbPass('ride'))(gbEff(s.sid, 'ride')) // (the Clinical Readiness Quiz, passed)
   : L === 'pw' ? !!(((S.studentsDoc[s.sid] || {}).paperwork || {}).submitted) // (Clinical Paperwork & Patient Contacts: submitted)
   : !!cellsOf(s)[L];
@@ -4640,7 +4671,7 @@ const assignDone = (s, L) => L === RC.contacts ? (s.contacts || 0) >= CONTACTS_M
 // score, their clinical site and their paperwork submission).
 function assignList() {
   const G = 'Getting Started', C = 'Clinicals', A = 'Academy Week';
-  const a = [[RC.fcp, 'First Class Paperwork', null, G], [RC.agree, 'Clinical Agreement', null, G], [RC.orient, 'Orientation Roster', null, G],
+  const a = [...(svPortalClass() ? [['qz:syl', 'Syllabus Quiz', 'status', G]] : []), [RC.fcp, 'First Class Paperwork', null, G], [RC.agree, 'Clinical Agreement', null, G], [RC.orient, 'Orientation Roster', null, G],
     [RC.fp, 'Background Check', null, G], [RC.cpr, 'CPR Card', null, G], [RC.sched, 'Schedule Clinicals', 'status', C]];
   if (svPortalClass()) a.push(['qz:ride', 'Clinical Readiness Quiz', 'status', C]);
   if (reviewReq()) a.push([RC.review, 'Review Session: Assessment', null, C]);
@@ -4715,7 +4746,8 @@ function rosterCell(s, k) {
   const ed = /^aw[UVW]$/.test(k) ? 'aw' : k; // (the three Academy Week cells share one pop-up)
   const late = overdueCells(s)[k];
   const btn = (inner, cls = '', tip = '') => `<button class="r-cell ${cls} ${late ? 'overdue' : ''}" data-act="cellEd" data-sid="${s.sid}" data-k="${ed}" title="${esc((late ? 'Overdue · ' : '') + (tip || ''))}">${inner}</button>`;
-  if (k === 'paper') { const n = [RC.fcp, RC.orient, RC.agree].filter(L => c[L]).length; return btn(n === 3 ? yes : n + ' of 3', n === 3 ? '' : 'soft', 'First Class Paperwork, Orientation Roster, Clinical Agreement'); }
+  if (k === 'paper') { const syl = svPortalClass(), all = syl ? 4 : 3, n = [RC.fcp, RC.orient, RC.agree].filter(L => c[L]).length + (syl && gbSylInfo(s.sid).passed ? 1 : 0); // (Dec 21: + the Syllabus Quiz)
+    return btn(n === all ? yes : n + ' of ' + all, n === all ? '' : 'soft', (syl ? 'Syllabus Quiz, ' : '') + 'First Class Paperwork, Orientation Roster, Clinical Agreement'); }
   if (k === 'cpr') return btn(c[RC.cpr] ? yes + ' Card' : c[RC.cprSign] ? 'Class ' + esc(c[RC.cprSign].replace(/\/(20)?\d\d$/, '')) : no, '', c[RC.cprSign] && !c[RC.cpr] ? 'CPR class ' + c[RC.cprSign] : '');
   if (k === 'fp') return btn(c[RC.fp] ? yes : no);
   if (k === 'ride') {
@@ -4778,7 +4810,7 @@ const finalsIn = () => students().some(s => { const g = gradeOf(s); return g.fin
 // (Review Session: only classes that require the review session assessment, Dec 21. The Academy Week Attestation is an assignment now.)
 const rosterCols = () => { const fin = finalsIn(); return ROSTER_COLS.filter(([k]) => k !== 'review' || reviewReq()).map(([k, l]) => [k, k === 'grade' && !fin ? 'Current<br>Grade' : l]); };
 // Enrollment (folds open right after Student; the rest slides off to the right): px widths while it's open.
-const ENROLL_COLS = [['email', 'Email', 250], ['book', 'Textbook', 84], ['pay', 'Payments', 170], ['orient', 'Orientation', 140], ['paper', 'First Class<br>Paperwork', 104]];
+const ENROLL_COLS = [['email', 'Email', 250], ['book', 'Textbook', 84], ['pay', 'Payments', 170], ['orient', 'Orientation', 140], ['paper', 'First Class<br>Assignments', 104]];
 // Enrollment columns, per cohort: open until the standard final payment date (orientation + 29 days, emails.js usualDue),
 // closed after; open while there's no orientation date. A tap on Enrollment sets that cohort's own choice (pref enrollOpen-{cohort}).
 const enrollOpen = () => { const v = pref('enrollOpen-' + S.cohortKey); if (v === '1' || v === '0') return v === '1';
@@ -4807,7 +4839,7 @@ function enrollCell(s, k) {
 }
 // What each heading is for (shown when you point at it).
 const ROSTER_TIPS = {
-  paper: 'First Class Paperwork, Orientation Roster and Clinical Agreement',
+  paper: 'Syllabus Quiz (2027+ classes), First Class Paperwork, Orientation Roster and Clinical Agreement',
   cpr: 'CPR card uploaded, or their CPR class sign-up', fp: 'Background check: FieldPrint fingerprinting scheduled', ride: 'Cleared = Clinical Agreement, Vital Signs Practice and the Clinical Readiness attestation all done (plus the review session assessment from Spring 2027 on)', pc: 'Patient contacts: 10 to finish, 5 to attend Academy Week',
   assign: 'The Student Hub’s 10 assignments', comp: 'Their Academy Week Readiness & Compliance Attestation: confirms they’ve completed everything needed to attend Academy Week', final: 'Final exam, and the retake if they took one (the higher score counts)', grade: 'Coursework from JBL, then the course grade with the final exam',
   awU: 'All skills signed off', awV: 'Psychomotor exam result', awW: 'Last class signatures', dispo: 'VAOEMS and NREMT dispositions', nremt: 'NREMT exam attempts', aw: 'Academy Week',
@@ -4938,7 +4970,7 @@ function studentsView() {
 const CELL_EDITS = {
   pay: ['Payments', [[RC.next, 'Next installment paid'], [RC.final, 'Final installment paid']]],
   book: ['Textbook', [[RC.book, 'Bought the textbook through us']]],
-  paper: ['Paperwork', [[RC.fcp, 'First Class Paperwork'], [RC.orient, 'Orientation Roster'], [RC.agree, 'Clinical Agreement']]],
+  paper: ['First Class Assignments', [[RC.fcp, 'First Class Paperwork'], [RC.orient, 'Orientation Roster'], [RC.agree, 'Clinical Agreement']]],
   cpr: ['CPR', [[RC.cpr, 'CPR card uploaded']]],
   fp: ['Fingerprinting', [[RC.fp, 'FieldPrint scheduled']]],
   ride: ['Clinical Clearance', [[RC.cpr, 'CPR card uploaded'], [RC.fp, 'Background check (FieldPrint)'], [RC.agree, 'Clinical Agreement'], [RC.vitals, 'Vital Signs Practice'], [RC.clear, 'Clinical Readiness (attestation)']]],
@@ -4958,6 +4990,7 @@ const copyLine = (text, what = '') => `<span class="copy-line"><span>${esc(text)
 // One roster box as a line you can change: a tick, a dropdown (the sheet's own choices), or the patient contact count.
 function ceLine(s, [L, label, kind], { bare = false } = {}) {
   const c = cellsOf(s);
+  if (L === 'qz:syl') return sylRow(s).replace('class="ce-row ce-tick ce-syl"', 'class="ce-row ce-tick ce-syl"'); // (one line; click: its review)
   if (kind === 'status') { // (followed, not ticked: the quiz score, their clinical site, their paperwork submission)
     const done = assignDone(s, L), e = L === 'qz:ride' ? gbEff(s.sid, 'ride') : null;
     const txt = L === 'qz:ride' ? (e.v != null ? esc(gradeNum(e.v)) + '%' : 'Not taken') : L === RC.sched ? siteText(s)
@@ -5076,6 +5109,7 @@ function cellEdModal() {
   if (ed.k === 'ride') body = clearItems().map(([L, l]) => ceLine(s, [L, { [RC.cpr]: 'CPR card uploaded', [RC.fp]: 'Background check (FieldPrint)', [RC.clear]: 'Clinical Readiness (attestation)', [RC.review]: 'Review session: demonstrated an assessment' }[L] || l])).join('');
   if (ed.k === 'ride') body = `<p class="clr-sum ${isCleared(s) ? 'on' : ''}">${isCleared(s) ? '✓ Cleared for clinicals' : `${clearDone(s)} of ${clearItems().length} done · not cleared yet`}</p>` + body + raEditor(s);
   if (ed.k === 'raSched') body = raEditor(s);
+  if (ed.k === 'paper' && svPortalClass()) body = sylRow(s) + body; // (Dec 21: the Syllabus Quiz first)
   if (ed.k === 'pay') body += `<button class="link ce-more" data-act="emExtOpen" data-sid="${s.sid}">Due dates and discount…</button>`;
   if (ed.k === 'book') { // their code (to copy) and when it was given out, above the tick
     const p = emPerson(s), when = bookIssued(s, p);
