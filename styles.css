@@ -4024,3 +4024,7 @@ tr.lg-dim td { color: var(--muted); }
 .pw-item > span { padding-top: 4px; font-weight: 600; }
 .pw-item textarea { width: 100%; font: inherit; font-size: 13px; }
 .pw-item .link { justify-self: start; }
+
+/* Student pop-up → Coursework → Assignments (Dec 20): grouped like the portal (Getting Started · Clinicals · Academy Week). */
+.mini-head.ce-group { margin: 10px 0 2px; }
+.sp-card .mini-head.ce-group:first-of-type { margin-top: 2px; }

@@ -3142,7 +3142,7 @@ function exportTabs() {
     'Psychomotor Exam', 'Last Class Paperwork', 'VAOEMS disposition', 'NREMT disposition', 'NREMT 1st', 'NREMT 2nd', 'NREMT 3rd', 'NREMT', 'Notes (sheet)', 'Notes (app)', 'Warnings / conduct'];
   const stuRows = all.map((s, i) => { const c = cellsOf(s), g = gradeOf(s);
     return [i + 1, s.name, s.status || 'Active', s.out ? outLabel(s) : 'Attending', c[RC.cpr] ? 'Card uploaded' : c[RC.cprSign] ? 'Class ' + c[RC.cprSign] : '', yn(c[RC.fp]), isCleared(s) ? 'Cleared' : 'Not cleared (' + clearDone(s) + ' of ' + clearItems().length + ')',
-      s.contacts || 0, PORTAL_ASSIGNMENTS.filter(([L]) => assignDone(s, L)).length + ' of ' + PORTAL_ASSIGNMENTS.length, yn(c[RC.comp]),
+      s.contacts || 0, assignList().filter(([L]) => assignDone(s, L)).length + ' of ' + assignList().length, yn(c[RC.comp]),
       num(g.coursework), num(g.final), num(g.retake), num(g.shown), yn(c[RC.skills]), psy(s, 'med'), psy(s, 'trauma'), c[RC.psych] || '', yn(c[RC.lcp]), c[RC.vaoems] || '', c[RC.nremtDispo] || '',
       c[RC.n1] || '', c[RC.n2] || '', c[RC.n3] || '', nremt(c), c[RC.notes] || '', s.note || '', warnsOf(s.sid)]; });
   const dropHead = ['', 'Dropped / withdrawn', 'When', '', '', '', '', '', '', '', 'Coursework', 'Final exam', 'Final retake', 'Course Grade'];
@@ -3338,7 +3338,7 @@ function studentRecordHtml(s, { drop = null, after = '' } = {}) {
       has ? ['Next installment', e(usd(p.payAmt)) + (p.next ? ' · due ' + e(fullDate(p.next)) : '') + ' · ' + (p.paidNext ? 'paid' : 'not paid')] : null,
       has ? ['Final installment', e(usd(p.payAmt)) + (p.final ? ' · due ' + e(fullDate(p.final)) : '') + ' · ' + (p.paidFinal ? 'paid' : 'not paid')] : null,
       p.disc ? ['Discount', e(usd(p.disc) + ' off each installment' + (p.discNote ? ' · ' + p.discNote : ''))] : null]))}
-    ${has ? sec('Paperwork &amp; assignments', `<table class="list"><tr><th>Item</th><th>Done</th></tr>${PORTAL_ASSIGNMENTS.map(([L, label]) => `<tr><td>${e(label)}</td><td>${L === RC.contacts ? e((s.contacts || 0) + ' of ' + CONTACTS_DONE + ' patient contacts') : yn(c[L])}</td></tr>`).join('')}
+    ${has ? sec('Paperwork &amp; assignments', `<table class="list"><tr><th>Item</th><th>Done</th></tr>${assignList().map(([L, label]) => `<tr><td>${e(label)}</td><td>${L === 'pw' ? e((assignDone(s, L) ? 'Submitted · ' : '') + (s.contacts || 0) + ' of ' + CONTACTS_DONE + ' patient contacts') : L === 'qz:ride' ? (assignDone(s, L) ? 'Passed' : 'Not yet') : L === RC.sched ? e(c[L] || '–') : yn(c[L])}</td></tr>`).join('')}
       <tr><td>CPR</td><td>${c[RC.cpr] ? 'Card uploaded' : c[RC.cprSign] ? 'Class ' + e(c[RC.cprSign]) : '–'}</td></tr><tr><td>Clinical Clearance</td><td>${isCleared(s) ? 'Cleared' : 'Not cleared (' + clearDone(s) + ' of ' + clearItems().length + ')'}</td></tr></table>`) : ''}
     ${sec('Grades', kv([['Coursework', e(gradeNum(g.coursework))], ['Final exam', e(gradeNum(g.final))], g.retake != null ? ['Final retake', e(gradeNum(g.retake))] : null,
       ['Course grade', '<b>' + e(gradeNum(g.shown)) + '</b>' + (g.override != null ? ' (typed from JBL)' : '')]]))}
@@ -4270,7 +4270,24 @@ function contactsCrunch() {
   return isIsoDate(start) && todayIso() >= addDays(start, -CONTACTS_COLOR_DAYS);
 }
 const cellsOf = s => s.cells || {};
-const assignDone = (s, L) => L === RC.contacts ? (s.contacts || 0) >= CONTACTS_MIN : !!cellsOf(s)[L]; // contacts: 5+ = the pre-Academy Week assignment's done
+const assignDone = (s, L) => L === RC.contacts ? (s.contacts || 0) >= CONTACTS_MIN // contacts: 5+ = the pre-Academy Week assignment's done
+  : L === 'qz:ride' ? (e => e.v != null && e.v >= gbPass('ride'))(gbEff(s.sid, 'ride')) // (the Clinical Readiness Quiz, passed)
+  : L === 'pw' ? !!(((S.studentsDoc[s.sid] || {}).paperwork || {}).submitted) // (Clinical Paperwork & Patient Contacts: submitted)
+  : !!cellsOf(s)[L];
+// Dec 2026: the same assignments as the student's portal Assignments page, in its order and groups, so the counts match
+// ("1 of 13"). [roster column or key, label, kind, group]. The Readiness Quiz only for classes with portal quizzes; the
+// Review Session Assessment only when the roster has its column. 'status' rows aren't ticked here (they follow the quiz
+// score, their clinical site and their paperwork submission).
+function assignList() {
+  const G = 'Getting Started', C = 'Clinicals', A = 'Academy Week';
+  const a = [[RC.fcp, 'First Class Paperwork', null, G], [RC.agree, 'Clinical Agreement', null, G], [RC.orient, 'Orientation Roster', null, G],
+    [RC.fp, 'Background Check', null, G], [RC.cpr, 'CPR Card', null, G], [RC.vitals, 'Vital Signs Practice', null, C]];
+  if (svPortalClass()) a.push(['qz:ride', 'Clinical Readiness Quiz', 'status', C]);
+  if (reviewReq()) a.push([RC.review, 'Review Session: Assessment', null, C]);
+  a.push([RC.clear, 'Clinical Readiness Attestation', null, C], [RC.sched, 'Schedule Clinicals', 'status', C], ['pw', 'Clinical Paperwork & Patient Contacts', 'status', C],
+    [RC.prep, 'Test Prep Practice Quiz', null, A], [RC.comp, 'Academy Week Attestation', null, A]);
+  return a;
+}
 const numOrNull = v => { const n = parseFloat(String(v ?? '').replace(/[^\d.]/g, '')); return isFinite(n) ? n : null; };
 // The roster's old field names follow their columns, so the rest of the app (emails, to-dos) sees a change at once.
 const CELL_FIELDS = { [RC.book]: 'textbook', [RC.next]: 'paidNext', [RC.final]: 'paidFinal', [RC.fcp]: 'fcp', [RC.orient]: 'orientRoster', [RC.agree]: 'rideAgreement' };
@@ -4351,7 +4368,7 @@ function rosterCell(s, k) {
     // None yet: a dash (a rose box in the 2 weeks before Academy Week, like an overdue cell).
     return `<button class="r-cell ${!n && cls ? 'overdue' : ''}" data-act="openStudent" data-sid="${s.sid}" data-part="contacts" title="${esc(w ? w.title : 'Patient contacts' + (!n && cls ? ': none yet' : ''))}">${n ? `<span class="pc-chip ${cls}">${ok ? '✓ ' : ''}${n} / ${CONTACTS_DONE}</span>` : no}</button>`;
   }
-  if (k === 'assign') { const n = PORTAL_ASSIGNMENTS.filter(([L]) => assignDone(s, L)).length; return btn(n === PORTAL_ASSIGNMENTS.length ? yes : !n ? no : n + ' of ' + PORTAL_ASSIGNMENTS.length, n === PORTAL_ASSIGNMENTS.length || !n ? '' : 'soft'); }
+  if (k === 'assign') { const al = assignList(), n = al.filter(([L]) => assignDone(s, L)).length; return btn(n === al.length ? yes : !n ? no : n + ' of ' + al.length, n === al.length || !n ? '' : 'soft'); }
   if (k === 'comp') return btn(c[RC.comp] ? yes : no);
   if (k === 'final') { // the final exam, or just the retake once there is one (both in the hover label and the pop-up)
     const g = gradeOf(s);
@@ -4565,7 +4582,7 @@ const CELL_EDITS = {
   fp: ['Fingerprinting', [[RC.fp, 'FieldPrint scheduled']]],
   ride: ['Clinical Clearance', [[RC.cpr, 'CPR card uploaded'], [RC.fp, 'Background check (FieldPrint)'], [RC.agree, 'Clinical Agreement'], [RC.vitals, 'Vital Signs Practice'], [RC.clear, 'Clinical Readiness (attestation)']]],
   raSched: ['Clinical site', []],
-  assign: ['Assignments', PORTAL_ASSIGNMENTS],
+  get assign() { return ['Assignments', assignList()]; }, // (the portal's list)
   comp: ['Academy Week Attestation', [[RC.comp, 'Academy Week Attestation']]],
   aw: ['Academy Week', [[RC.skills, 'All skills'], [RC.psych, 'Psychomotor exam', 'select'], [RC.lcp, 'Last Class Paperwork']]],
   dispo: ['Disposition', [[RC.vaoems, 'VAOEMS', 'select'], [RC.nremtDispo, 'NREMT', 'select']]],
@@ -4579,6 +4596,12 @@ const copyLine = (text, what = '') => `<span class="copy-line"><span>${esc(text)
 // One roster box as a line you can change: a tick, a dropdown (the sheet's own choices), or the patient contact count.
 function ceLine(s, [L, label, kind], { bare = false } = {}) {
   const c = cellsOf(s);
+  if (kind === 'status') { // (followed, not ticked: the quiz score, their clinical site, their paperwork submission)
+    const done = assignDone(s, L), e = L === 'qz:ride' ? gbEff(s.sid, 'ride') : null;
+    const txt = L === 'qz:ride' ? (e.v != null ? esc(gradeNum(e.v)) + '%' : 'Not taken') : L === RC.sched ? siteText(s)
+      : done ? 'Submitted' : esc((s.contacts || 0) + ' of ' + CONTACTS_DONE + ' contacts');
+    return `<div class="ce-row ce-tick">${circle(done, 'disabled')}<span>${esc(label)}</span><span class="muted small ce-aside">${txt}</span></div>`;
+  }
   if (L === RC.contacts) return `<div class="ce-row"><span>${esc(label)}</span>${pcStepper(s)}${bare ? '' : `<span class="muted small">${s.contacts || 0} of ${CONTACTS_DONE} · at least ${CONTACTS_MIN} to attend Academy Week</span>`}</div>`;
   if (kind === 'select') {
     const opts = [...new Set(['', ...(((S.sheet && S.sheet.choices) || {})[L] || []), c[L] || ''])];
@@ -4631,9 +4654,10 @@ function studentPageTop(s) {
           <div class="gr-item gr-final ${finalCourse == null ? '' : finalCourse < PASS_MARK ? 'fail' : 'pass'}"><span>Final course grade</span>${gNum(finalCourse)}${gr.override != null ? '<em class="muted small">typed</em>' : ''}</div>
         </div></section>
       <div class="sp-cards">
-      <section class="sp-card"><h3>Assignments <span class="muted small">${courseAssignments().filter(([L]) => assignDone(s, L)).length} of ${courseAssignments().length}</span></h3>
-        ${courseAssignments().map(r => r[0] === RC.cpr ? ceLine(s, r).replace('</label>', ` <button class="cell-link ce-aside" data-act="cellEd" data-sid="${s.sid}" data-k="cpr" title="CPR class sign-up">${c[RC.cprSign] ? 'Class ' + esc(c[RC.cprSign]) : 'no class yet'}</button></label>`)
-          : ceLine(s, r)).join('')}
+      <section class="sp-card"><h3>Assignments <span class="muted small">${assignList().filter(([L]) => assignDone(s, L)).length} of ${assignList().length}</span></h3>
+        ${(() => { let grp = ''; return assignList().map(r => (r[3] !== grp ? (grp = r[3], `<p class="mini-head ce-group">${esc(grp)}</p>`) : '')
+          + (r[0] === RC.cpr ? ceLine(s, r).replace('</label>', ` <button class="cell-link ce-aside" data-act="cellEd" data-sid="${s.sid}" data-k="cpr" title="CPR class sign-up">${c[RC.cprSign] ? 'Class ' + esc(c[RC.cprSign]) : 'no class yet'}</button></label>`)
+          : ceLine(s, r))).join(''); })()}
       </section>
       <section class="sp-card sp-clin"><h3>Clinicals</h3>
         <dl class="sp-kv">
