@@ -97,6 +97,10 @@ html { touch-action: manipulation; } /* (no double-tap zoom on phones) */
 html, body { margin: 0; }
 body { font-family: Jost, system-ui, sans-serif; font-size: 15px; font-weight: 400; color: var(--ink); background: var(--bg); line-height: 1.45; }
 button, input, select, textarea { font: inherit; color: inherit; }
+/* Safety net (Dec 21): any text box, number box, note box or dropdown without a style of its own gets the app's look instead of
+   the browser's square default. :where() = no weight, so every other rule here (borderless notes, sticky notes…) still wins. */
+:where(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=color]):not([type=hidden]):not([type=submit]):not([type=button]), textarea:not(.lined), select) {
+  border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; background: var(--paper); }
 h1, h2, h3 { font-family: var(--serif); font-weight: 600; color: var(--ink); margin: 0; }
 h2 { font-size: 21px; }
 h3 { font-size: 18px; margin: 18px 0 8px; }
