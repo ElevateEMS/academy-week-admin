@@ -2461,7 +2461,7 @@ const GB_EVENT = { left: 'left the exam screen', back: 'came back', fsExit: 'lef
    (qzScores.quizzes.syl.extra +1, logged in gradeLog). The quiz server enforces it. */
 function gbSylInfo(sid) {
   const mine = (((S.qzScores || {})[sid] || {}).quizzes || {}).syl || {}, set = (tb().sets || {}).syl || {};
-  const allowed = (set.tries || 2) + (Number(mine.extra) || 0), used = Math.max(Number(mine.started) || 0, Number(mine.tries) || 0);
+  const allowed = (set.tries || 2) + (Number(mine.extra) || 0), used = Number(mine.tries) || 0; // (submitted attempts only, like the quiz server)
   const e = gbEff(sid, 'syl'), passed = e.v != null && e.v >= (set.pass || 100);
   return { allowed, used, passed, locked: !passed && used >= allowed, best: e.v, tries: Number(mine.tries) || 0 };
 }
