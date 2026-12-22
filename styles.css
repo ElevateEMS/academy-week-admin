@@ -4298,3 +4298,10 @@ button.ce-row.ce-syl:hover > span { text-decoration: underline; }
 .gbd-dlrow { display: flex; gap: 8px; align-items: center; }
 .qzx-form.gbd-dl .gbd-dlrow > input { flex: 1 1 auto; min-width: 0; font: inherit; font-size: 13.5px; height: 36px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; background: var(--paper); color: var(--ink); }
 .gbd-dlrow > input:focus { border-color: var(--taupe); outline: none; }
+
+/* Coursework bottom (Dec 22): Extra attempts | Quiz & exam deadlines, half width each (stacked when narrow) */
+.sp-cards.sp-bottom { margin-top: 0; }
+.sp-bottom > .sp-card { margin: 0; }
+.sp-cards.sp-bottom > .sp-card:last-child { background: var(--paper); border-color: var(--line); }
+.xa-list li { align-items: center; }
+.xa-list li:last-child { border-bottom: 0; }
