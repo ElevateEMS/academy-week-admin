@@ -2568,22 +2568,29 @@ async function retakeSet(sid, k, on, more, note = '') {
   await Store.add(P('gradeLog'), { at: Date.now(), by: meName(), sid, name: s ? s.name : '', key: k, kind: more ? 'retake another try' : on ? 'retake unlocked' : 'retake taken back', before: null, after: null, note });
   toast(more ? 'Another try unlocked: it shows on their Course Content now.' : on ? 'Retake unlocked: it shows on their Course Content now.' : 'Retake taken back.');
 }
-// Coursework (Dec 22): Extra attempts, beside Quiz & exam deadlines: the Syllabus Quiz's Reopen and each module exam's
-// retake, the same as their Gradebook cells (same data, logged the same way), so they're easy to reach from a student.
-// Another try after a used retake opens that exam's Gradebook pop-up (it needs a reason).
+// Coursework (Dec 22): Extra attempts, beside Quiz & exam deadlines: pick the Syllabus Quiz or a module exam, and the button
+// beside it gives what fits (Reopen / Allow one retake / Allow another try, which opens that exam's Gradebook pop-up since it
+// needs a reason); below, the extra attempts already given. Same data and gradeLog as the Gradebook cells.
 function xaCard(s) {
   if (!svPortalClass()) return '';
-  const y = gbSylInfo(s.sid), sid = s.sid;
-  const syl = `<li><span><b>Syllabus Quiz</b> <span class="muted small">${y.passed ? 'Passed' : (y.locked ? 'Locked · ' : '') + y.used + ' of ' + y.allowed + ' used'}</span></span>
-    ${y.locked ? `<button class="btn small" data-act="gbSylReopen" data-sid="${sid}">Give 1 more attempt</button>` : ''}</li>`;
-  const ex = [1, 2, 3, 4, 5].map(m => {
-    const k = 'exam-' + m, e = gbEff(sid, k);
-    const st = !e.tries ? 'Not taken' : (e.v != null ? gradeNum(e.v) + '%' : 'Taken') + (e.retake === 'unlocked' ? ' · retake unlocked' : e.retake === 'used' ? ' · retake used' : '');
-    const btn = !e.tries ? '' : e.retake === 'unlocked' ? `<button class="link" data-act="xaRetake" data-sid="${sid}" data-k="${k}" data-on="0">Take it back</button>`
-      : e.retake === 'used' ? `<button class="btn small" data-act="xaMore" data-sid="${sid}" data-k="${k}" title="Opens this exam in the Gradebook: add a short reason there">Allow another try</button>`
-      : `<button class="btn small" data-act="xaRetake" data-sid="${sid}" data-k="${k}" data-on="1" title="They can take it once more; the higher score counts">Allow one retake</button>`;
-    return `<li><span><b>Module ${m} Exam</b> <span class="muted small">${esc(st)}</span></span>${btn}</li>`; }).join('');
-  return `<section class="sp-card xa"><h3>Extra attempts</h3><ul class="qzx-list xa-list">${syl}${ex}</ul></section>`;
+  const sid = s.sid, y = gbSylInfo(sid), dk = 'xa-k-' + sid, pick = S.drafts[dk] || '';
+  const exams = [1, 2, 3, 4, 5].map(m => ({ k: 'exam-' + m, label: 'Module ' + m + ' Exam', e: gbEff(sid, 'exam-' + m) }));
+  const exSt = e => !e.tries ? 'not taken' : (e.v != null ? gradeNum(e.v) + '%' : 'taken') + (e.retake === 'unlocked' ? ' · retake unlocked' : e.retake === 'used' ? ' · retake used' : '');
+  const opts = [['syl', 'Syllabus Quiz · ' + (y.passed ? 'passed' : y.locked ? 'locked' : y.used + ' of ' + y.allowed + ' used')], ...exams.map(x => [x.k, x.label + ' · ' + exSt(x.e)])];
+  let act = '';
+  if (pick === 'syl') act = y.locked ? `<button class="btn small primary" data-act="gbSylReopen" data-sid="${sid}">Give 1 more attempt</button>` : `<span class="muted small">${y.passed ? 'Passed' : 'Not locked'}</span>`;
+  else if (pick) {
+    const e = gbEff(sid, pick);
+    act = !e.tries ? '<span class="muted small">Not taken yet</span>' : e.retake === 'unlocked' ? '<span class="muted small">Retake unlocked</span>'
+      : e.retake === 'used' ? `<button class="btn small primary" data-act="xaMore" data-sid="${sid}" data-k="${pick}" title="Opens this exam in the Gradebook: add a short reason there">Allow another try</button>`
+      : `<button class="btn small primary" data-act="xaRetake" data-sid="${sid}" data-k="${pick}" data-on="1" title="They can take it once more; the higher score counts">Allow one retake</button>`;
+  }
+  const given = [...exams.filter(x => x.e.retake === 'unlocked' || x.e.retake === 'used').map(x => `<li><span><b>${x.label}</b> <span class="muted small">· retake ${x.e.retake}</span></span>${x.e.retake === 'unlocked'
+      ? `<button class="link" data-act="xaRetake" data-sid="${sid}" data-k="${x.k}" data-on="0">Take it back</button>` : ''}</li>`),
+    ...(y.allowed > 2 ? [`<li><span><b>Syllabus Quiz</b> <span class="muted small">· ${y.allowed - 2} extra attempt${y.allowed - 2 === 1 ? '' : 's'}</span></span></li>`] : [])].reverse();
+  return `<section class="sp-card xa"><h3>Extra attempts</h3>
+    <div class="xa-row"><select data-change="xaPick" data-sid="${sid}" aria-label="Quiz or exam"><option value="">Pick a quiz or exam…</option>${opts.map(([k, l]) => `<option value="${k}" ${pick === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>${act}</div>
+    ${given.length ? `<ul class="qzx-list xa-list">${given.join('')}</ul>` : '<p class="muted small xa-none">No extra attempts yet.</p>'}</section>`;
 }
 async function gbRelease(id) {
   if (!confirm('Release this exam from the device it’s on? That device gets signed out, and the next device they open it on takes it over (same timer, their saved answers). (Students can move an exam to another device once on their own; after that it needs this.)')) return;
@@ -6036,6 +6043,7 @@ document.addEventListener('change', async e => {
   const t = e.target;
   if (t.dataset.change === 'cohort') { S.menuOpen = false; S.navOpen = false; selectCohort(t.value); return; }
   if (t.dataset.change === 'twRate') { twSaveRate(t.value); return; } // Settings → Preferences → Pay Rate (timeclock.js)
+  if (t.dataset.change === 'xaPick') { S.drafts['xa-k-' + t.dataset.sid] = t.value; render(); return; } // Coursework → Extra attempts
   if (t.dataset.change === 'cellSel') { setCells(t.dataset.sid, { [t.dataset.l]: t.value }); return; } // a roster dropdown (Students page)
   if (['candField', 'candScen', 'candEval'].includes(t.dataset.change)) { // an Additional Psychomotor Exam Candidate's info
     const r = candRow(t.dataset.row); if (!r) return;
