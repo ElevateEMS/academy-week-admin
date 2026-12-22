@@ -26,6 +26,8 @@ const scenTargets = () => ({ ...SCEN.TARGETS, ...((S.settings && S.settings.scen
 const scenAddons = () => (S.settings && S.settings.scenAddons) || SCEN.ADDONS;
 const planSize = () => (S.settings && S.settings.planSize) || 12;
 const docUrl = id => 'https://docs.google.com/document/d/' + id + '/edit';
+// The Patient Scenarios folder in Drive (Medical + Trauma): the folder icon by the library's title. (Shared with Dahlia too.)
+const SCEN_FOLDER_URL = 'https://drive.google.com/drive/folders/1pYQ1lVs93KPCmtkIWUWe0V9jNl76gfyj';
 
 // "Medical - Asthma unstable" → "Asthma (unstable)"
 function niceTitle(t) {
@@ -601,7 +603,7 @@ function libModal() {
     : tab === 'req' ? '<button class="btn primary" data-act="reqSave">Save</button>'
     : '';
   return `<div class="overlay" data-act="libClose"><div class="modal lib" data-stop>
-    <div class="modal-head"><h2>Scenario Library</h2><button class="x big" data-act="libClose" aria-label="Close">×</button></div>
+    <div class="modal-head"><h2>Scenario Library<a class="sub-folder" href="${SCEN_FOLDER_URL}" target="_blank" rel="noopener" data-name="Patient Scenarios" title="Patient Scenarios folder" aria-label="Patient Scenarios folder">${LINK_ICONS.folder}${ARROW_OUT}</a></h2><button class="x big" data-act="libClose" aria-label="Close">×</button></div>
     ${ro ? '' : `<div class="bag-tabs">${tabBtn('scen', 'Scenarios')}${tabBtn('addons', 'Add-ons')}${tabBtn('req', 'Requirements')}</div>`}
     <div class="modal-body" data-keep-scroll="lib">${body}</div>
     ${foot ? `<div class="modal-foot">${foot}</div>` : ''}
