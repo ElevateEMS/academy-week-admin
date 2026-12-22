@@ -4392,9 +4392,15 @@ const courseAssignments = () => { const a = PORTAL_ASSIGNMENTS.filter(([L]) => L
 // Cohorts whose roster has the Review Session column headed (N, RC.review; Spring 2027 on) also need it: attend a review
 // session and demonstrate a patient assessment (you mark it: Review Sessions pop-up or their Clearance pop-up).
 const reviewReq = () => !!(S.sheet && S.sheet.reviewAssess);
-const clearItems = () => [[RC.agree, 'Clinical Agreement'], [RC.vitals, 'Vital Signs Practice'],
-  ...(reviewReq() ? [[RC.review, 'Review session (assessment)']] : []), [RC.clear, 'Clinical Readiness attestation']];
-const clearDone = s => { const c = cellsOf(s); return clearItems().filter(([L]) => c[L]).length; };
+// Clinical Clearance (Dec 21): what must be done before clinical shifts, like the portal's pre-clinical check and the
+// Clinical Agreement's list. Classes with portal quizzes: Modules 1–2 (every Ch 1–15 quiz, Pharmacology and both module
+// exams taken) and the Clinical Readiness Quiz (passed); then Vital Signs Practice, the Review Session (rosters with that
+// column) and the Readiness attestation. The Clinical Agreement is a Day 1 item (Getting Started), not part of it.
+const MOD12_KEYS = QZ_KEYS.filter(k => (/^\d+$/.test(k) && Number(k) <= 15) || k === 'pharm' || k === 'exam-1' || k === 'exam-2');
+const mod12Done = s => MOD12_KEYS.filter(k => gbEff(s.sid, k).v != null).length;
+const clearItems = () => [...(svPortalClass() ? [['mods12', 'Modules 1–2', 'status'], ['qz:ride', 'Clinical Readiness Quiz', 'status']] : []),
+  [RC.vitals, 'Vital Signs Practice'], ...(reviewReq() ? [[RC.review, 'Review session (assessment)']] : []), [RC.clear, 'Clinical Readiness attestation']];
+const clearDone = s => clearItems().filter(([L]) => assignDone(s, L)).length;
 const isCleared = s => clearDone(s) === clearItems().length;
 const RA_HOWS = ['Requested', 'Self Scheduled'];
 const PW_REVIEWS = [['approved', 'Approved'], ['revisions', 'Needs revisions'], ['rejected', 'Rejected']];
@@ -4741,6 +4747,7 @@ const assignDone = (s, L) => L === RC.contacts ? (s.contacts || 0) >= CONTACTS_M
   : L === 'qz:syl' ? gbSylInfo(s.sid).passed // (the Syllabus Quiz: passed)
   : L === 'qz:ride' ? (e => e.v != null && e.v >= gbPass('ride'))(gbEff(s.sid, 'ride')) // (the Clinical Readiness Quiz, passed)
   : L === 'qz:sheet' ? !!sheetAt(s) // (the Patient Assessment Skill Sheet: downloaded in the portal)
+  : L === 'mods12' ? mod12Done(s) === MOD12_KEYS.length // (Clinical Clearance: Modules 1–2 all taken)
   : L === 'pw' ? !!(((S.studentsDoc[s.sid] || {}).paperwork || {}).submitted) // (Clinical Paperwork & Patient Contacts: submitted)
   : !!cellsOf(s)[L];
 // Dec 2026: the same assignments as the student's portal Assignments page, in its order and groups, so the counts match
@@ -4830,7 +4837,7 @@ function rosterCell(s, k) {
   if (k === 'fp') return btn(c[RC.fp] ? yes : no);
   if (k === 'ride') {
     const n = clearDone(s);
-    return btn(n === clearItems().length ? '<span class="em-yes">✓</span> Cleared' : `<span class="r-no">${n} of ${clearItems().length}</span>`, n === clearItems().length ? '' : 'soft', 'Clinical clearance: ' + clearItems().map(([L, l]) => (c[L] ? '✓ ' : '– ') + l).join(', '));
+    return btn(n === clearItems().length ? '<span class="em-yes">✓</span> Cleared' : `<span class="r-no">${n} of ${clearItems().length}</span>`, n === clearItems().length ? '' : 'soft', 'Clinical clearance: ' + clearItems().map(([L, l]) => (assignDone(s, L) ? '✓ ' : '– ') + l).join(', '));
   }
   if (k === 'pc') { // patient contacts: opens their contacts on the student page
     const w = pwState(s), ok = w && w.cls === 'pw-ok';
@@ -5072,6 +5079,7 @@ function ceLine(s, [L, label, kind], { bare = false } = {}) {
   if (kind === 'status') { // (followed, not ticked: the quiz score, their clinical site, their paperwork submission)
     const done = assignDone(s, L), e = L === 'qz:ride' ? gbEff(s.sid, 'ride') : null;
     const txt = L === 'qz:ride' ? (e.v != null ? esc(gradeNum(e.v)) + '%' : 'Not taken') : L === RC.sched ? siteText(s) : L === 'qz:sheet' ? esc(sheetText(s))
+      : L === 'mods12' ? mod12Done(s) + ' of ' + MOD12_KEYS.length + ' taken'
       : done ? '' : esc((s.contacts || 0) + ' of ' + CONTACTS_DONE + ' contacts'); // (paperwork: the check says it's in)
     return `<div class="ce-row ce-tick">${circle(done, 'disabled')}<span>${esc(label)}</span><span class="muted small ce-aside">${txt}</span></div>`;
   }
@@ -5184,7 +5192,7 @@ function cellEdModal() {
   if (!s || !CELL_EDITS[ed.k]) return '';
   const [title, rows] = CELL_EDITS[ed.k], c = cellsOf(s), dk = x => 'ce-' + x + '-' + s.sid;
   let body = rows.map(r => ceLine(s, r)).join('');
-  if (ed.k === 'ride') body = clearItems().map(([L, l]) => ceLine(s, [L, { [RC.cpr]: 'CPR card uploaded', [RC.fp]: 'Background check (FieldPrint)', [RC.clear]: 'Clinical Readiness (attestation)', [RC.review]: 'Review session: demonstrated an assessment' }[L] || l])).join('');
+  if (ed.k === 'ride') body = clearItems().map(([L, l, kind]) => ceLine(s, [L, { [RC.cpr]: 'CPR card uploaded', [RC.fp]: 'Background check (FieldPrint)', [RC.clear]: 'Clinical Readiness (attestation)', [RC.review]: 'Review session: demonstrated an assessment' }[L] || l, kind])).join('');
   if (ed.k === 'ride') body = `<p class="clr-sum ${isCleared(s) ? 'on' : ''}">${isCleared(s) ? '✓ Cleared for clinicals' : `${clearDone(s)} of ${clearItems().length} done · not cleared yet`}</p>` + body + raEditor(s);
   if (ed.k === 'raSched') body = raEditor(s);
   if (ed.k === 'paper' && svPortalClass()) body = sylRow(s) + body; // (Dec 21: the Syllabus Quiz first)
