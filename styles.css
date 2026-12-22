@@ -4240,12 +4240,20 @@ button.ce-row.ce-syl:hover > span { text-decoration: underline; }
 .modal.hp-time { width: min(760px, 100%); height: calc(100vh - 40px); }
 .modal.hp-time iframe { flex: 1; width: 100%; border: 0; border-radius: 0 0 18px 18px; background: var(--bg); }
 .modal.hp-time .panel-actions { display: flex; align-items: center; gap: 10px; }
-@media (max-width: 1100px) { .helper-board { grid-template-columns: 1fr 1fr; } .helper-board > .hp-col-right { grid-column: 1 / -1; } }
-@media (max-width: 600px) {
-  .helper-board { display: flex; flex-direction: column; }
+/* iPad and phones: one column. The tiles small in one row at the top, then Bulletin (To Do List + sticky notes), Notes from
+   Bella, Personal Notes. */
+@media (max-width: 1100px) {
+  .helper-board { display: flex; flex-direction: column; align-items: stretch; }
   .helper-board > .board-col { display: contents; }
-  .helper-board .hp-tiles { order: 1; } .helper-board .hp-bulletin { order: 2; } .helper-board .hp-thread-box { order: 3; } .helper-board .hp-personal { order: 4; }
-  .hp-tile { padding: 12px 4px 10px; } .hp-tile-name { font-size: 15px; }
+  .helper-board > .board-col > * { width: 100%; flex: 0 0 auto; }
+  .helper-board .hp-tiles { order: 1; gap: 8px; } .helper-board .hp-bulletin { order: 2; } .helper-board .hp-thread-box { order: 3; } .helper-board .hp-personal { order: 4; }
+  .helper-board .hp-thread-box, .helper-board .hp-personal { min-height: 260px; }
+  .hp-tile { flex-direction: row; justify-content: center; gap: 8px; padding: 8px 6px; border-radius: 12px; }
+  .hp-tile-ic { width: 28px; height: 28px; flex-shrink: 0; } .hp-tile-ic svg { width: 16px; height: 16px; }
+  .hp-tile-name { font-size: 16px; }
+}
+@media (max-width: 600px) {
+  .hp-tile { flex-direction: column; gap: 4px; padding: 8px 4px 7px; } .hp-tile-name { font-size: 14px; }
   .overlay .modal.hp-time { height: 100%; max-height: none; border-radius: 0; }
 }
 
@@ -4259,3 +4267,15 @@ button.ce-row.ce-syl:hover > span { text-decoration: underline; }
 .hp-td .td-head { display: flex; align-items: center; justify-content: space-between; }
 .hp-tab-plus { display: flex; justify-content: flex-end; margin: -4px 0 2px; }
 .icon-btn.hp-time-btn svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* v766: a PDF as pictures (pdfview.js, for Safari on an iPad): stacked pages to scroll; Print = one page per sheet */
+.modal-body.pdf-body { flex: 1; min-height: 0; overflow-y: auto; background: #e9e4df; padding: 14px; border-radius: 0 0 18px 18px; }
+.pdf-pages { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.pdf-pages img { width: 100%; max-width: 760px; height: auto; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
+.pdf-pages .loading, .pdf-pages .alert { align-self: stretch; text-align: center; }
+.pdf-blank { width: 100%; max-width: 760px; aspect-ratio: 8.5 / 11; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .18); display: grid; place-items: center; color: var(--muted); font-style: italic; font-size: 13px; }
+@media print {
+  #print-root .pdf-print-page { width: 8.5in; height: 11in; overflow: hidden; break-after: page; page-break-after: always; display: flex; align-items: center; justify-content: center; }
+  #print-root .pdf-print-page:last-child { break-after: auto; page-break-after: auto; }
+  #print-root .pdf-print-page img { width: 100%; height: 100%; object-fit: contain; }
+}

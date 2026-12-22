@@ -68,7 +68,7 @@ const DEFAULTS = {
 
   // What goes in each binder (the list icon on a "Prepare binders" to-do).
   binderList: ['Student cover page', 'Student Skills Tracker', 'Vital Sign practice assignment', '1 Scenario Eval',
-    '10 Medical/Trauma Assessments', '3 Airway', '3 Bleeding', '2 Backboarding', '7 Splinting', '2 Traction Splints'],
+    '10 Medical/Trauma Assessments', '3 Airway', '3 Bleeding', '7 Splinting', '2 Traction Splints', '2 Backboarding'],
 
   // Staffing names that never get paperwork/pay reminders (the two of you).
   skipStaff: ['Bella', 'Nick'],
@@ -439,9 +439,9 @@ DEFAULTS.binderPacket = [
   { name: 'Assessment Skill Sheet', pdf: 'skills-assessment.pdf', copies: 10 },
   { name: 'Airway', pdf: 'skills-airway.pdf', copies: 3 },
   { name: 'Bleeding', pdf: 'skills-bleeding.pdf', copies: 3 },
-  { name: 'Spinal Immobilization', pdf: 'skills-spinal.pdf', copies: 2 },
   { name: 'Splinting (Long Bone / Joint)', pdf: 'skills-splinting.pdf', copies: 7 },
   { name: 'Traction Splint', pdf: 'skills-traction.pdf', copies: 2 },
+  { name: 'Spinal Immobilization', pdf: 'skills-spinal.pdf', copies: 2 },
 ];
 // Course Details kept with the app (not the sheet): orientation and CPR times, the Academy Week location and arrival
 // instructions. Saved per cohort as cohorts/{key}.details; anything never set uses these.

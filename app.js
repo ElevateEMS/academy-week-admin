@@ -340,7 +340,7 @@ async function seedVaoems() {
 // (and the binder paperwork list: 2 backboarding, 7 splinting, 2 traction splints), and once to each cohort that
 // already has its to-dos (checked if all three were).
 const BINDER_OLD = /^(print binder covers|print skills sheets|put together binders|prepare binders)$/i, BINDER_ITEM = 'Prepare student binders';
-let binderTplTried = false, binderTried = null;
+let binderTplTried = false, binderTried = null, spinalTried = false;
 // Dec 8, 2026: "Print certificates" on the Prep to-dos (printer icon: certificates.js): added to the template once, and
 // once to each cohort that already has its to-dos (after "Prepare student binders", or at the end).
 const CERT_ITEM = 'Print certificates';
@@ -426,6 +426,16 @@ async function seedBinderPrep() {
         if (Object.keys(patch).length) await Store.quiet.set('meta/settings', patch);
       }
     } catch (e) { console.warn('Binder template not updated:', e.message); }
+  }
+  // Dec 21: Backboarding (spinal) went to the end of the binder, after Traction Splints (once, for a list you've changed).
+  if (st && !st.binderSpinalLast && !spinalTried && !amHelper()) {
+    spinalTried = true;
+    try {
+      if (await Store.claim('meta/settings', 'binderSpinalLast') && st.binderList) {
+        const spinal = st.binderList.filter(l => /backboard|spinal/i.test(l));
+        if (spinal.length) await Store.quiet.set('meta/settings', { binderList: [...st.binderList.filter(l => !/backboard|spinal/i.test(l)), ...spinal] });
+      }
+    } catch (e) { console.warn('Binder list not reordered:', e.message); }
   }
   const key = S.cohortKey, doc = S.cohortDoc;
   if (!doc || !S.todosLoaded || !doc.repeatsAdded || doc.binderPrep2 || binderTried === key) return; // (a cohort without its to-dos yet gets the new template)

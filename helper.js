@@ -133,7 +133,7 @@ function helperHome() {
     <div class="board-col hp-col-mid">${tiles.length ? `<div class="hp-tiles n${tiles.length}">${tiles.map(([, label, icon, act]) =>
       `<button class="hp-tile" data-act="${act}"><span class="hp-tile-ic" aria-hidden="true">${icon}</span><span class="hp-tile-name">${label}</span></button>`).join('')}</div>` : ''}
       <section class="box hp-thread-box">${adminHead('Notes from Bella', hpPlus('hpNoteNew', 'New note', `data-email="${esc(S.helperEmail)}"`))}${hpThread(S.helperEmail, S.hpNotes || [], 'helper', (S.hpSeen || {}).helper || 0)}</section></div>
-    <div class="board-col hp-col-right"><section class="box shaded hp-personal">${adminHead('Personal Notes', hpPlus('hpPersonalLine', 'New line'))}${hpPersonalArea()}</section></div>
+    <div class="board-col hp-col-right"><section class="box shaded hp-personal">${adminHead('Personal Notes')}${hpPersonalArea()}</section></div>
   </div>`;
 }
 const hpPlus = (act, label, attrs = '') => `<button class="add-plus small-plus" data-act="${act}" ${attrs} title="${label}" aria-label="${label}">+</button>`;
@@ -267,19 +267,19 @@ async function hpFormOpen(group, i) {
   if (S.hpScen === v) render(); else if (v.url) URL.revokeObjectURL(v.url);
 }
 
-/* ---------- Binders (no names) ---------- */
-// Like Prep's binder packets (packet.js bpMake), without the cover pages: however many you ask for, back to back,
-// each sheet with an odd number of pages followed by a blank one so it prints double-sided.
+/* ---------- Binders (no names) ----------
+   Like Prep's binder packets (packet.js bpMake), without the cover pages, and ONE binder's packet: they're all the same,
+   so the print window's Copies makes the rest (an iPad can't hold hundreds of pages as pictures). Each sheet with an odd
+   number of pages gets a blank one after it, so it prints double-sided. */
 function hpBinModal() {
   const p = S.hpBin, list = cfg().packet.filter(x => !x.cover), dis = p.busy ? 'disabled' : '';
-  if (p.url) {
+  if (p.seq) {
     return `<div class="overlay" data-act="hpBinClose"><div class="modal pdf packet-view" data-stop>
-      <div class="modal-head"><h2>Binder Packets <span class="muted small">${p.made} binder${p.made === 1 ? '' : 's'} · ${p.sheets} sheets of paper</span></h2>
-        <span class="panel-actions"><a class="btn small" href="${p.url}" target="_blank" rel="noopener" data-chrome>Open in new tab ↗</a>
-        <button class="btn small primary" data-act="hpBinPrint">${PRINTER_SMALL} Print</button>
+      <div class="modal-head"><h2>Binder Packet <span class="muted small">1 binder · ${p.sheets} sheets of paper</span></h2>
+        <span class="panel-actions"><button class="btn small primary" data-act="hpBinPrint">${PRINTER_SMALL} Print</button>
         <button class="x big" data-act="hpBinClose" aria-label="Close">×</button></span></div>
-      <p class="bp-note">Print <b>double-sided</b> (flip on long edge).</p>
-      <iframe id="hpBinFrame" src="${p.url}" title="Binder packets"></iframe>
+      <p class="bp-note">In the print window, set <b>Copies to ${p.n}</b> and print <b>double-sided</b> (flip on long edge).</p>
+      <div class="modal-body pdf-body">${pdfSeqHtml(p.seq)}</div>
     </div></div>`;
   }
   return `<div class="overlay" data-act="hpBinClose"><div class="modal binder bp-modal" data-stop>
@@ -290,7 +290,7 @@ function hpBinModal() {
         <button class="btn tiny" data-act="hpBinN" data-by="1" ${p.busy || p.n >= 60 ? 'disabled' : ''} aria-label="One more">+</button></div>
       <p class="mini-head">Each binder’s packet</p>
       ${packetCounter(list, p.counts, 'hpBinCount', dis)}
-      <p class="muted small">No names or cover pages.</p>
+      <p class="muted small">No names or cover pages. This makes one binder’s packet; you’ll set Copies to ${p.n} when you print.</p>
       ${p.err ? `<div class="alert">${esc(p.err)}</div>` : ''}
     </div>
     <div class="modal-foot">${p.busy ? '<span class="muted small">Putting it together…</span>' : '<span></span>'}
@@ -300,23 +300,26 @@ function hpBinModal() {
 async function hpBinMake() {
   const p = S.hpBin; p.busy = true; p.err = ''; render();
   try {
-    const PDFLib = await loadPdfLib();
     const list = cfg().packet.filter(x => !x.cover).map(x => ({ ...x, copies: p.counts[packetKey(x)] ?? x.copies })).filter(x => x.copies);
     if (!list.length) throw new Error('Every sheet is at 0. Add at least one.');
-    const sources = await Promise.all(list.map(item => packetSource(PDFLib, item)));
-    const out = await PDFLib.PDFDocument.create();
-    for (let b = 0; b < p.n; b++) {
-      for (let i = 0; i < list.length; i++) {
-        for (let c = 0; c < list[i].copies; c++) {
-          const pages = await out.copyPages(sources[i], sources[i].getPageIndices());
-          pages.forEach(pg => out.addPage(pg));
-          if (pages.length % 2) out.addPage([612, 792]); // (the next sheet starts on a fresh piece of paper)
-        }
+    // Each file drawn once (pdfview.js); a Google Doc in the list comes from the Apps Script first.
+    const urls = await Promise.all(list.map(async item => {
+      if (item.pdf) return item.pdf;
+      const PDFLib = await loadPdfLib(), doc = await packetSource(PDFLib, item);
+      return URL.createObjectURL(new Blob([await doc.save()], { type: 'application/pdf' }));
+    }));
+    p.urls = urls;
+    const drawn = await Promise.all(urls.map(u => pdfRender(u)));
+    const bad = drawn.find(e => e.err); if (bad) throw new Error(bad.err);
+    p.seq = [];
+    list.forEach((item, k) => {
+      const n = drawn[k].pages.length;
+      for (let c = 0; c < item.copies; c++) {
+        for (let i = 0; i < n; i++) p.seq.push({ url: urls[k], i });
+        if (n % 2) p.seq.push({ blank: true }); // (the next sheet starts on a fresh piece of paper)
       }
-    }
-    const bytes = await out.save();
-    p.url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
-    p.made = p.n; p.sheets = out.getPageCount() / 2;
+    });
+    p.sheets = p.seq.length / 2;
   } catch (e) { p.err = e.message; }
   p.busy = false; render();
 }
@@ -329,8 +332,8 @@ function hpScenModal() {
     <div class="modal-head"><h2>${esc(v.name)}</h2>
       <span class="panel-actions">${v.url ? `<button class="btn small primary" data-act="hpScenPrint">${PRINTER_SMALL} Print</button>` : ''}
       <button class="x big" data-act="hpScenClose" aria-label="Close">×</button></span></div>
-    ${v.url ? `<iframe id="hpScenFrame" src="${v.url}" title="${esc(v.name)}"></iframe>`
-      : `<div class="modal-body pad-top">${v.err ? `<div class="alert">${esc(v.err)}</div>` : '<p class="loading">Opening the scenario…</p>'}</div>`}
+    <div class="modal-body pdf-body">${v.url ? pdfPagesHtml(v.url) // (every page as a picture: Safari on an iPad shows and prints only page 1 of a PDF: pdfview.js)
+      : v.err ? `<div class="alert">${esc(v.err)}</div>` : '<p class="loading">Opening it…</p>'}</div>
   </div></div>`;
 }
 async function hpScenOpen(id) {
@@ -343,7 +346,7 @@ async function hpScenOpen(id) {
   } catch (e) { v.err = e.message; }
   if (S.hpScen === v) render(); else if (v.url) URL.revokeObjectURL(v.url);
 }
-function hpScenClose() { if (S.hpScen && /^blob:/.test(S.hpScen.url)) URL.revokeObjectURL(S.hpScen.url); S.hpScen = null; render(); }
+function hpScenClose() { const v = S.hpScen; if (v && v.url) { pdfForget(v.url); if (/^blob:/.test(v.url)) URL.revokeObjectURL(v.url); } S.hpScen = null; render(); }
 
 /* ---------- Timesheets: the Staff Portal's timesheet, inside the app ----------
    Kept outside #app (like the link panel), so the app redrawing doesn't reload it while they type. The portal asks for
@@ -406,17 +409,17 @@ async function hpAct(a, el = {}) {
   switch (a) {
     // Their page
     case 'hpBinOpen': S.hpBin = { n: 1, counts: {}, busy: false, err: '' }; render(); return true;
-    case 'hpBinClose': if (S.hpBin && S.hpBin.busy) return true; if (S.hpBin && S.hpBin.url) URL.revokeObjectURL(S.hpBin.url); S.hpBin = null; render(); return true;
+    case 'hpBinClose': if (S.hpBin && S.hpBin.busy) return true; (S.hpBin && S.hpBin.urls || []).forEach(u => { pdfForget(u); if (/^blob:/.test(u)) URL.revokeObjectURL(u); }); S.hpBin = null; render(); return true;
     case 'hpBinN': if (S.hpBin.busy) return true; S.hpBin.n = Math.max(1, Math.min(60, S.hpBin.n + Number(d.by))); render(); return true;
     case 'hpBinCount': {
       const cur = cfg().packet.find(x => packetKey(x) === d.k); if (!cur || S.hpBin.busy) return true;
       S.hpBin.counts[d.k] = Math.max(0, Math.min(99, (S.hpBin.counts[d.k] ?? cur.copies) + Number(d.by))); render(); return true;
     }
     case 'hpBinMake': await hpBinMake(); return true;
-    case 'hpBinPrint': { const f = document.getElementById('hpBinFrame'); try { f.contentWindow.focus(); f.contentWindow.print(); } catch { window.open(S.hpBin.url, '_blank'); } return true; }
+    case 'hpBinPrint': await pdfPrintSeq(S.hpBin.seq); return true;
     case 'hpScenView': await hpScenOpen(d.id); return true;
     case 'hpScenClose': hpScenClose(); return true;
-    case 'hpScenPrint': { const f = document.getElementById('hpScenFrame'); try { f.contentWindow.focus(); f.contentWindow.print(); } catch { window.open(S.hpScen.url, '_blank'); } return true; }
+    case 'hpScenPrint': await pdfPrint(S.hpScen.url); return true;
     case 'hpTimeOpen': S.menuOpen = false; S.navOpen = false; S.hpTime = true; render(); return true;
     case 'hpFormsOpen': S.hpForms = true; render(); return true;
     case 'hpFormsClose': S.hpForms = false; render(); return true;
