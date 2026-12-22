@@ -928,7 +928,7 @@ function render() {
     fitBoard(); alignCandTable();
     syncDue(); // template to-dos' due dates follow Course Details
     syncRosters(); syncOrientTodos(); seedVaoems(); seedBinderPrep(); seedCertPrep(); seedPaperPrep(); seedEmailExtras(); seedStaffingTodo(); fixFemurAddon(); // orientation roster to-dos (roster.js); the VAOEMS item on older cohorts' Setup Checklists
-    document.querySelectorAll('textarea[data-notes]').forEach(t => { const b = document.querySelector(`[data-back="${t.id}"]`); if (b) b.scrollTop = t.scrollTop; });
+    document.querySelectorAll('textarea[data-notes], textarea[data-hpp]').forEach(t => { const b = document.querySelector(`[data-back="${t.id}"]`); if (b) b.scrollTop = t.scrollTop; });
     document.querySelectorAll('textarea[data-grow]').forEach(grow);
     if (S.shareOpen) showShareQr();
     if (S.evalQr) showEvalQr();
@@ -1234,11 +1234,11 @@ function hlShow(rect, label, pending) {
         if (p.stickyRemove) { stickyUnhighlight(p.stickyRemove); return; }
         if (p.addNote) {
           const hl = notesHl(p.addNote.n);
-          if (!hl.includes(p.addNote.phrase)) await Store.set(P('days/' + p.addNote.n), { hl: [...hl, p.addNote.phrase] });
+          if (!hl.includes(p.addNote.phrase)) await saveNotesHl(p.addNote.n, [...hl, p.addNote.phrase]);
         }
         if (p.removeNote) {
           const [a, b] = p.removeNote.range;
-          await Store.set(P('days/' + p.removeNote.n), { hl: notesHl(p.removeNote.n).filter(ph => !hlRanges(p.removeNote.text, [ph]).some(([x, y]) => x < b && y > a)) });
+          await saveNotesHl(p.removeNote.n, notesHl(p.removeNote.n).filter(ph => !hlRanges(p.removeNote.text, [ph]).some(([x, y]) => x < b && y > a)));
         }
         if (p.add) for (const x of p.add) { const it = hlItem(x.kind, x.id); if (!it.hl.includes(x.phrase)) await saveHl(x.kind, x.id, [...it.hl, x.phrase]); }
         if (p.remove) {
@@ -1312,7 +1312,7 @@ document.addEventListener('mouseup', e => {
   // The mouse moved while held down = selecting words, not clicking the item.
   hlNoClick = !!hlDown && Math.hypot(e.clientX - hlDown.x, e.clientY - hlDown.y) > 3 && !!(e.target.closest && e.target.closest('.checks'));
   hlDown = null;
-  const notes = e.target.closest && e.target.closest('textarea[data-notes]');
+  const notes = e.target.closest && e.target.closest('textarea[data-notes], textarea[data-hpp]'); // (a helper's Personal Notes too)
   const sticky = e.target.closest && e.target.closest('.sticky-ed[data-anote]');
   setTimeout(() => {
     if (notes) return notesPop(notes, e);
@@ -1324,7 +1324,7 @@ document.addEventListener('mouseup', e => {
 });
 // In Notes: words selected → Highlight; a click inside a highlight → Remove highlight.
 function notesPop(t, e) {
-  const n = noteDay(t.dataset.notes), a = t.selectionStart, b = t.selectionEnd, text = t.value;
+  const n = t.dataset.hpp ? 'hp' : noteDay(t.dataset.notes), a = t.selectionStart, b = t.selectionEnd, text = t.value;
   const at = { left: e.clientX, top: e.clientY - 6, width: 0 };
   if (b > a) {
     let x = a, y = b;
@@ -1396,7 +1396,7 @@ function carryHl(old, text, phrases) {
   return out;
 }
 addEventListener('scroll', hlHide, true);
-addEventListener('scroll', e => { const t = e.target; if (t && t.dataset && t.dataset.notes) { const b = document.querySelector(`[data-back="${t.id}"]`); if (b) b.scrollTop = t.scrollTop; } }, true);
+addEventListener('scroll', e => { const t = e.target; if (t && t.dataset && (t.dataset.notes || t.dataset.hpp)) { const b = document.querySelector(`[data-back="${t.id}"]`); if (b) b.scrollTop = t.scrollTop; } }, true);
 
 /* ---------- Shared pieces ---------- */
 function payBtns(t) {
@@ -1505,7 +1505,9 @@ function notesArea(n, placeholder) {
     <textarea id="${id}" class="lined" data-draft="${id}" data-notes="${n}" rows="6" placeholder="${placeholder}">${esc(val)}</textarea></div>`;
 }
 // Notes highlights are saved like list items' (the highlighted words), on days/{n}.hl.
-const notesHl = n => (S.days[n] && S.days[n].hl) || [];
+// (n = 'hp': a helper's Personal Notes, saved on helpers/{email}/data/personal.hl: helper.js)
+const notesHl = n => n === 'hp' ? ((S.hpPersonal || {}).hl || []) : (S.days[n] && S.days[n].hl) || [];
+const saveNotesHl = (n, hl) => n === 'hp' ? Store.set(hp('data/personal'), { hl }) : Store.set(P('days/' + n), { hl });
 function notesBack(text, phrases) {
   let html = '', at = 0;
   hlRanges(text, phrases).forEach(([a, b]) => { html += esc(text.slice(at, a)) + `<mark class="nhl">${esc(text.slice(a, b))}</mark>`; at = b; });
@@ -1514,7 +1516,7 @@ function notesBack(text, phrases) {
 function syncBack(t) {
   const back = document.querySelector(`[data-back="${t.id}"]`);
   if (!back) return;
-  back.innerHTML = notesBack(t.value, notesHl(noteDay(t.dataset.notes)));
+  back.innerHTML = notesBack(t.value, notesHl(t.dataset.hpp ? 'hp' : noteDay(t.dataset.notes)));
   back.scrollTop = t.scrollTop;
 }
 

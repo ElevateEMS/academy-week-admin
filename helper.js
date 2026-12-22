@@ -133,11 +133,16 @@ function helperHome() {
     <div class="board-col hp-col-mid">${tiles.length ? `<div class="hp-tiles n${tiles.length}">${tiles.map(([, label, icon, act]) =>
       `<button class="hp-tile" data-act="${act}"><span class="hp-tile-ic" aria-hidden="true">${icon}</span><span class="hp-tile-name">${label}</span></button>`).join('')}</div>` : ''}
       <section class="box hp-thread-box">${adminHead('Notes from Bella', hpPlus('hpNoteNew', 'New note', `data-email="${esc(S.helperEmail)}"`))}${hpThread(S.helperEmail, S.hpNotes || [], 'helper', (S.hpSeen || {}).helper || 0)}</section></div>
-    <div class="board-col hp-col-right"><section class="box hp-personal">${adminHead('Personal Notes', hpPlus('hpPersonalLine', 'New line'))}
-      <div class="notes-wrap"><textarea id="hp-personal" class="lined" data-hpp="1">${esc(S.drafts['hp-personal'] ?? ((S.hpPersonal || {}).text || ''))}</textarea></div></section></div>
+    <div class="board-col hp-col-right"><section class="box shaded hp-personal">${adminHead('Personal Notes', hpPlus('hpPersonalLine', 'New line'))}${hpPersonalArea()}</section></div>
   </div>`;
 }
 const hpPlus = (act, label, attrs = '') => `<button class="add-plus small-plus" data-act="${act}" ${attrs} title="${label}" aria-label="${label}">+</button>`;
+// Personal Notes: lined, with highlights (select words → Highlight), like Academy Week's Notes (app.js notesArea).
+function hpPersonalArea() {
+  const val = S.drafts['hp-personal'] ?? ((S.hpPersonal || {}).text || '');
+  return `<div class="notes-wrap"><div class="notes-back" aria-hidden="true" data-back="hp-personal">${notesBack(val, notesHl('hp'))}</div>
+    <textarea id="hp-personal" class="lined" data-hpp="1">${esc(val)}</textarea></div>`;
+}
 function hpBulletin() {
   return `<section class="box shaded admin-notes hp-bulletin">
     ${adminHead('Bulletin', '<button class="add-plus small-plus" data-act="adminNoteAdd" title="New sticky note" aria-label="New sticky note">+</button>')}
@@ -371,7 +376,7 @@ function hpSavePersonal() {
 }
 function hpInput(t) {
   if (!t.dataset || !t.dataset.hpp) return false;
-  S.drafts['hp-personal'] = t.value;
+  S.drafts['hp-personal'] = t.value; syncBack(t); hlHide();
   clearTimeout(hpPersonalT); hpPersonalT = setTimeout(hpSavePersonal, 800);
   return true;
 }
@@ -421,7 +426,7 @@ async function hpAct(a, el = {}) {
     case 'hpPersonalLine': {
       const t = document.getElementById('hp-personal'); if (!t) return true;
       if (t.value && !/\n$/.test(t.value)) t.value += '\n';
-      S.drafts['hp-personal'] = t.value; hpSavePersonal(); t.focus(); t.setSelectionRange(t.value.length, t.value.length); t.scrollTop = t.scrollHeight; return true;
+      S.drafts['hp-personal'] = t.value; syncBack(t); hpSavePersonal(); t.focus(); t.setSelectionRange(t.value.length, t.value.length); t.scrollTop = t.scrollHeight; return true;
     }
     case 'hpTimeClose': S.hpTime = false; render(); return true;
     case 'hpTimeReload': { const f = document.getElementById('hpTimeFrame'); if (f) f.src = f.src; return true; }
