@@ -5073,12 +5073,12 @@ const CELL_EDITS = {
 const COPY_ICON = '<svg viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/></svg>';
 const copyLine = (text, what = '') => `<span class="copy-line"><span>${esc(text)}</span><button class="copy-btn" data-act="copyText" data-text="${esc(text)}" data-what="${esc(what)}" title="Copy${what ? ' ' + what.toLowerCase() : ''}" aria-label="Copy${what ? ' ' + what.toLowerCase() : ''}">${COPY_ICON}</button></span>`;
 // One roster box as a line you can change: a tick, a dropdown (the sheet's own choices), or the patient contact count.
-function ceLine(s, [L, label, kind], { bare = false } = {}) {
+function ceLine(s, [L, label, kind], { bare = false, short = false } = {}) {
   const c = cellsOf(s);
   if (L === 'qz:syl') return sylRow(s).replace('class="ce-row ce-tick ce-syl"', 'class="ce-row ce-tick ce-syl"'); // (one line; click: its review)
   if (kind === 'status') { // (followed, not ticked: the quiz score, their clinical site, their paperwork submission)
     const done = assignDone(s, L), e = L === 'qz:ride' ? gbEff(s.sid, 'ride') : null;
-    const txt = L === 'qz:ride' ? (e.v != null ? esc(gradeNum(e.v)) + '%' : 'Not taken') : L === RC.sched ? siteText(s) : L === 'qz:sheet' ? esc(sheetText(s))
+    const txt = L === 'qz:ride' ? (e.v != null ? esc(gradeNum(e.v)) + '%' : 'Not taken') : L === RC.sched ? siteText(s) : L === 'qz:sheet' ? (short && sheetAt(s) ? `<span title="Downloaded ${esc(new Date(sheetAt(s)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }))}">(${new Date(sheetAt(s)).getMonth() + 1}/${new Date(sheetAt(s)).getDate()})</span>` : esc(sheetText(s)))
       : L === 'mods12' ? mod12Done(s) + ' of ' + MOD12_KEYS.length + ' taken'
       : done ? '' : esc((s.contacts || 0) + ' of ' + CONTACTS_DONE + ' contacts'); // (paperwork: the check says it's in)
     return `<div class="ce-row ce-tick">${circle(done, 'disabled')}<span>${esc(label)}</span><span class="muted small ce-aside">${txt}</span></div>`;
@@ -5140,7 +5140,7 @@ function studentPageTop(s) {
       <section class="sp-card"><h3>Assignments <span class="muted small">${assignList().filter(([L]) => assignDone(s, L)).length} of ${assignList().length}</span></h3>
         ${(() => { let grp = ''; return assignList().map(r => (r[3] !== grp ? (grp = r[3], `<p class="mini-head ce-group">${esc(grp)}</p>`) : '')
           + (r[0] === RC.cpr ? ceLine(s, r).replace('</label>', ` <button class="cell-link ce-aside" data-act="cellEd" data-sid="${s.sid}" data-k="cpr" title="CPR class sign-up">${c[RC.cprSign] ? 'Class ' + esc(c[RC.cprSign]) : 'no class yet'}</button></label>`)
-          : ceLine(s, r))).join(''); })()}
+          : ceLine(s, r, { short: true }))).join(''); })()}
       </section>
       <div class="sp-col">
       <section class="sp-card sp-clin"><h3>Clinical overview</h3>
