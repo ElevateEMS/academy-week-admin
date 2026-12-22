@@ -1845,6 +1845,17 @@ function qzExtCard(s) {
         <button class="x" data-act="qzxDel" data-sid="${sid}" data-k="${k}" title="Remove this extension" aria-label="Remove this extension">×</button></li>`; }).join('')}</ul>` : ''}
     ${S.qzxEd === sid ? form : `<div class="qzx-row">${list.length ? '<span></span>' : '<span class="muted small">No extensions.</span>'}${form}</div>`}</section>`;
 }
+// Gradebook cell (Dec 21): this quiz / exam's deadline for this student, and extending it right there (the same
+// students/{sid}.qzExt as Coursework's Quiz & exam deadlines card, so a change in either shows in both).
+function gbDeadlineBox(sid, k) {
+  const x = ((S.studentsDoc[sid] || {}).qzExt || {})[k], dk = f => 'qzx-' + f + '-' + sid;
+  const now = x && x.due ? `Extended to <b>${esc(qzWhen(x.due))}</b> <span class="muted small">(was ${esc(qzWhen(x.was))}${x.by ? ' · ' + esc(x.by) : ''}${x.note ? ' · “' + esc(x.note) + '”' : ''})</span>
+      <button class="link" data-act="qzxDel" data-sid="${sid}" data-k="${k}">Remove extension</button>` : `Due <b>${esc(qzWhen(qzDueOf(k)))}</b>`;
+  return `<h3 class="gbd-h">Deadline</h3><p class="gbd-now">${now}</p>
+    <div class="qzx-form gbd-dl"><span class="qzx-when">${datePicker(dk('d'), { optional: true, empty: 'Pick a date', title: 'New deadline' })}<select class="tm-sel" data-draft="${dk('t')}" aria-label="New time">${timeOptions(S.drafts[dk('t')])}</select></span>
+      <input data-draft="${dk('n')}" value="${esc(S.drafts[dk('n')] || '')}" placeholder="Note (optional): why" autocomplete="off">
+      <span class="qzx-btns"><button class="btn small primary" data-act="gbxSave" data-sid="${sid}" data-k="${k}">Extend</button></span></div>`;
+}
 async function qzxSave(sid) {
   const dk = f => 'qzx-' + f + '-' + sid, k = S.drafts[dk('k')], day = S.drafts[dk('d')];
   if (!k || !isIsoDate(day)) { toast('Pick the quiz or exam and the new date.'); return; }
@@ -2037,6 +2048,28 @@ function logsAct(a, d) {
   return false;
 }
 // Student page → Logs tab: three sections (one at a time, remembered): Uploads & attestations · Activity · Sign-ins.
+// Per chapter: when the student first played its lecture / opened its PowerPoint / its study guide ({ '7': { Lecture: ms,
+// PowerPoint: ms, 'Study guide': ms, name } }). Logs → Activity and Coursework's Resources overview both use it.
+function logsFirstByCh(act) {
+  const first = {};
+  act.slice().reverse().forEach(x => { const m = String(x.detail).match(/^Ch (\d+)(?: · ([^·]+))?/); if (!m || !['Lecture', 'PowerPoint', 'Study guide'].includes(x.type)) return;
+    const c = first[m[1]] || (first[m[1]] = { name: (m[2] || '').trim() }); if (!c[x.type]) c[x.type] = x.at; if (!c.name && m[2]) c.name = m[2].trim(); });
+  return first;
+}
+// Coursework tab (Dec 21): a quick reference beside Assignments: each chapter's Lecture / PPT / Study Guide, ✓ = opened
+// (hover: the date). It fills the room left in the right column and scrolls inside itself (.sp-res); the Logs tab has the rest.
+function resOverviewCard(s) {
+  const D = logsLoad(false) || {}, e = String(s.email || '').trim().toLowerCase(), n = String(s.name || '').trim().toLowerCase();
+  const head = '<h3>Resources overview</h3>';
+  if (!D.assign) return `<section class="sp-card sp-res">${head}<p class="muted small">${D.err ? 'Couldn’t read the logs: ' + esc(D.err) : 'Reading the logs…'}</p></section>`;
+  const act = (D.activity || []).filter(x => (e && String(x.email).toLowerCase() === e) || String(x.name).toLowerCase() === n), first = logsFirstByCh(act);
+  const chs = Array.from({ length: 39 }, (_, i) => String(i + 1)), cols = [['Lecture', 'Lecture'], ['PowerPoint', 'PPT'], ['Study guide', 'Study Guide']];
+  const got = k => chs.filter(c => (first[c] || {})[k]).length;
+  const mark = ms => ms ? `<span class="lg-yes" title="${esc(logsWhen(ms))}">✓</span>` : '';
+  return `<section class="sp-card sp-res">${head}<p class="muted small sp-res-tot">${cols.map(([k, L]) => `${L} ${got(k)} of 39`).join(' · ')}</p>
+    <div class="sp-res-scroll"><table class="sp-res-t"><thead><tr><th>Ch</th>${cols.map(([, L]) => `<th>${L}</th>`).join('')}</tr></thead><tbody>${chs.map(c => { const x = first[c] || {};
+      return `<tr><td title="${esc(TB_TITLES[Number(c)] || x.name || '')}">${c}</td>${cols.map(([k]) => `<td>${mark(x[k])}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div></section>`;
+}
 function logsStudent(s) {
   const D = logsLoad(false) || {}, e = String(s.email || '').trim().toLowerCase(), n = String(s.name || '').trim().toLowerCase();
   const mine = x => (e && String(x.email).toLowerCase() === e) || String(x.name).toLowerCase() === n;
@@ -2063,8 +2096,7 @@ function logsStudent(s) {
   }
   else {
     // Per chapter: lecture played / PowerPoint / study guide (the first time), then their timeline (Type filter).
-    const first = {}; act.slice().reverse().forEach(x => { const m = String(x.detail).match(/^Ch (\d+)(?: · ([^·]+))?/); if (!m || !['Lecture', 'PowerPoint', 'Study guide'].includes(x.type)) return;
-      const c = first[m[1]] || (first[m[1]] = { name: (m[2] || '').trim() }); if (!c[x.type]) c[x.type] = x.at; if (!c.name && m[2]) c.name = m[2].trim(); });
+    const first = logsFirstByCh(act);
     const chs = Array.from({ length: 39 }, (_, i) => String(i + 1)), mark = ms => ms ? `<span class="lg-yes" title="${esc(logsWhen(ms))}">✓ ${esc(new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</span>` : '<span class="muted">–</span>';
     const t = S.logsSpType || '', list = act.filter(x => logsTypeOk(x, t));
     body = `<details class="lg-sum" open><summary>Resources by chapter</summary><table class="lg-t lg-ch"><colgroup><col><col style="width:110px"><col style="width:110px"><col style="width:110px"></colgroup>
@@ -2258,6 +2290,7 @@ function gbDetailModal() {
       <div class="gbd-form"><input id="${dk('v')}" data-draft="${dk('v')}" inputmode="decimal" placeholder="Grade (0–100)" value="${esc(S.drafts[dk('v')] ?? '')}">
         <input id="${dk('n')}" data-draft="${dk('n')}" placeholder="Why (required)" value="${esc(S.drafts[dk('n')] ?? '')}">
         <button class="btn small primary" data-act="gbOvrSave">Save</button>${e.ovr ? '<button class="link" data-act="gbOvrDel">Remove (go back to their best)</button>' : ''}</div>
+      ${QZ_KEYS.includes(c.k) ? gbDeadlineBox(c.sid, c.k) : ''}
       ${c.log && c.log.length ? `<h3 class="gbd-h">Changes</h3><ul class="gbd-log">${c.log.map(l => `<li>${esc(when(l.at))} · ${esc(l.by || '')}: ${l.kind === 'reopened' ? 'reopened it (1 more attempt)' : l.kind === 'credit' ? `gave credit on a question ${l.before == null ? '–' : gradeNum(l.before)} → ${l.after == null ? '–' : gradeNum(l.after)}` : /^retake/.test(l.kind) ? (l.kind === 'retake unlocked' ? 'allowed one retake' : l.kind === 'retake another try' ? 'allowed another try' : 'took the retake back') : `${l.kind === 'regrade' ? 'regraded after an answer fix' : l.kind === 'override removed' ? 'removed the change' : 'changed by hand'} ${l.before == null ? '–' : gradeNum(l.before)} → ${l.after == null ? '–' : gradeNum(l.after)}`}${l.note ? ` · “${esc(l.note)}”` : ''}</li>`).join('')}</ul>` : ''}
     </div>`;
   const ok = a && a.submittedAt ? Object.fromEntries((a.results || []).map(r => [r.id, r])) : {};
@@ -5112,8 +5145,8 @@ function studentPageTop(s) {
           <dt>Review</dt><dd>${pwRevLine(s)}</dd>
         </dl></section>
       ${prCard(s)}
-      ${qzExtCard(s)}</div>
-    </div>${svCard(s)}`;
+      ${resOverviewCard(s)}</div>
+    </div>${svCard(s)}${qzExtCard(s)}`; // (deadlines at the bottom, under Skills videos: Dec 21)
   }
   return tabs; // (Academy Week: its sections follow, in drawer())
 }
@@ -6545,6 +6578,7 @@ async function act(a, el = {}, e) {
       case 'qzxOpen': S.qzxEd = d.sid; render(); break;
       case 'qzxCancel': S.qzxEd = null; render(); break;
       case 'qzxSave': await qzxSave(d.sid); break;
+      case 'gbxSave': S.drafts['qzx-k-' + d.sid] = d.k; await qzxSave(d.sid); break; // (the Gradebook cell's Deadline: that quiz / exam)
       case 'qzxDel': await Store.set(P('students/' + d.sid), { qzExt: { [d.k]: null } }); render(); toast('Extension removed.'); break;
       case 'revReload': revLoad(true); render(); break;
       case 'revAttend': { // a past review session: Completed (ticks roster AE) / Didn't attend / Undo

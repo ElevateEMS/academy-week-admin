@@ -4117,7 +4117,18 @@ tr.gb-focus > th, tr.gb-focus > td { background: #fff4d6 !important; }
 }
 
 /* ---------- Student pop-up → Coursework (Dec 21): Clinical overview with Quiz & exam deadlines under it; NREMT Practice rows ---------- */
-.sp-col { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.sp-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+/* Resources overview (Coursework, Dec 21): takes the room left beside Assignments (never less than ~6 rows), scrolls inside */
+.sp-col > .sp-res { flex: 1 1 0; min-height: 260px; display: flex; flex-direction: column; margin: 0; }
+.sp-res h3 { margin-bottom: 2px; }
+.sp-res-tot { margin: 0 0 8px; }
+.sp-res-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; }
+.sp-res-t { width: 100%; border-collapse: collapse; font-size: 14px; }
+.sp-res-t th { position: sticky; top: 0; background: var(--paper); font-weight: 600; font-size: 12.5px; color: var(--taupe-dark); text-align: center; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.sp-res-t th:first-child, .sp-res-t td:first-child { text-align: left; width: 48px; padding-left: 12px; }
+.sp-res-t td { text-align: center; padding: 5px 8px; border-bottom: 1px solid var(--line); }
+.sp-res-t tr:last-child td { border-bottom: 0; }
+@media (max-width: 700px) { .sp-col > .sp-res { flex: none; } .sp-res-scroll { max-height: 320px; } }
 .sp-cards > .sp-col > .sp-clin { background: var(--blush-soft); border-color: var(--blush-line); }
 .sp-col .sp-card.sp-wide { margin: 0; }
 .sp-card .sp-kv.prc-kv { grid-template-columns: max-content minmax(0, 1fr); column-gap: 18px; }
@@ -4174,7 +4185,7 @@ tr.gb-focus > th, tr.gb-focus > td { background: #fff4d6 !important; }
 .pwr-left { padding-top: 8px; }
 
 /* ---------- Syllabus Quiz (Dec 21): its line in First Class Assignments / a student's Assignments (click: its review) ---------- */
-button.ce-row.ce-syl { width: 100%; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+button.ce-row.ce-syl { width: 100%; border: 0; background: none; padding: 7px 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 button.ce-row.ce-syl:hover > span { text-decoration: underline; }
 .tb-syl-tog { cursor: pointer; border: 0; font: inherit; }
 /* Dec 21: Delete (red) buttons readable: white text */
@@ -4280,3 +4291,6 @@ button.ce-row.ce-syl:hover > span { text-decoration: underline; }
   #print-root .pdf-print-page:last-child { break-after: auto; page-break-after: auto; }
   #print-root .pdf-print-page img { width: 100%; height: 100%; object-fit: contain; }
 }
+
+/* Gradebook cell's Deadline (Dec 21: gbDeadlineBox) */
+.gbd-dl { margin-top: 6px; }
