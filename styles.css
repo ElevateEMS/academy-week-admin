@@ -4199,6 +4199,10 @@ button.ce-row.ce-syl:hover > span { text-decoration: underline; }
 .hp-tile-name { font-family: var(--serif); font-weight: 600; font-size: 18px; line-height: 1.1; text-align: center; }
 .hp-thread-box, .hp-personal { display: flex; flex-direction: column; }
 .hp-personal > .notes-wrap { flex: 1; }
+.hp-note-add textarea { width: 100%; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; padding: 6px 2px; outline: none;
+  resize: none; overflow-y: auto; min-height: 0; max-height: 240px; line-height: 1.4; font: inherit; box-shadow: none; }
+.hp-note-add textarea:focus { border-bottom-color: var(--taupe-dark); }
+.hp-note-add textarea::placeholder { color: var(--muted); font-style: italic; }
 .hp-thread { list-style: none; margin: 4px 0 0; padding: 0; }
 .hp-msg { padding: 8px 2px 7px; border-bottom: 1px solid var(--line-soft); }
 .hp-msg:last-child { border-bottom: 0; }

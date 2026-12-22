@@ -147,7 +147,8 @@ function hpTodoCard(email, list, side) {
 // Notes from Bella (their page) / Notes with them (Bella's pop-up): the same notes, newest first.
 function hpThread(email, list, mine, seen) {
   const sorted = [...list].sort((a, b) => (b.at || 0) - (a.at || 0)), k = 'hpNote-' + email;
-  return `<div class="add-row hp-note-add"><input id="hpNoteIn-${mine}" data-draft="${esc(k)}" data-hpnote="${esc(email)}" placeholder="Write a note, then Enter" value="${esc(S.drafts[k] || '')}" autocomplete="off"></div>
+  // Enter sends; Shift+Enter (or pasting) keeps more than one line. The box grows with what's in it (styles.css caps it).
+  return `<div class="add-row hp-note-add"><textarea id="hpNoteIn-${mine}" rows="1" data-grow data-draft="${esc(k)}" data-hpnote="${esc(email)}" placeholder="Write a note, then Enter (Shift+Enter for a new line)">${esc(S.drafts[k] || '')}</textarea></div>
     <ul class="hp-thread">${sorted.map(n => `<li class="hp-msg ${n.by === mine ? 'mine' : 'theirs'}${n.by !== mine && (n.at || 0) > seen ? ' new' : ''}">
       <div class="hp-msg-txt">${esc(n.text)}</div>
       <div class="hp-msg-meta">${esc(n.name || '')} · ${hpWhen(n.at)}${n.by === mine ? ` <button class="x hp-msg-x" data-act="hpNoteDel" data-email="${esc(email)}" data-id="${n.id}" aria-label="Delete note">×</button>` : ''}</div></li>`).join('')
@@ -336,7 +337,7 @@ function hpInput(t) {
 document.addEventListener('focusout', e => { if (e.target.dataset && e.target.dataset.hpp && !S.rendering) hpSavePersonal(); });
 document.addEventListener('keydown', e => {
   const t = e.target;
-  if (e.key === 'Enter' && t.dataset && t.dataset.hpnote) { e.preventDefault(); act('hpNoteSend', t); return; }
+  if (e.key === 'Enter' && !e.shiftKey && t.dataset && t.dataset.hpnote) { e.preventDefault(); act('hpNoteSend', t); return; }
   if (e.key === 'Enter' && t.dataset && t.dataset.hptodo) { e.preventDefault(); act('hpTodoAdd', t); return; }
   if (e.key === 'Escape') { // (the top pop-up first)
     const close = S.hpScen ? 'hpScenClose' : S.hpTime ? 'hpTimeClose' : S.hpBin ? 'hpBinClose' : S.hpEd ? 'hpClose' : '';
@@ -370,8 +371,8 @@ async function hpAct(a, el = {}) {
       await Store.set('helpers/' + d.email + '/todos/' + d.id, t.done ? { done: false, doneAt: null } : { done: true, doneAt: Date.now() }); return true;
     }
     case 'hpNoteSend': {
-      const k = 'hpNote-' + d.hpnote, text = String(S.drafts[k] || el.value || '').trim(); if (!text) return true;
-      delete S.drafts[k]; el.value = '';
+      const k = 'hpNote-' + d.hpnote, text = String(S.drafts[k] || el.value || '').replace(/\s+$/, '').replace(/^\s*\n/, ''); if (!text.trim()) return true;
+      delete S.drafts[k]; el.value = ''; el.style.height = '';
       await Store.add('helpers/' + d.hpnote + '/notes', amHelper() ? { text, by: 'helper', name: hpFirst(S.helper.name), at: Date.now() } : { text, by: 'staff', name: meName(), at: Date.now() });
       if (!amHelper()) Store.quiet.set('helpers/' + d.hpnote, { staffSeen: Date.now() }).catch(() => {});
       return true;
