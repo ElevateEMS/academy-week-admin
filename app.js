@@ -1013,7 +1013,7 @@ function shell() {
     <div class="page-title">${pageTitle()}</div>
     <nav class="icons">
       ${amHelper() ? (aw ? icon('schedule', 'Schedule') + icon('day', 'Day') + icon('week', 'The Week') : '') // (a helper: no Links, Time, Test Bank or Staff; Timesheets by the gear)
-        + (hOn('timesheets') ? `<button class="icon-btn hp-time-btn" data-act="hpTimeOpen" title="Timesheets" aria-label="Timesheets">${HP_ICONS.clock}</button>` : '')
+        + (hOn('timesheets') ? `<button class="icon-btn named hp-time-btn ${S.hpTime ? 'on' : ''}" data-act="hpTimeOpen" title="Timesheets: your own, the same as the Staff Portal">${HP_ICONS.clock}<span>Timesheets</span></button>` : '')
         : (S.view === 'admin' ? adminHeaderLinks() : S.view === 'staff' ? staffTabs() : (aw ? icon('schedule', 'Schedule') + icon('day', 'Day') + icon('week', 'The Week') : ''))
         // Admin, Staff and Test Bank pages: Time (timeclock.js), Test Bank and Staff. (A cohort's pages: Students is in the
         // middle switch; Time shows there only while your timer runs.)
