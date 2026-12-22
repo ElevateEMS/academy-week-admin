@@ -404,7 +404,7 @@ function sampleSheets() {
     async shirtSheet(key) {
       const r = (printed, size, street, unit, city, state, zip, shipped = false, note = '') =>
         ({ row: 0, full: '', printed, email: slug(printed).replace(/-/g, '.') + '@example.com', size, street, unit, city, state, zip, shipped, note });
-      return wait({ name: key + ' Ride Along Agreements - Shirt Info', url: 'https://docs.google.com/spreadsheets/', rows: [
+      return wait({ name: key + ' Clinical Agreements - Shirt Info', url: 'https://docs.google.com/spreadsheets/', rows: [
         r('Jordan Lee', 'M', '12 oak st', '', 'richmond', 'Virginia', '23220'),
         r('Sam Rivera', 'L', '400 Pine Ave', '110', 'Randolph', 'NJ', '7869', false, '2 shirts'),
         r('Alex Kim', 'S', '9 Elm Ct', '(already have one)', 'Chester', 'VA', '23831', false, 'Doesn’t need'),

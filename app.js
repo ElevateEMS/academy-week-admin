@@ -3670,7 +3670,7 @@ function newCohortModal() {
       <label class="field">Type it the way you would in the config sheet
         <input id="newCohortIn" data-draft="newCohort" data-add="newcohort" placeholder="e.g. Spring 2026" value="${esc(S.drafts.newCohort || '')}" ${nc.busy ? 'disabled' : ''} autocomplete="off"></label>
       ${nc.info ? `<div class="cf-info-pop">
-        <p>This adds it to the config sheet, and the Student Hub makes its folder, Ride Along Agreements, Clinical Tracking and Student Roster sheets, the same as typing it into the sheet yourself (which still works too). It starts as <b>Upcoming</b>, so students can’t log in until you make it Active.</p>
+        <p>This adds it to the config sheet, and the Student Hub makes its folder, Clinical Agreements, Clinical Tracking and Student Roster sheets, the same as typing it into the sheet yourself (which still works too). It starts as <b>Upcoming</b>, so students can’t log in until you make it Active.</p>
         <p>Course details are optional. They go into the new cohort’s sheet, and you can fill them in later on the Course page.</p></div>` : ''}
       <p class="muted small cf-note">Season and Year set the pricing, the late-enrollment wording and the order. The display name is what students and partners see (you can change it later).</p>
       ${nameFields('nc-', nc)}

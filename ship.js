@@ -1,5 +1,5 @@
 /* Shipping file (Course To-Do → "Ship student shirts" → Shipping file): a Pirate Ship import file made
-   from the cohort's "<cohort> Ride Along Agreements - Shirt Info" sheet (read through the Apps Script's
+   from the cohort's "<cohort> Clinical Agreements - Shirt Info" sheet (read through the Apps Script's
    shirtSheet; nothing is written back — you tick Shipped yourself after the UPS drop-off).
    Cleaned up for Pirate Ship: headers in row 1, Printed Name, 2-letter states, ZIPs keep their leading 0,
    the shirt size (and "x2") as the Rubber Stamp, the bubble mailer's weight and size on every row.
