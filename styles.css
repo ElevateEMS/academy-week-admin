@@ -4316,3 +4316,10 @@ button.ce-row.ce-syl:hover > span { text-decoration: underline; }
 /* Setup Checklist (Dec 22): a row with a button and a due chip puts them on a line under the words, lined up with the text */
 .checks li.ck-two > label { flex: 1 1 100%; }
 .checks li.ck-two .ck-acts { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; margin-left: 27px; }
+
+/* Course details (Dec 22): VAOEMS course # + PIN side by side (equal widths), a second row for a second course #; review
+   sessions' add button is just the calendar + a plus, the dates beside it */
+.cf-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.cf-row.cf-row2 { margin-top: -2px; }
+.date-btn.dp-add { width: auto; padding: 0 12px; gap: 4px; }
+.date-btn.dp-add b { font-size: 16px; font-weight: 600; line-height: 1; color: var(--taupe-dark); }

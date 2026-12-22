@@ -1634,7 +1634,7 @@ function infoBox() {
   return `<div class="info-rows">
     ${row('Season', esc(seasonText()))}
     ${row('Students', `<button class="cell-link info-go" data-act="view" data-v="students" title="Open the Students page">${list.length} enrolled${paused ? ` · ${paused} limited` : ''}${dropped ? ` · ${dropped} dropped` : ''}</button>`)}
-    ${row(ph('VAOEMS Course No.', 'VAOEMS No.'), i.courseNos ? esc(courseNoText(i.courseNos)) : tbd)}
+    ${row(ph('VAOEMS Course No.', 'VAOEMS No.'), i.courseNos ? courseNoPinText(i.courseNos, S.cohortKey) : tbd)}
     ${row('Orientation', isIsoDate(i.firstDay) ? ph(date(i.firstDay) + ' · ' + esc(x.orientTime), esc(revDay(i.firstDay)) + (x.orientTime ? ' · ' + esc(shortT(x.orientTime)) : '')) : date(i.firstDay))}
     ${row('Review sessions', rev.length ? (() => { // one tap (icon or words) opens the pop-up; it lists every date
       const nd = `${rev.length} date${rev.length === 1 ? '' : 's'}`, w = revWaiting();
@@ -3239,7 +3239,7 @@ function datePicker(key, { optional = false, empty = 'Not set', title = '' } = {
         ${S.datePick.years ? dpMonths(first) : `<div class="dp-grid">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(x => `<i>${x}</i>`).join('')}${cells.join('')}</div>`}
         <div class="dp-multi-foot"><span class="muted small">${n} date${n === 1 ? '' : 's'} picked</span><button type="button" class="btn primary small" data-act="dpDone">Done</button></div>
       </div>`;
-      return `<span class="dp"><button type="button" class="date-btn empty ${open ? 'on' : ''}" data-act="dpOpen" data-k="${key}">${CAL_ICON}<span>${n ? 'Add or remove dates' : empty}</span></button>${cal}</span>`;
+      return `<span class="dp"><button type="button" class="date-btn empty dp-add ${open ? 'on' : ''}" data-act="dpOpen" data-k="${key}" title="Add or remove dates" aria-label="Add or remove dates">${CAL_ICON}<b>+</b></button>${cal}</span>`;
     }
     cal = `<div class="dp-pop ${title ? 'dp-center' : ''}">${title ? `<p class="dp-title">${esc(title)}</p>` : ''}
       ${dpHead(first)}
@@ -3250,7 +3250,7 @@ function datePicker(key, { optional = false, empty = 'Not set', title = '' } = {
   }
   if (multi) {
     const n = multi.reviews.length;
-    return `<span class="dp"><button type="button" class="date-btn empty" data-act="dpOpen" data-k="${key}">${CAL_ICON}<span>${n ? 'Add or remove dates' : empty}</span></button></span>`;
+    return `<span class="dp"><button type="button" class="date-btn empty dp-add" data-act="dpOpen" data-k="${key}" title="Add or remove dates" aria-label="Add or remove dates">${CAL_ICON}<b>+</b></button></span>`;
   }
   return `<span class="dp"><button type="button" class="date-btn ${open ? 'on' : ''} ${value ? '' : 'empty'}" data-act="dpOpen" data-k="${key}">${CAL_ICON}<span>${label}</span></button>${cal}</span>`;
 }
@@ -3646,7 +3646,7 @@ function nameFields(prefix, form) {
   return `<div class="course-fields">
     <div class="cf-row"><span>Season</span><div class="cf-date-time"><select id="${prefix}season" data-draft="${prefix}season" ${dis}>${prefix === 'nc-' ? '<option value="">From the name</option>' : ''}${COHORT_SEASONS.map(x => `<option ${S.drafts[prefix + 'season'] === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
       <input id="${prefix}year" class="cf-time" data-draft="${prefix}year" value="${v('year')}" placeholder="Year" inputmode="numeric" maxlength="4" aria-label="Year" autocomplete="off" ${dis}></div></div>
-    <div class="cf-row"><span>Display name</span><input id="${prefix}display" data-draft="${prefix}display" value="${v('display')}" placeholder="${prefix === 'nc-' ? 'Same as the name' : esc(cname())}" autocomplete="off" ${dis}></div>
+    <div class="cf-row"><span>Display name</span><input id="${prefix}display" data-draft="${prefix}display" value="${v('display')}" placeholder="Optional: only for a custom cohort name" autocomplete="off" ${dis}></div>
   </div>`;
 }
 // (season '' = "From the name": New Cohort guesses it when you create it)
@@ -3659,6 +3659,23 @@ const nameValues = prefix => ({ season: COHORT_SEASONS.includes(S.drafts[prefix 
 // Kept as plain numbers in the sheet; shown with a # in front of each: "#242999 / #8375636".
 const plainCourseNos = v => String(v || '').split('/').map(x => x.replace(/#/g, '').trim()).filter(Boolean).join(' / ');
 const courseNoText = v => plainCourseNos(v).split(' / ').filter(Boolean).map(x => '#' + x).join(' / ');
+// VAOEMS PINs (Dec 22): one per course #, for Bella and Nick only. Kept in vaoemsPins/{cohort} (the database's
+// staff-only default: no helper, student or partner rule reaches it), never in the sheet, exports, emails or the portal.
+const pinsOf = key => ((S.pins || {})[key]) || null;
+async function pinsLoad(key) {
+  if (!key || amHelper()) return {};
+  S.pins = S.pins || {};
+  if (S.pins[key]) return S.pins[key];
+  try { S.pins[key] = (await Store.get('vaoemsPins/' + key)) || {}; } catch { S.pins[key] = {}; }
+  return S.pins[key];
+}
+const pinValues = prefix => ({ pin1: String(S.drafts[prefix + 'pin1'] || '').trim(), pin2: String(S.drafts[prefix + 'pin2'] || '').trim() });
+// Course Details: "#01056 · PIN 4821 / #01057 · PIN 1190" (one line).
+function courseNoPinText(v, key) {
+  const p = pinsOf(key);
+  if (p === null && !amHelper()) pinsLoad(key).then(() => render());
+  return plainCourseNos(v).split(' / ').filter(Boolean).map((x, i) => { const pin = p && p['pin' + (i + 1)]; return '#' + esc(x) + (pin ? ' · PIN ' + esc(pin) : ''); }).join(' / ');
+}
 const COURSE_FIELDS = [['firstDay', 'Orientation', 'date'], ['cpr', 'Full CPR course', 'date'], ['academyStart', 'Academy Week start', 'date'],
   ['jbl', 'JBL course code', 'text'], ['meet', 'Google Meet link', 'text'], ['courseNos', 'VAOEMS Course No.', 'text']];
 function courseFields(prefix, form) {
@@ -3672,8 +3689,10 @@ function courseFields(prefix, form) {
       ? `<div class="cf-date-time">${datePicker(prefix + k, { optional: true, title: label })}</div>`
       : `<input id="${prefix + k}" data-draft="${prefix + k}" value="${esc(S.drafts[prefix + k] || '')}" placeholder="${k === 'meet' ? 'meet.google.com/…' : k === 'courseNos' ? 'e.g. 242999 (late one: 242999 / 8375636)' : ''}" autocomplete="off" ${dis}>`}</div>`;
   const one = k => field(COURSE_FIELDS.find(([x]) => x === k));
+  const inp = (k, ph) => `<input id="${prefix + k}" data-draft="${prefix + k}" value="${esc(S.drafts[prefix + k] || '')}" placeholder="${ph}" autocomplete="off" ${dis}>`;
   return `<div class="course-fields">
-    ${one('courseNos')}
+    <div class="cf-row"><span>VAOEMS Course No.</span><div class="cf-pair">${inp('courseNo1', 'Course No.')}${inp('pin1', 'PIN')}</div></div>
+    <div class="cf-row cf-row2"><span></span><div class="cf-pair">${inp('courseNo2', 'If applicable')}${inp('pin2', 'PIN')}</div></div>
     ${one('firstDay')}
     <div class="cf-row cf-top"><span>Review sessions</span><div class="rev-dates">
       ${datePicker(prefix + 'rev-new', { optional: true, empty: '+ add a date' })}
@@ -3689,11 +3708,12 @@ const courseForm = prefix => prefix === 'ie-' ? S.infoEdit : S.newCohort;
 function courseValues(prefix) {
   const out = {};
   COURSE_FIELDS.forEach(([k]) => { out[k] = String(S.drafts[prefix + k] || '').trim(); });
-  out.courseNos = plainCourseNos(out.courseNos); // (a typed # isn't saved: the sheet keeps the plain number)
+  // (Dec 22: two boxes, the course # and a second one if the state assigns it; the sheet keeps "first / second", plain numbers)
+  out.courseNos = plainCourseNos(['courseNo1', 'courseNo2'].map(k => String(S.drafts[prefix + k] || '').trim()).filter(Boolean).join(' / '));
   out.reviews = [...courseForm(prefix).reviews];
   return out;
 }
-const clearCourseDrafts = prefix => { COURSE_FIELDS.forEach(([k]) => delete S.drafts[prefix + k]); EXTRA_KEYS.forEach(k => delete S.drafts[prefix + k]);
+const clearCourseDrafts = prefix => { COURSE_FIELDS.forEach(([k]) => delete S.drafts[prefix + k]); ['courseNo1', 'courseNo2', 'pin1', 'pin2'].forEach(k => delete S.drafts[prefix + k]); EXTRA_KEYS.forEach(k => delete S.drafts[prefix + k]);
   ['season', 'year', 'display'].forEach(k => delete S.drafts[prefix + k]); };
 const fillExtraDrafts = (prefix, doc) => { const x = courseExtra(doc); EXTRA_KEYS.forEach(k => { S.drafts[prefix + k] = x[k] || ''; }); };
 // What's typed in the four app-kept boxes (a cleared orientation time goes back to 11:00 AM).
@@ -6589,6 +6609,7 @@ async function act(a, el = {}, e) {
         }
         try { await Store.set('cohorts/' + key, { details: extras }); } catch (err) { infoErr = infoErr || err.message; }
         try { await Store.set('meta/cohorts', { [key]: names }); } catch (err) { infoErr = infoErr || err.message; }
+        { const pins = pinValues('nc-'); if (pins.pin1 || pins.pin2) try { await Store.set('vaoemsPins/' + key, pins); } catch (err) { infoErr = infoErr || err.message; } }
         if (names.display && names.display !== key) Sheets.renameFolder(key, names.display).catch(() => {}); // (the folder is made with the name)
         delete S.drafts.newCohort; clearCourseDrafts('nc-'); S.newCohort = null;
         try { S.cohorts = await Sheets.listCohorts(); } catch {}
@@ -6806,6 +6827,8 @@ async function act(a, el = {}, e) {
         const i = cohortInfo(), orig = {};
         COURSE_FIELDS.forEach(([k, , type]) => { const v = String(i[k] || ''); orig[k] = type === 'date' ? (isIsoDate(v) ? v : '') : v; S.drafts['ie-' + k] = orig[k]; });
         orig.reviews = (i.reviews || []).filter(isIsoDate);
+        { const [n1, n2] = plainCourseNos(orig.courseNos).split(' / '); S.drafts['ie-courseNo1'] = n1 || ''; S.drafts['ie-courseNo2'] = n2 || '';
+          const pn = await pinsLoad(S.cohortKey); S.drafts['ie-pin1'] = pn.pin1 || ''; S.drafts['ie-pin2'] = pn.pin2 || ''; orig.pins = pinValues('ie-'); }
         fillExtraDrafts('ie-'); orig.extras = extraValues('ie-');
         { const meta = cohortMeta(S.cohortKey), g = guessSeason(S.cohortKey);
           S.drafts['ie-season'] = meta.season || g.season; S.drafts['ie-year'] = String(meta.year || g.year || ''); S.drafts['ie-display'] = meta.display || '';
@@ -6818,7 +6841,7 @@ async function act(a, el = {}, e) {
         setTimeout(() => { const el = document.getElementById('ie-jbl'); if (el) el.focus(); }, 30); break;
       case 'courseNoOpen': // Setup Checklist → "Enter Course No.": Course Details with the course # box ready to type in
         await act('infoEditOpen');
-        setTimeout(() => { const el = document.getElementById('ie-courseNos'); if (el) el.focus(); }, 30); break;
+        setTimeout(() => { const el = document.getElementById('ie-courseNo1'); if (el) el.focus(); }, 30); break;
       case 'infoEditClose': if (S.infoEdit && S.infoEdit.busy) return; S.infoEdit = null; clearCourseDrafts('ie-'); render(); break;
       case 'infoEditSave': {
         const f = S.infoEdit; if (!f || f.busy) return;
@@ -6833,6 +6856,10 @@ async function act(a, el = {}, e) {
           // A new display name renames the cohort's Drive folder too (its files keep their names: the scripts look for those).
           if (names.display !== f.orig.names.display) Sheets.renameFolder(S.cohortKey, names.display || S.cohortKey)
             .catch(err => toast('Saved, but the Drive folder wasn’t renamed: ' + err.message));
+        }
+        const pins = pinValues('ie-');
+        if (JSON.stringify(pins) !== JSON.stringify(f.orig.pins || {})) {
+          try { await Store.set('vaoemsPins/' + S.cohortKey, pins); S.pins = S.pins || {}; S.pins[S.cohortKey] = pins; } catch (err) { f.err = err.message; render(); return; }
         }
         if (!Object.keys(changed).length && !extrasChanged) { S.infoEdit = null; clearCourseDrafts('ie-'); render(); return; }
         f.busy = true; f.err = ''; render();
