@@ -2783,8 +2783,11 @@ function setupList() {
       if (t.heading) return `<li class="sec-head" draggable="true" data-drag="item" data-id="${t.id}">${hlTxt('todo', t.id, t.text, t.hl)}<button class="x" data-act="delTodo" data-id="${t.id}" aria-label="Delete">×</button></li>`;
       const auto = setupAuto(t.text), done = auto.done === true || t.done;
       const box = auto.done === true ? circle(true, 'disabled title="Checked automatically from the Google Sheet"') : circle(done, `data-act="todo" data-id="${t.id}"`);
-      return `<li class="${done ? 'done' : ''}" draggable="true" data-drag="item" data-id="${t.id}">
-        <label>${box}<span>${hlTxt('todo', t.id, t.text, t.hl)}${reviewBtn(t)}${howtoBtn(t.text)}${auto.note}</span></label>${auto.btn}${S.sheet.folderUrl ? setupDocBtn(t.text) : ''}${(() => { const fd = !done && activeFlipDue(t); return fd ? activeFlipChip(fd, done) : dueBits('setup', t, done); })()}
+      // A button and a due chip both (e.g. Make Active · due Jan 8): they go on their own line under the words (Dec 22).
+      const fd = !done && activeFlipDue(t), chip = fd ? activeFlipChip(fd, done) : dueBits('setup', t, done), two = !!auto.btn && /due-chip/.test(chip);
+      const acts = `${auto.btn}${S.sheet.folderUrl ? setupDocBtn(t.text) : ''}${chip}`;
+      return `<li class="${done ? 'done' : ''} ${two ? 'ck-two' : ''}" draggable="true" data-drag="item" data-id="${t.id}">
+        <label>${box}<span>${hlTxt('todo', t.id, t.text, t.hl)}${reviewBtn(t)}${howtoBtn(t.text)}${auto.note}</span></label>${two ? `<span class="ck-acts">${acts}</span>` : acts}
         <button class="x" data-act="delTodo" data-id="${t.id}" aria-label="Delete">×</button></li>`;
     }).join('') || '<li class="empty">Nothing yet.</li>'}
   </ul>`;

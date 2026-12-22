@@ -88,7 +88,9 @@ function activeFlipChip(due, done) {
   const label = days === 0 ? 'due today' : days === 1 ? 'due tomorrow' : 'due ' + dueDay(due);
   return `<span class="due-chip ${!done && days <= 2 ? 'soon' : ''} ${!done && days < 0 ? 'late' : ''}" title="The day before orientation (automatic)"><span class="due-txt">${label}</span></span>`;
 }
-const dueDay = iso => { const d = parseIso(iso); return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }); };
+// "Jan 8": the year only when it's more than ~11 months out or 2+ months past (Dec 22: "due Jan 8" in late December).
+const dueDay = iso => { const d = parseIso(iso), away = (d - parseIso(todayIso())) / 864e5;
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(away > 330 || away < -60 ? { year: 'numeric' } : {}) }); };
 
 function dueItem(kind, id) { return (kind === 'admin' ? S.adminTodos : kind === 'upd' ? S.updates : kind === 'prev' ? S.prevTodos : kind === 'anext' ? S.adminNext || [] : S.todos).find(x => x.id === id); }
 function dueModal() {
