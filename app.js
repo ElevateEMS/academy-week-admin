@@ -1103,7 +1103,7 @@ function shell() {
 }
 
 function pageTitle() {
-  if (S.view === 'admin') return amHelper() ? `<h1>Hi, ${esc(hpFirst(S.helper && S.helper.name) || 'there')}</h1>` : '<h1>Elevate EMS Admin</h1>'; // (one line: keeps the header short)
+  if (S.view === 'admin') return amHelper() ? `<h1>Welcome, ${esc(hpFirst(S.helper && S.helper.name) || 'back')}</h1>` : '<h1>Elevate EMS Admin</h1>'; // (one line: keeps the header short)
   if (S.view === 'staff') return staffTitle();
   if (S.view === 'testbank') return testBankTitle();
   if (S.view === 'settings') return `<h1>Settings</h1><p>${amHelper() ? 'Just for you' : 'Shared by you and Nick'}</p>`;
