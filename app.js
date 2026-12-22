@@ -2197,8 +2197,8 @@ function gbModal() {
     return `<tr id="gb-row-${s.sid}" class="${S.gb.focus === s.sid ? 'gb-focus' : ''}"><th class="gb-name"><button class="link" data-act="gbRep" data-sid="${s.sid}" title="Grade report (print or save as PDF)">${esc(s.name)}</button></th>
       <td class="gb-sum ${done ? (pass ? 'pass' : 'fail') : ''}"><b>${num(course)}</b></td><td class="gb-sum"><button class="gb-fin" data-act="cellEd" data-sid="${s.sid}" data-k="final" title="Type the final exam (and retake)">${num(gr.counted)}</button></td>
       <td class="gb-sum gb-last" title="Quizzes ${num(g.quizAvg)} · Exams ${num(g.examAvg)}">${num(gr.coursework)}${g.missed ? `<em class="gb-miss" title="${g.missed} closed without being taken (0)">${g.missed} missed</em>` : ''}</td>
-      ${gbCell(s, 'syl')}${[1, 2, 3, 4, 5].map(m => gbCell(s, 'exam-' + m)).join('')}
-      ${gbCell(s, 'pharm')}${gbCell(s, 'ride')}${chs.map(k => gbCell(s, k)).join('')}</tr>`;
+      ${[1, 2, 3, 4, 5].map(m => gbCell(s, 'exam-' + m)).join('')}
+      ${gbCell(s, 'syl')}${gbCell(s, 'pharm')}${gbCell(s, 'ride')}${chs.map(k => gbCell(s, k)).join('')}</tr>`;
   }).join('');
   return `<div class="overlay" data-act="gbClose"><div class="modal gb-modal" data-stop>
     <div class="modal-head"><h2>Gradebook <span class="muted small">${esc(cname(S.cohortKey))}</span></h2>
@@ -2208,7 +2208,7 @@ function gbModal() {
       <button class="x big" data-act="gbClose" aria-label="Close">×</button></div>
     <div class="modal-body">
       <div class="gb-wrap" data-keep-scroll="gb"><table class="gb"><thead><tr><th class="gb-name">Student</th><th>Course</th><th>Final</th><th class="gb-last">Pre-final</th>
-        ${gbTh('syl', 'Syl-<br>labus')}${[1, 2, 3, 4, 5].map(m => gbTh('exam-' + m, `M${m}<br>Exam`)).join('')}${gbTh('pharm', 'Pharm')}${gbTh('ride', 'Clin.<br>Ready')}${chs.map(k => gbTh(k, `Ch<br>${Number(k)}`)).join('')}</tr></thead>
+        ${[1, 2, 3, 4, 5].map(m => gbTh('exam-' + m, `M${m}<br>Exam`)).join('')}${gbTh('syl', 'Syl-<br>labus')}${gbTh('pharm', 'Pharm')}${gbTh('ride', 'Clin.<br>Ready')}${chs.map(k => gbTh(k, `Ch<br>${Number(k)}`)).join('')}</tr></thead>
         <tbody>${rows || '<tr><td colspan="50" class="muted">No students yet.</td></tr>'}</tbody></table></div>
     </div></div></div>`;
 }
