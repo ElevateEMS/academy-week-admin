@@ -4176,3 +4176,5 @@ tr.gb-focus > th, tr.gb-focus > td { background: #fff4d6 !important; }
 button.ce-row.ce-syl { width: 100%; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 button.ce-row.ce-syl:hover > span { text-decoration: underline; }
 .tb-syl-tog { cursor: pointer; border: 0; font: inherit; }
+/* Dec 21: Delete (red) buttons readable: white text */
+.btn.primary.danger, .tb-ask .btn.primary.danger { color: #fff; }

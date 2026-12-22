@@ -65,10 +65,9 @@ function tbImgs(html) {
 }
 
 /* ---------- Syllabus Quiz (Dec 21): tbChapters/syl + tbSets/syl ----------
-   The set: { kind: quiz, title, qids (every question), always: [qid…] (on every attempt), size: 20, pass: 100, tries: 2,
-   counts: false (not in the grade), intro }. Each attempt = every "always" question + random others up to 20. The starter
-   questions below are added once with "Add the starter questions" (Bella's 16 always included; 16 more in the pool). */
-const SYL_SIZE = 20;
+   The set: { kind: quiz, title, qids (the quiz: the same for every student, picked like a chapter quiz), pass: 100,
+   tries: 2, counts: false (not in the grade), intro }. The chapter's other questions are spares to swap in. The starter
+   questions below are added once with "Add the starter questions" (Bella's 16 on the quiz, 16 more as spares). */
 const SYL_INTRO = 'You must score 100% to pass, and you have 2 attempts. This quiz, along with your other first-day requirements, must be completed on Day 1 to continue in the course. Use the Syllabus button to look things up as you go.';
 const SYL_SEED = [
   // Bella's (always on the quiz)
@@ -120,16 +119,18 @@ async function tbSylSeed() {
   });
   try {
     await Store.set('tbChapters/syl', { title: 'Syllabus', q });
-    await Store.set('tbSets/syl', { kind: 'quiz', title: 'Syllabus Quiz', qids, always, size: SYL_SIZE, pass: 100, tries: 2, counts: false, intro: SYL_INTRO });
-    toast('Added ' + qids.length + ' Syllabus questions (' + always.length + ' always on the quiz).');
+    await Store.set('tbSets/syl', { kind: 'quiz', title: 'Syllabus Quiz', qids: always, pass: 100, tries: 2, counts: false, intro: SYL_INTRO });
+    toast('Added ' + qids.length + ' Syllabus questions (' + always.length + ' on the quiz).');
   } catch (e) { toast('Couldn’t add them: ' + e.message); }
   t.sylSeeding = false; render();
 }
-// One question: on every attempt (Always) or in the pool.
-async function tbSylAlways(qid, on) {
-  const set = tbQuizSet('syl'); if (!set) return;
-  const always = new Set(set.always || []); on ? always.add(qid) : always.delete(qid);
-  await Store.set('tbSets/syl', { always: [...always] });
+// (Dec 21: the quiz is now the questions picked for it, the same for everyone. A set from the first version, every
+// question + an "always" list, becomes just those.)
+function tbSylFix() {
+  const set = tbQuizSet('syl');
+  if (!set || !Array.isArray(set.always) || tb().sylFixing) return;
+  tb().sylFixing = true;
+  Store.set('tbSets/syl', { qids: set.always.filter(id => tbQ(id) && !tbQ(id).deleted), always: null, size: null }).finally(() => { tb().sylFixing = false; });
 }
 
 /* ---------- The page ---------- */
@@ -195,10 +196,11 @@ function tbSide() {
 }
 function tbMain() {
   const t = tb(), cid = t.ch, ch = t.chapters[cid] || {}, q = ch.q || {}, set = tbQuizSet(cid), other = !/^\d+$/.test(cid);
+  if (cid === 'syl') tbSylFix();
   if (cid === 'syl' && !Object.keys(q).length) return `<div class="tb-head">${tbPhonePrac()}<div class="tb-ph-row on-phone-flex">${tbPhonePick()}</div><div class="off-phone"><h2>Syllabus</h2></div></div>
-    <p>The Syllabus Quiz: 20 questions, 100% to pass, 2 attempts (classes starting in 2027 or later). Start with the questions drafted from the Spring 2027 syllabus: 16 always on the quiz and 16 more in the pool. You can edit, add, or remove any of them after.</p>
+    <p>The Syllabus Quiz: 100% to pass, 2 attempts, the same questions for every student (classes starting in 2027 or later). Start with the questions drafted from the Spring 2027 syllabus: your 16 go on the quiz and 16 more wait in the Test Bank to add or swap in. You can edit, add, or remove any of them after.</p>
     <button class="btn primary" data-act="tbSylSeed" ${t.sylSeeding ? 'disabled' : ''}>${t.sylSeeding ? 'Adding…' : 'Add the starter questions (32)'}</button>`;
-  const tabs = other ? [['quiz', 'Quiz']] : TB_TABS;
+  const tabs = cid === 'syl' ? [['quiz', 'Quiz'], ['all', 'All questions']] : other ? [['quiz', 'Quiz']] : TB_TABS; // (Syllabus: a fixed quiz picked from its questions, like a chapter)
   const tab = tabs.some(([k]) => k === t.tab) ? t.tab : 'quiz';
   const ids = Object.keys(q).filter(id => !q[id].deleted);
   const inQuiz = new Set(set ? set.qids : []);
@@ -217,8 +219,7 @@ function tbMain() {
   const find = t.q.trim().toLowerCase();
   if (find) list = list.filter(id => (tbPlain(q[id].stem) + ' ' + q[id].choices.map(tbPlain).join(' ')).toLowerCase().includes(find));
   const spec = set ? set.qids.filter(id => (q[id] || {}).kind === 'specialty').length : 0;
-  const sylAlw = new Set((set && set.always) || []);
-  const counter = !set ? '' : cid === 'syl' ? `<span class="tb-count">${sylAlw.size} always + ${Math.max(0, (set.size || SYL_SIZE) - sylAlw.size)} from the pool of ${set.qids.length - sylAlw.size} = ${set.size || SYL_SIZE} per attempt · pass ${set.pass || 100}% · ${set.tries || 2} attempts</span>`
+  const counter = !set ? '' : cid === 'syl' ? `<span class="tb-count">Quiz: ${set.qids.length} question${set.qids.length === 1 ? '' : 's'} · the same for every student · pass ${set.pass || 100}% · ${set.tries || 2} attempts</span>`
     : set.counts === false && other ? `<span class="tb-count">${set.qids.length} questions${set.pass ? ' · pass ' + set.pass + '%' : ''}</span>`
     : `<span class="tb-count ${set.qids.length === TB_QUIZ_SIZE && spec === TB_SPEC_PICKS ? 'ok' : ''}">Quiz: ${set.qids.length - spec} + ${spec} specialty = ${set.qids.length}${set.counts === false ? ' · not graded' : ' of ' + TB_QUIZ_SIZE}${set.qids.length > TB_QUIZ_SIZE ? ` · take ${set.qids.length - TB_QUIZ_SIZE} off` : ''}</span>`;
   const pv = set ? tbPvBtn(/^\d+$/.test(cid) ? 'quiz-' + cid : cid) : '';
@@ -247,20 +248,19 @@ function tbCard(cid, qid, q, o) {
   const caseQ = q.kind === 'specialty';
   // Small icons next to the pencil (each asks first): ⊕ / ⊖ the chapter quiz, the test sheet = the module exam (filled when it's on).
   const ib = (what, on, tip, icon, cls = '') => `<button class="copy-btn tb-ib ${cls}" data-act="tbCfm" data-what="${what}" data-on="${on}" data-ch="${cid}" data-q="${qid}" title="${tip}" aria-label="${tip}">${icon}</button>`;
-  const quizBtn = !numeric || o.exam || caseQ ? '' : o.inQuiz ? ib('quiz', 0, `Take off the Chapter ${Number(cid)} quiz`, TB_MINUS_ICON)
-    : ib('quiz', 1, `Add to the Chapter ${Number(cid)} quiz`, TB_PLUS_ICON);
+  const qzName = cid === 'syl' ? 'Syllabus quiz' : `Chapter ${Number(cid)} quiz`;
+  const quizBtn = (!numeric && cid !== 'syl') || o.exam || caseQ ? '' : o.inQuiz ? ib('quiz', 0, `Take off the ${qzName}`, TB_MINUS_ICON)
+    : ib('quiz', 1, `Add to the ${qzName}`, TB_PLUS_ICON);
   const examBtn = !exSet || caseQ ? '' : o.exam || onExam ? ib('exam', 0, o.exam ? `Take off the Module ${m} exam` : `On the Module ${m} exam (click to take it off)`, TB_EXAM_ICON, 'on')
     : ib('exam', 1, `Add to the Module ${m} exam`, TB_EXAM_ICON);
   const cfm = t.cfm && t.cfm.key === key ? t.cfm : null;
   const qx = t.qx && t.qx.key === key ? t.qx : null, del = t.del === key;
-  const sylSet = cid === 'syl' ? tbQuizSet('syl') : null, sylOn = !!(sylSet && (sylSet.always || []).includes(qid));
-  const sylTag = sylSet && (sylSet.qids || []).includes(qid) ? `<button class="tb-tag ${sylOn ? 'ok' : ''} tb-syl-tog" data-act="tbSylAlways" data-q="${qid}" data-on="${sylOn ? 0 : 1}" title="${sylOn ? 'On every attempt (click to put it in the pool)' : 'In the pool: some attempts (click to put it on every attempt)'}">${sylOn ? 'Always included' : 'Pool'}</button>` : '';
-  const pills = `${sylTag}${o.inQuiz && o.tab !== 'quiz' && !o.exam ? '<span class="tb-tag ok">✓ On quiz</span>' : ''}${onExamTag}${tags}`;
+  const pills = `${o.inQuiz && o.tab !== 'quiz' && !o.exam ? '<span class="tb-tag ok">✓ On quiz</span>' : ''}${onExamTag}${tags}`;
   const btns = `<span class="tb-card-btns">${edit ? '' : `${quizBtn}${examBtn}<button class="copy-btn" data-act="tbEdit" data-ch="${cid}" data-q="${qid}" title="Fix the wording" aria-label="Fix the wording">${ICONS.pencil}</button>${q.mine ? `<button class="copy-btn" data-act="tbDel" data-key="${key}" title="Delete this question" aria-label="Delete this question">${ICONS.trash}</button>` : ''}`}</span>`;
   const asks = `${qx ? `<div class="tb-ask">This one is also on the <b>Module ${qx.m} exam</b>. Take it off the exam too? <button class="btn tiny primary" data-act="tbQx" data-both="1">Take off both</button><button class="btn tiny" data-act="tbQx" data-both="0">Just the quiz</button><button class="link" data-act="tbQxNo">Cancel</button></div>` : ''}
-    ${cfm ? `<div class="tb-ask">${cfm.what === 'quiz' ? (cfm.on ? `Add this to the <b>Chapter ${Number(cid)} quiz</b>?` : `Take this off the <b>Chapter ${Number(cid)} quiz</b>?`)
+    ${cfm ? `<div class="tb-ask">${cfm.what === 'quiz' ? (cfm.on ? `Add this to the <b>${qzName}</b>?` : `Take this off the <b>${qzName}</b>?`)
       : (cfm.on ? `Add this to the <b>Module ${m} exam</b>?` : `Take this off the <b>Module ${m} exam</b>?`)} <button class="btn tiny primary" data-act="tbCfmYes">${cfm.on ? 'Add' : 'Take off'}</button><button class="link" data-act="tbCfmNo">Cancel</button></div>` : ''}
-    ${del ? `<div class="tb-ask">Delete this question? It comes off any quiz or exam it’s on. <button class="btn tiny primary danger" data-act="tbDelYes" data-ch="${cid}" data-q="${qid}">Delete</button><button class="link" data-act="tbDelNo">Cancel</button></div>` : ''}`;
+    ${del ? `<div class="tb-ask">Delete this question from the Test Bank? It comes off every quiz and exam it’s on, and this can’t be undone. <button class="btn tiny primary danger" data-act="tbDelYes" data-ch="${cid}" data-q="${qid}">Delete</button><button class="link" data-act="tbDelNo">Cancel</button></div>` : ''}`;
   // Plain questions: pills + icons float top-right and the question starts on the first line.
   // Specialty / Select all / Drag & drop / Dropdowns / True-False keep the tag row on top.
   const flow = !edit && !tags.replace(/<span class="tb-tag (mine|ok)">[^<]*<\/span>/g, '');
@@ -1001,7 +1001,6 @@ async function tbAct(a, el) {
     case 'tbNewNo': t.newQ = null; Object.keys(S.drafts).filter(k => k.startsWith('tbn-')).forEach(k => delete S.drafts[k]); render(); return true;
     case 'tbNewSave': await tbNewSave(); return true;
     case 'tbSylSeed': await tbSylSeed(); return true;
-    case 'tbSylAlways': await tbSylAlways(d.q, d.on === '1'); return true;
     case 'tbPreview': await tbPreview(d.set); return true;
     case 'tbPractice': tbPractice(); return true;
     case 'tbUseCase': await tbExamCase(tbModuleOf(d.ch), d.ch); return true;
