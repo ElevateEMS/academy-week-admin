@@ -1012,7 +1012,8 @@ function shell() {
     </div>
     <div class="page-title">${pageTitle()}</div>
     <nav class="icons">
-      ${amHelper() ? (aw ? icon('schedule', 'Schedule') + icon('day', 'Day') + icon('week', 'The Week') : '') // (a helper: no Links, Time, Test Bank or Staff)
+      ${amHelper() ? (aw ? icon('schedule', 'Schedule') + icon('day', 'Day') + icon('week', 'The Week') : '') // (a helper: no Links, Time, Test Bank or Staff; Timesheets by the gear)
+        + (hOn('timesheets') ? `<button class="icon-btn hp-time-btn" data-act="hpTimeOpen" title="Timesheets" aria-label="Timesheets">${HP_ICONS.clock}</button>` : '')
         : (S.view === 'admin' ? adminHeaderLinks() : S.view === 'staff' ? staffTabs() : (aw ? icon('schedule', 'Schedule') + icon('day', 'Day') + icon('week', 'The Week') : ''))
         // Admin, Staff and Test Bank pages: Time (timeclock.js), Test Bank and Staff. (A cohort's pages: Students is in the
         // middle switch; Time shows there only while your timer runs.)
@@ -1097,6 +1098,7 @@ function shell() {
   ${S.statusAsk ? statusAskModal() : ''}
   ${S.hpEd ? hpModal() : ''}
   ${S.hpBin ? hpBinModal() : ''}
+  ${S.hpForms ? hpFormsModal() : ''}
   ${S.hpScen ? hpScenModal() : ''}`;
 }
 
@@ -1141,6 +1143,7 @@ function navPanel() {
       ${amHelper() ? '' : `<p class="nav-label">Cohort</p>
       ${row('newCohortOpen', 'New cohort', '<span class="nav-plus">+</span>')}`}
       ${staff ? `<p class="nav-label">Staff links</p>${staff}` : ''}
+      ${amHelper() && hOn('timesheets') ? row('hpTimeOpen', 'Timesheets', HP_ICONS.clock) : ''}
       <p class="nav-label">More</p>
       ${row('view', 'Settings', ICONS.settings, 'data-v="settings"', S.view === 'settings')}${row('refresh', S.loading ? 'Loading…' : 'Refresh from the Google Sheet', '')}${row('signout', `Sign out <span class="muted small">${esc(S.user.email)}</span>`, '')}
     </div></aside></div>`;

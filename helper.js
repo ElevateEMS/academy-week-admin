@@ -26,18 +26,29 @@ const hpHasCohort = k => hOn('cohort') && ((S.helper && S.helper.cohorts) || [])
 const HP_ITEMS = [
   ['library', 'Scenario Library', 'look at and print the scenarios'],
   ['binders', 'Binders', 'print binder packets, without names'],
+  ['forms', 'Forms', 'print the forms you picked'],
   ['timesheets', 'Timesheets', 'their own, the same as the Staff Portal'],
   ['cohort', 'Current cohort', 'the active cohort, the same as yours'],
 ];
 const HP_ICONS = {
   book: '<svg viewBox="0 0 24 24"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H11v15H5.5c-.8 0-1.5.7-1.5 1.5z"/><path d="M20 5.5c0-.8-.7-1.5-1.5-1.5H13v15h5.5c.8 0 1.5.7 1.5 1.5z"/><path d="M4 20.5V5.5M20 20.5V5.5"/></svg>',
   printer: '<svg viewBox="0 0 24 24"><path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="8" rx="2"/><path d="M7 14h10v6.5H7z"/></svg>',
+  forms: '<svg viewBox="0 0 24 24"><path d="M7 3.5h7.5L18 7v13.5H7z"/><path d="M14 3.5V7.5h4M9.5 11h6M9.5 14h6M9.5 17h4"/><path d="M5 6v15.5h10"/></svg>',
   clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
   note: '<svg viewBox="0 0 24 24"><path d="M6 3.5h9.5L19 7v12.5c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-15c0-.6.4-1 1-1z"/><path d="M15 3.5V7.5h4M8.5 11h7M8.5 14h7M8.5 17h4.5"/></svg>',
 };
 const hpWhen = at => { if (!at) return ''; const d = new Date(at), today = new Date().toDateString() === d.toDateString();
   return today ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
 const hpFirst = name => String(name || '').trim().split(/\s+/)[0] || '';
+// Their Forms tile: the PDFs kept with the app (pages: only those pages).
+const HP_FORMS = [
+  ['Skills', [['Skills Tracking', 'skills-tracking.pdf'], ['Scenario Evaluation', 'skills-scenario-eval.pdf'], ['Assessment skill sheet', 'skills-assessment.pdf'],
+    ['Airway', 'skills-airway.pdf'], ['Bleeding', 'skills-bleeding.pdf'], ['Splinting (Long Bone / Joint)', 'skills-splinting.pdf'], ['Traction Splint', 'skills-traction.pdf'],
+    ['Spinal Immobilization', 'skills-spinal.pdf'], ['Vital Signs Practice Assignment', 'vitals-academy-week.pdf']]],
+  ['Students', [['Clinical Training Record', 'clinical-training-record.pdf'], ['Patient Contact Form', 'patient-contact-form.pdf'], ['Academic counseling', 'academic-counseling.pdf'],
+    ['Program Dismissal Notice', 'program-dismissal.pdf'], ['Pharmacology answer key', 'pharm-key.pdf'], ['Last class signature page', 'last-class-signatures.pdf']]],
+  ['Exam & staff', [['TR-20', 'tr20.pdf'], ['Psychomotor Exam Proctor Instructions', 'proctor-instructions.pdf'], ['W-9', 'w9.pdf', [0]]]],
+];
 
 /* ---------- Signing in as a helper ---------- */
 // Their access document (null: this Google account isn't a helper).
@@ -114,18 +125,19 @@ function hpSeenSoon() {
 
 /* ---------- Their home page ---------- */
 function helperHome() {
-  const tiles = [['library', 'Scenario Library', HP_ICONS.book, 'libOpen'], ['binders', 'Binders', HP_ICONS.printer, 'hpBinOpen'], ['timesheets', 'Timesheets', HP_ICONS.clock, 'hpTimeOpen']]
+  const tiles = [['library', 'Scenario Library', HP_ICONS.book, 'libOpen'], ['binders', 'Binders', HP_ICONS.printer, 'hpBinOpen'], ['forms', 'Forms', HP_ICONS.forms, 'hpFormsOpen']]
     .filter(([k]) => hOn(k));
   setTimeout(hpSeenSoon, 0);
   return `<div class="board admin-board helper-board">
     <div class="board-col hp-col-left">${hpBulletin()}</div>
     <div class="board-col hp-col-mid">${tiles.length ? `<div class="hp-tiles n${tiles.length}">${tiles.map(([, label, icon, act]) =>
       `<button class="hp-tile" data-act="${act}"><span class="hp-tile-ic" aria-hidden="true">${icon}</span><span class="hp-tile-name">${label}</span></button>`).join('')}</div>` : ''}
-      <section class="box hp-thread-box">${adminHead('Notes from Bella')}${hpThread(S.helperEmail, S.hpNotes || [], 'helper', (S.hpSeen || {}).helper || 0)}</section></div>
-    <div class="board-col hp-col-right"><section class="box hp-personal">${adminHead('Personal Notes')}
-      <div class="notes-wrap"><textarea id="hp-personal" class="lined" data-hpp="1" placeholder="Just for you">${esc(S.drafts['hp-personal'] ?? ((S.hpPersonal || {}).text || ''))}</textarea></div></section></div>
+      <section class="box hp-thread-box">${adminHead('Notes from Bella', hpPlus('hpNoteNew', 'New note', `data-email="${esc(S.helperEmail)}"`))}${hpThread(S.helperEmail, S.hpNotes || [], 'helper', (S.hpSeen || {}).helper || 0)}</section></div>
+    <div class="board-col hp-col-right"><section class="box hp-personal">${adminHead('Personal Notes', hpPlus('hpPersonalLine', 'New line'))}
+      <div class="notes-wrap"><textarea id="hp-personal" class="lined" data-hpp="1">${esc(S.drafts['hp-personal'] ?? ((S.hpPersonal || {}).text || ''))}</textarea></div></section></div>
   </div>`;
 }
+const hpPlus = (act, label, attrs = '') => `<button class="add-plus small-plus" data-act="${act}" ${attrs} title="${label}" aria-label="${label}">+</button>`;
 function hpBulletin() {
   return `<section class="box shaded admin-notes hp-bulletin">
     ${adminHead('Bulletin', '<button class="add-plus small-plus" data-act="adminNoteAdd" title="New sticky note" aria-label="New sticky note">+</button>')}
@@ -139,16 +151,21 @@ function hpTodoCard(email, list, side) {
   const open = list.filter(t => !t.done).sort(byMade);
   const done = list.filter(t => t.done && (side === 'staff' || (t.doneAt || 0) > week)).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
   const line = t => `<li class="td-line td-row ${t.done ? 'done' : ''}">${circle(t.done, `data-act="hpTodo" data-email="${esc(email)}" data-id="${t.id}" aria-label="Check off"`)}
-    <div class="td-main">${side === 'staff' ? `<span class="td-right"><button class="x" data-act="hpTodoDel" data-email="${esc(email)}" data-id="${t.id}" aria-label="Delete">×</button></span>` : ''}<span class="txt">${esc(t.text)}</span>${t.done && t.doneAt ? `<span class="td-note">Done ${hpWhen(t.doneAt)}</span>` : ''}</div></li>`;
-  const add = side === 'staff' ? `<div class="add-row"><input id="hpTodoIn" data-draft="hpTodo" data-hptodo="${esc(email)}" placeholder="Type a to-do for ${esc(hpFirst((hpByEmail(email) || {}).name))}, then Enter" value="${esc(S.drafts.hpTodo || '')}" autocomplete="off"></div>` : '';
-  return `<div class="td-card hp-td"><div class="td-head"><h3>To Do List</h3></div>${add}
+    <div class="td-main">${side === 'staff' ? `<span class="td-right"><button class="x" data-act="hpTodoDel" data-email="${esc(email)}" data-id="${t.id}" aria-label="Delete">×</button></span>` : ''}<span class="txt">${esc(t.text)}</span>${[t.helper && side === 'staff' ? 'added by ' + esc(t.by || 'them') : '', t.done && t.doneAt ? 'Done ' + hpWhen(t.doneAt) : ''].filter(Boolean).map(x => `<span class="td-note">${x}</span>`).join('')}</div></li>`;
+  // Bella: the add line is always there. The helper: + opens it (for something Bella told them).
+  const add = side === 'staff' ? `<div class="add-row"><input id="hpTodoIn" data-draft="hpTodo" data-hptodo="${esc(email)}" placeholder="Type a to-do for ${esc(hpFirst((hpByEmail(email) || {}).name))}, then Enter" value="${esc(S.drafts.hpTodo || '')}" autocomplete="off"></div>`
+    : S.hpTodoAdd ? `<div class="add-row"><input id="hpTodoIn" data-draft="hpTodo" data-hptodo="${esc(email)}" data-hpclose="todo" placeholder="Type a to-do, then Enter" value="${esc(S.drafts.hpTodo || '')}" autocomplete="off"></div>` : '';
+  return `<div class="td-card hp-td"><div class="td-head"><h3>To Do List</h3>${side === 'helper' ? `<span class="head-actions">${hpPlus('hpTodoNew', 'Add a to-do')}</span>` : ''}</div>${add}
     <ul class="checks td-list">${open.map(line).join('') || `<li class="empty">${side === 'staff' ? 'Nothing on their list.' : 'Nothing on your list right now.'}</li>`}${done.map(line).join('')}</ul></div>`;
 }
 // Notes from Bella (their page) / Notes with them (Bella's pop-up): the same notes, newest first.
 function hpThread(email, list, mine, seen) {
   const sorted = [...list].sort((a, b) => (b.at || 0) - (a.at || 0)), k = 'hpNote-' + email;
-  // Enter sends; Shift+Enter (or pasting) keeps more than one line. The box grows with what's in it (styles.css caps it).
-  return `<div class="add-row hp-note-add"><textarea id="hpNoteIn-${mine}" rows="1" data-grow data-draft="${esc(k)}" data-hpnote="${esc(email)}" placeholder="Write a note, then Enter (Shift+Enter for a new line)">${esc(S.drafts[k] || '')}</textarea></div>
+  // + opens a new line with the cursor in it. Enter sends; Shift+Enter (or pasting) keeps more than one line. The box grows
+  // with what's in it (styles.css caps it); left empty, it closes again.
+  const open = (S.hpNoteAdd || {})[email];
+  return `${mine === 'staff' ? `<div class="hp-tab-plus">${hpPlus('hpNoteNew', 'New note', `data-email="${esc(email)}"`)}</div>` : ''}
+    ${open ? `<div class="add-row hp-note-add"><textarea id="hpNoteIn-${mine}" rows="1" data-grow data-draft="${esc(k)}" data-hpnote="${esc(email)}" data-hpclose="note">${esc(S.drafts[k] || '')}</textarea></div>` : ''}
     <ul class="hp-thread">${sorted.map(n => `<li class="hp-msg ${n.by === mine ? 'mine' : 'theirs'}${n.by !== mine && (n.at || 0) > seen ? ' new' : ''}">
       <div class="hp-msg-txt">${esc(n.text)}</div>
       <div class="hp-msg-meta">${esc(n.name || '')} · ${hpWhen(n.at)}${n.by === mine ? ` <button class="x hp-msg-x" data-act="hpNoteDel" data-email="${esc(email)}" data-id="${n.id}" aria-label="Delete note">×</button>` : ''}</div></li>`).join('')
@@ -220,6 +237,29 @@ function hpModal() {
     <div class="bag-tabs">${tabBtn('todos', `To-dos${openN ? ' <span class="count">' + openN + '</span>' : ''}`)}${tabBtn('notes', `Notes with ${esc(first)}${hpUnread(h) ? ' <span class="hp-dot" aria-label="new"></span>' : ''}`)}${tabBtn('access', 'Access')}</div>
     <div class="modal-body hp-body" data-keep-scroll="hp">${body}</div>
   </div></div>`;
+}
+
+/* ---------- Forms (their Forms tile) ---------- */
+function hpFormsModal() {
+  return `<div class="overlay" data-act="hpFormsClose"><div class="modal small-modal hp-forms" data-stop>
+    <div class="modal-head"><h2>Forms</h2><button class="x big" data-act="hpFormsClose" aria-label="Close">×</button></div>
+    <div class="modal-body pad-top">${HP_FORMS.map(([group, list]) => `<p class="mini-head">${esc(group)}</p>
+      <div class="hp-form-list">${list.map(([name, file], i) => `<button class="hp-form" data-act="hpFormView" data-g="${esc(group)}" data-i="${i}">${HP_ICONS.forms}<span>${esc(name)}</span></button>`).join('')}</div>`).join('')}
+      <p class="muted small">Tap one to see it and print. Pick how many copies in the print window.</p></div>
+  </div></div>`;
+}
+// One form, to look at and print (the same viewer as a scenario). Only some pages: copied into a new PDF first.
+async function hpFormOpen(group, i) {
+  const [name, file, pages] = (HP_FORMS.find(g => g[0] === group) || [, []])[1][i] || [];
+  if (!file) return;
+  const v = S.hpScen = { name, url: pages ? '' : file, err: '' }; render();
+  if (!pages) return;
+  try {
+    const PDFLib = await loadPdfLib(), src = await PDFLib.PDFDocument.load(await (await fetch(file)).arrayBuffer()), out = await PDFLib.PDFDocument.create();
+    (await out.copyPages(src, pages)).forEach(pg => out.addPage(pg));
+    v.url = URL.createObjectURL(new Blob([await out.save()], { type: 'application/pdf' }));
+  } catch (e) { v.err = 'Couldn’t open it: ' + e.message; }
+  if (S.hpScen === v) render(); else if (v.url) URL.revokeObjectURL(v.url);
 }
 
 /* ---------- Binders (no names) ---------- */
@@ -298,7 +338,7 @@ async function hpScenOpen(id) {
   } catch (e) { v.err = e.message; }
   if (S.hpScen === v) render(); else if (v.url) URL.revokeObjectURL(v.url);
 }
-function hpScenClose() { if (S.hpScen && S.hpScen.url) URL.revokeObjectURL(S.hpScen.url); S.hpScen = null; render(); }
+function hpScenClose() { if (S.hpScen && /^blob:/.test(S.hpScen.url)) URL.revokeObjectURL(S.hpScen.url); S.hpScen = null; render(); }
 
 /* ---------- Timesheets: the Staff Portal's timesheet, inside the app ----------
    Kept outside #app (like the link panel), so the app redrawing doesn't reload it while they type. The portal asks for
@@ -335,13 +375,22 @@ function hpInput(t) {
   clearTimeout(hpPersonalT); hpPersonalT = setTimeout(hpSavePersonal, 800);
   return true;
 }
-document.addEventListener('focusout', e => { if (e.target.dataset && e.target.dataset.hpp && !S.rendering) hpSavePersonal(); });
+document.addEventListener('focusout', e => {
+  const t = e.target, d = t.dataset || {};
+  if (d.hpp && !S.rendering) hpSavePersonal();
+  if (d.hpclose && !S.rendering && !t.value.trim()) setTimeout(() => { // (an add line left empty closes again)
+    if (document.activeElement === t || t.value.trim()) return;
+    if (d.hpclose === 'note') S.hpNoteAdd = { ...(S.hpNoteAdd || {}), [d.hpnote]: false }; else S.hpTodoAdd = false;
+    render();
+  }, 150);
+});
+const hpFocus = id => setTimeout(() => { const el = document.getElementById(id); if (el) { el.focus(); if (el.setSelectionRange) el.setSelectionRange(el.value.length, el.value.length); } }, 0);
 document.addEventListener('keydown', e => {
   const t = e.target;
   if (e.key === 'Enter' && !e.shiftKey && t.dataset && t.dataset.hpnote) { e.preventDefault(); act('hpNoteSend', t); return; }
   if (e.key === 'Enter' && t.dataset && t.dataset.hptodo) { e.preventDefault(); act('hpTodoAdd', t); return; }
   if (e.key === 'Escape') { // (the top pop-up first)
-    const close = S.hpScen ? 'hpScenClose' : S.hpTime ? 'hpTimeClose' : S.hpBin ? 'hpBinClose' : S.hpEd ? 'hpClose' : '';
+    const close = S.hpScen ? 'hpScenClose' : S.hpTime ? 'hpTimeClose' : S.hpBin ? 'hpBinClose' : S.hpForms ? 'hpFormsClose' : S.hpEd ? 'hpClose' : '';
     if (close) { e.preventDefault(); e.stopPropagation(); act(close); }
   }
 }, true);
@@ -363,7 +412,17 @@ async function hpAct(a, el = {}) {
     case 'hpScenView': await hpScenOpen(d.id); return true;
     case 'hpScenClose': hpScenClose(); return true;
     case 'hpScenPrint': { const f = document.getElementById('hpScenFrame'); try { f.contentWindow.focus(); f.contentWindow.print(); } catch { window.open(S.hpScen.url, '_blank'); } return true; }
-    case 'hpTimeOpen': S.hpTime = true; render(); return true;
+    case 'hpTimeOpen': S.menuOpen = false; S.navOpen = false; S.hpTime = true; render(); return true;
+    case 'hpFormsOpen': S.hpForms = true; render(); return true;
+    case 'hpFormsClose': S.hpForms = false; render(); return true;
+    case 'hpFormView': await hpFormOpen(d.g, Number(d.i)); return true;
+    case 'hpTodoNew': S.hpTodoAdd = true; render(); hpFocus('hpTodoIn'); return true;
+    case 'hpNoteNew': S.hpNoteAdd = { ...(S.hpNoteAdd || {}), [d.email]: true }; render(); hpFocus('hpNoteIn-' + (amHelper() ? 'helper' : 'staff')); return true;
+    case 'hpPersonalLine': {
+      const t = document.getElementById('hp-personal'); if (!t) return true;
+      if (t.value && !/\n$/.test(t.value)) t.value += '\n';
+      S.drafts['hp-personal'] = t.value; hpSavePersonal(); t.focus(); t.setSelectionRange(t.value.length, t.value.length); t.scrollTop = t.scrollHeight; return true;
+    }
     case 'hpTimeClose': S.hpTime = false; render(); return true;
     case 'hpTimeReload': { const f = document.getElementById('hpTimeFrame'); if (f) f.src = f.src; return true; }
     // Both sides
@@ -373,7 +432,7 @@ async function hpAct(a, el = {}) {
     }
     case 'hpNoteSend': {
       const k = 'hpNote-' + d.hpnote, text = String(S.drafts[k] || el.value || '').replace(/\s+$/, '').replace(/^\s*\n/, ''); if (!text.trim()) return true;
-      delete S.drafts[k]; el.value = ''; el.style.height = '';
+      delete S.drafts[k]; el.value = ''; el.style.height = ''; S.hpNoteAdd = { ...(S.hpNoteAdd || {}), [d.hpnote]: false };
       await Store.add('helpers/' + d.hpnote + '/notes', amHelper() ? { text, by: 'helper', name: hpFirst(S.helper.name), at: Date.now() } : { text, by: 'staff', name: meName(), at: Date.now() });
       if (!amHelper()) Store.quiet.set('helpers/' + d.hpnote, { staffSeen: Date.now() }).catch(() => {});
       return true;
@@ -421,8 +480,8 @@ async function hpAct(a, el = {}) {
     }
     case 'hpTodoAdd': {
       const text = String(S.drafts.hpTodo || el.value || '').trim(); if (!text) return true;
-      delete S.drafts.hpTodo; el.value = '';
-      await Store.add('helpers/' + d.hptodo + '/todos', { text, done: false, created: Date.now(), by: meName() }); return true;
+      delete S.drafts.hpTodo; el.value = ''; S.hpTodoAdd = false;
+      await Store.add('helpers/' + d.hptodo + '/todos', { text, done: false, created: Date.now(), by: meName(), helper: amHelper() }); return true;
     }
     case 'hpTodoDel': await Store.del('helpers/' + d.email + '/todos/' + d.id); return true;
   }

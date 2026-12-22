@@ -4248,3 +4248,14 @@ button.ce-row.ce-syl:hover > span { text-decoration: underline; }
   .hp-tile { padding: 12px 4px 10px; } .hp-tile-name { font-size: 15px; }
   .overlay .modal.hp-time { height: 100%; max-height: none; border-radius: 0; }
 }
+
+/* v761: Forms tile pop-up, the + add lines, Timesheets in the header */
+.hp-forms .mini-head:first-child { margin-top: 0; }
+.hp-form-list { display: flex; flex-direction: column; margin: 2px 0 12px; }
+.hp-form { display: flex; align-items: center; gap: 10px; border: 0; border-bottom: 1px solid var(--line-soft); background: none; padding: 9px 4px; text-align: left; cursor: pointer; color: var(--ink); font: inherit; }
+.hp-form:last-child { border-bottom: 0; }
+.hp-form:hover { background: var(--blush-soft); border-radius: 8px; }
+.hp-form svg { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: var(--taupe-dark); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.hp-td .td-head { display: flex; align-items: center; justify-content: space-between; }
+.hp-tab-plus { display: flex; justify-content: flex-end; margin: -4px 0 2px; }
+.icon-btn.hp-time-btn svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
