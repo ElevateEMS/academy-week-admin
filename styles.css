@@ -2806,6 +2806,7 @@ table.roster thead [data-tip]:hover::after { content: attr(data-tip); position: 
 .tb-card.flow .tb-stem { margin-top: 2px; display: flow-root; }
 .tb-card-right { float: right; display: inline-flex; align-items: center; gap: 8px; margin: 0 0 4px 12px; }
 .tb-card-right .tb-tags { flex: none; }
+.tb-card-top .tb-tags.side { flex: none; justify-content: flex-end; }
 .tb-card.flow .tb-num { float: left; margin-right: 8px; }
 /* Phones: too narrow to wrap words beside the pills + icons, so they get their own row (top right) and the question starts below */
 @media (max-width: 600px) { .tb-card-right { float: none; display: flex; justify-content: flex-end; flex-wrap: wrap; margin: 0 0 6px; } .tb-card-right .tb-tags { flex: 0 1 auto; justify-content: flex-end; } }

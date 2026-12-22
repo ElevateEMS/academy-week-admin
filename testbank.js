@@ -243,6 +243,8 @@ function tbCard(cid, qid, q, o) {
   const tags = [q.kind === 'specialty' ? `<span class="tb-tag spec">Specialty${q.part ? ' · Part ' + q.part : ''}</span>` : '', q.type === 'multi' ? '<span class="tb-tag">Select all</span>' : '',
     q.type === 'drag' ? `<span class="tb-tag">${q.layout === 'list' ? 'Build list' : 'Drag &amp; drop'}</span>` : '', q.type === 'dropdown' ? '<span class="tb-tag">Dropdowns</span>' : '', q.type === 'tf' ? '<span class="tb-tag">True / False</span>' : '',
     q.mine ? '<span class="tb-tag mine">Yours</span>' : '', o.exam && o.inQuiz ? `<span class="tb-tag ok">Also on the Chapter ${Number(cid)} quiz</span>` : ''].join('');
+  // Yours / on-quiz pills sit on the right by the icons; type tags stay on the left of the tag row.
+  const sideRe = /<span class="tb-tag (mine|ok)">[^<]*<\/span>/g, typeTags = tags.replace(sideRe, ''), sideTags = (tags.match(sideRe) || []).join('');
   const onExamTag = !o.exam && /^\d+$/.test(cid) && ((tbExamSet(cid) || {}).qids || []).includes(qid) ? `<span class="tb-tag exam">✓ On Module ${tbModuleOf(cid)} exam</span>` : '';
   const numeric = /^\d+$/.test(cid), exSet = tbExamSet(cid), onExam = !!(exSet && exSet.qids.includes(qid)), m = numeric ? tbModuleOf(cid) : 0;
   const caseQ = q.kind === 'specialty';
@@ -263,13 +265,14 @@ function tbCard(cid, qid, q, o) {
     ${del ? `<div class="tb-ask">Delete this question from the Test Bank? It comes off every quiz and exam it’s on, and this can’t be undone. <button class="btn tiny primary danger" data-act="tbDelYes" data-ch="${cid}" data-q="${qid}">Delete</button><button class="link" data-act="tbDelNo">Cancel</button></div>` : ''}`;
   // Plain questions: pills + icons float top-right and the question starts on the first line.
   // Specialty / Select all / Drag & drop / Dropdowns / True-False keep the tag row on top.
-  const flow = !edit && !tags.replace(/<span class="tb-tag (mine|ok)">[^<]*<\/span>/g, '');
+  const flow = !edit && !typeTags;
+  const onQuizTag = o.inQuiz && o.tab !== 'quiz' && !o.exam ? '<span class="tb-tag ok">✓ On quiz</span>' : '';
   const num = o.n ? `<span class="tb-num">${o.n}</span>` : '';
   const body = edit ? tbEditBody(cid, qid, q)
     : tbShowBody(cid, qid, q, ask, pick, flow ? `<span class="tb-card-right">${pills ? `<span class="tb-tags">${pills}</span>` : ''}${btns}</span>${num}` : '', flow ? asks : '');
   return `<article class="tb-card ${o.inQuiz && o.tab !== 'quiz' && !o.exam ? 'in-quiz' : ''} ${flow ? 'flow' : ''}">
-    ${flow ? '' : `<div class="tb-card-top">${num}<span class="tb-tags">${pills}</span>
-      ${btns}</div>
+    ${flow ? '' : `<div class="tb-card-top">${num}<span class="tb-tags">${onExamTag}${typeTags}</span>
+      ${onQuizTag || sideTags ? `<span class="tb-tags side">${onQuizTag}${sideTags}</span>` : ''}${btns}</div>
     ${asks}`}
     ${body}
     <div class="tb-card-foot">${q.ref ? `<span class="muted small">${esc(q.ref)}</span>` : '<span></span>'}
