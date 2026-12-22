@@ -10,6 +10,8 @@
    with "Open in Chrome ↗". */
 
 const NOTE_COLORS = ['yellow', 'blush', 'sage', 'blue', 'paper'];
+// Sticky notes: Bella and Nick's Bulletin, or a helper's own (helper.js: helpers/{email}/stickies).
+const notesCol = () => amHelper() ? hp('stickies') : 'adminNotes';
 const PENDING_TAG = ' <span class="pending-tag" title="Saved on this device; it goes to the Google Sheet when you’re back online">⏳ waiting to sync</span>';
 const ARROW = '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v4.5c0 .8-.7 1.5-1.5 1.5h-11c-.8 0-1.5-.7-1.5-1.5v-11C4 6.7 4.7 6 5.5 6H10"/></svg>';
 
@@ -1228,24 +1230,29 @@ function inqSetModal() {
 // Sticky Notes' order: dragged ones keep `order`; ones never moved go newest first (and a new one goes first).
 const noteKey = n => n.order != null ? n.order : -(n.created || 0);
 function adminNotesBox() {
-  const notes = [...S.adminNotes].sort((a, b) => noteKey(a) - noteKey(b));
   return `<section class="box shaded admin-notes">
     ${adminHead('Bulletin', '<button class="add-plus small-plus" data-act="adminNoteAdd" title="New sticky note" aria-label="New sticky note">+</button>')}
     ${adminTodoCard()}
     ${privPsychCard()}
-    <div class="stickies">${notes.map(n => {
+    ${stickiesHtml()}
+    ${fbBulletinCard()}
+  </section>`;
+}
+// The sticky notes themselves (the Admin page's Bulletin; a helper's Bulletin too, without reminders: those go to the
+// Morning Email, which is Bella's).
+function stickiesHtml() {
+  const notes = [...S.adminNotes].sort((a, b) => noteKey(a) - noteKey(b)), bells = !amHelper();
+  return `<div class="stickies">${notes.map(n => {
       const id = 'an-' + n.id, due = isIsoDate(n.remind) && n.remind <= todayIso();
       return `<div class="sticky c-${NOTE_COLORS.includes(n.color) ? n.color : 'yellow'}${due ? ' remind-due' : ''}" data-nid="${n.id}">
         <button class="x sticky-x" data-act="adminNoteDel" data-id="${n.id}" aria-label="Delete note">×</button>
         <div id="${id}" class="sticky-ed${noteBlank(n) ? ' is-empty' : ''}" contenteditable="true" data-anote="${n.id}" data-ph="Type a note" role="textbox" aria-multiline="true" aria-label="Sticky note">${noteHtml(n)}</div>
         <div class="sticky-foot"><span class="sticky-tools"><span class="ai-grip sticky-grip" data-ngrip title="Drag to move" aria-label="Drag to move">${ICONS.grip}</span>
           <button class="dot" data-act="adminNoteColor" data-id="${n.id}" title="Change color" aria-label="Change color"></button>
-          ${isIsoDate(n.remind) ? '' : `<button class="sticky-bell" data-act="nrOpen" data-id="${n.id}" title="Remind me" aria-label="Remind me">${BELL}</button>`}</span>
-          ${isIsoDate(n.remind) ? `<button class="sticky-remind" data-act="nrOpen" data-id="${n.id}" title="${due ? 'Reminder is due: tap to move or clear it' : 'Reminder: tap to change'}">${BELL}${inqDate(n.remind)}</button>` : ''}</div>
+          ${isIsoDate(n.remind) || !bells ? '' : `<button class="sticky-bell" data-act="nrOpen" data-id="${n.id}" title="Remind me" aria-label="Remind me">${BELL}</button>`}</span>
+          ${isIsoDate(n.remind) && bells ? `<button class="sticky-remind" data-act="nrOpen" data-id="${n.id}" title="${due ? 'Reminder is due: tap to move or clear it' : 'Reminder: tap to change'}">${BELL}${inqDate(n.remind)}</button>` : ''}</div>
       </div>`;
-    }).join('') || '<p class="empty">No sticky notes. Tap + to add one.</p>'}</div>
-    ${fbBulletinCard()}
-  </section>`;
+    }).join('') || '<p class="empty">No sticky notes. Tap + to add one.</p>'}</div>`;
 }
 
 /* ---------- Student Feedback, every cohort (bottom of the Bulletin) ----------
@@ -1480,7 +1487,7 @@ const noteSaveTimers = {};
 function saveStickySoon(el, now = false) {
   const nid = el.dataset.anote;
   clearTimeout(noteSaveTimers[nid]);
-  const go = () => { if (!el.isConnected && !now) return; Store.set('adminNotes/' + nid, { html: cleanNoteHtml(el.innerHTML), text: notePlain(el) }); };
+  const go = () => { if (!el.isConnected && !now) return; Store.set(notesCol() + '/' + nid, { html: cleanNoteHtml(el.innerHTML), text: notePlain(el) }); };
   if (now) go(); else noteSaveTimers[nid] = setTimeout(go, 600);
 }
 const noteLine = el => { const sel = getSelection(); let n = sel.rangeCount ? sel.getRangeAt(0).startContainer : null; while (n && n.parentNode !== el) n = n.parentNode; return n && n.nodeType === 1 ? n : null; };
@@ -2047,13 +2054,13 @@ async function adminAct(a, el = {}, e) {
     case 'adminPastToggle': S.adminShowPast = !S.adminShowPast; render(); return true;
     case 'adminNoteAdd': {
       const first = Math.min(0, ...S.adminNotes.map(noteKey));
-      const id = await Store.add('adminNotes', { text: '', color: 'yellow', created: Date.now(), order: first - 1000 });
+      const id = await Store.add(notesCol(), { text: '', color: 'yellow', created: Date.now(), order: first - 1000 });
       setTimeout(() => { const t = document.getElementById('an-' + id); if (t) t.focus(); }, 50); return true;
     }
     case 'adminNoteColor': {
       const n = S.adminNotes.find(x => x.id === d.id); if (!n) return true;
       const i = NOTE_COLORS.indexOf(n.color);
-      await Store.set('adminNotes/' + n.id, { color: NOTE_COLORS[(i + 1) % NOTE_COLORS.length] }); return true;
+      await Store.set(notesCol() + '/' + n.id, { color: NOTE_COLORS[(i + 1) % NOTE_COLORS.length] }); return true;
     }
     case 'nrOpen': {
       const n = S.adminNotes.find(x => x.id === d.id); if (!n) return true;
@@ -2064,13 +2071,13 @@ async function adminAct(a, el = {}, e) {
       const id = S.noteRemind, to = a === 'nrSave' ? S.drafts['nr-date'] || '' : '';
       if (a === 'nrSave' && !isIsoDate(to)) { toast('Pick a date.'); return true; }
       S.noteRemind = null; S.datePick = null; delete S.drafts['nr-date'];
-      await Store.set('adminNotes/' + id, { remind: to }); render();
+      await Store.set(notesCol() + '/' + id, { remind: to }); render();
       toast(to ? 'Reminder set for ' + inqDate(to) + '.' : 'Reminder cleared.'); return true;
     }
     case 'adminNoteDel': {
       const n = S.adminNotes.find(x => x.id === d.id);
       if (n && String(n.text || '').trim() && !confirm('Delete this sticky note?')) return true;
-        await Store.del('adminNotes/' + d.id); return true;
+        await Store.del(notesCol() + '/' + d.id); return true;
     }
   }
   return false;
@@ -2131,7 +2138,7 @@ document.addEventListener('pointerdown', e => {
     if (ids.join() !== was.join()) {
       S.adminNotes = S.adminNotes.map(n => ({ ...n, order: ids.indexOf(n.id) * 1000 }));
       render();
-      await Promise.all(ids.map((nid, i) => Store.set('adminNotes/' + nid, { order: i * 1000 })));
+      await Promise.all(ids.map((nid, i) => Store.set(notesCol() + '/' + nid, { order: i * 1000 })));
     } else render();
   };
   document.addEventListener('pointermove', move);

@@ -4178,3 +4178,67 @@ button.ce-row.ce-syl:hover > span { text-decoration: underline; }
 .tb-syl-tog { cursor: pointer; border: 0; font: inherit; }
 /* Dec 21: Delete (red) buttons readable: white text */
 .btn.primary.danger, .tb-ask .btn.primary.danger { color: #fff; }
+
+/* ---------- Helpers (Dahlia): their home page and Bella's pop-up for them (helper.js) ---------- */
+/* Bulletin · tiles + Notes from Bella · Personal Notes, every column one screen tall (its box scrolls inside). */
+.helper-board { grid-template-columns: 1.1fr 1fr 1fr; }
+@media (min-width: 1101px) {
+  .helper-board.admin-fit > .board-col { height: var(--admin-h); min-height: 0; }
+  .helper-board.admin-fit .hp-bulletin { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+  .helper-board.admin-fit .hp-thread-box, .helper-board.admin-fit .hp-personal { flex: 1 1 0; min-height: 0; }
+  .helper-board.admin-fit .hp-thread { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+}
+.hp-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; flex-shrink: 0; }
+.hp-tiles.n1 { grid-template-columns: minmax(0, 1fr); } .hp-tiles.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.hp-tile { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 16px 8px 13px; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 7px; color: var(--ink); transition: transform .12s, background .12s; }
+.hp-tile:hover { background: var(--blush-soft); transform: translateY(-1px); }
+.hp-tile-ic { width: 40px; height: 40px; border-radius: 50%; background: var(--blush-soft); display: grid; place-items: center; color: var(--taupe-dark); }
+.hp-tile:hover .hp-tile-ic { background: var(--paper); }
+.hp-tile-ic svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.hp-tile-name { font-family: var(--serif); font-weight: 600; font-size: 18px; line-height: 1.1; text-align: center; }
+.hp-thread-box, .hp-personal { display: flex; flex-direction: column; }
+.hp-personal > .notes-wrap { flex: 1; }
+.hp-thread { list-style: none; margin: 4px 0 0; padding: 0; }
+.hp-msg { padding: 8px 2px 7px; border-bottom: 1px solid var(--line-soft); }
+.hp-msg:last-child { border-bottom: 0; }
+.hp-msg-txt { white-space: pre-wrap; overflow-wrap: anywhere; }
+.hp-msg-meta { font-size: 12px; color: var(--muted); margin-top: 2px; display: flex; align-items: center; gap: 4px; }
+.hp-msg.mine .hp-msg-txt { color: var(--taupe-dark); }
+.hp-msg.new .hp-msg-meta::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #c9695e; display: inline-block; margin-right: 3px; }
+.hp-msg-x { margin-left: 2px; opacity: 0; font-size: 15px; }
+.hp-msg:hover .hp-msg-x, .hp-msg-x:focus { opacity: .6; }
+@media (hover: none) { .hp-msg-x { opacity: .5; } }
+.hp-thread .empty { color: var(--muted); font-style: italic; padding: 8px 2px; }
+.hp-td .td-list .empty { color: var(--muted); font-style: italic; }
+.hp-td .td-note { display: block; font-size: 12px; color: var(--muted); }
+/* Bella's side: the key icon on their Staff row (a dot = a note you haven't read), and the Staff button's dot */
+.eye.hp-key { position: relative; margin-left: 6px; opacity: .55; }
+.eye.hp-key:hover { opacity: 1; }
+.eye.hp-key svg { width: 15px; height: 15px; }
+.eye.hp-key.unread { opacity: 1; }
+.eye.hp-key.unread::after, .icon-btn.hp-unread::after { content: ''; position: absolute; top: 0; right: -1px; width: 7px; height: 7px; border-radius: 50%; background: #c9695e; }
+.icon-btn.hp-unread { position: relative; }
+.icon-btn.hp-unread::after { top: 4px; right: 6px; }
+.hp-modal { width: min(560px, 100%); }
+.hp-modal .hp-body { padding: 14px 22px 20px; min-height: 280px; overflow-y: auto; }
+.hp-modal .td-card { margin: 0; }
+.hp-modal .bag-tab .count { font-size: 12px; color: var(--muted); margin-left: 2px; }
+.hp-dot { width: 7px; height: 7px; border-radius: 50%; background: #c9695e; display: inline-block; vertical-align: middle; margin-left: 4px; }
+.hp-switches { display: flex; flex-direction: column; gap: 10px; margin: 12px 0 18px; }
+.hp-sw { align-items: flex-start; }
+.hp-now { display: block; margin-top: 2px; }
+.hp-remove .link { color: #a8554b; }
+/* Their Timesheets: the Staff Portal's timesheet inside the app */
+#hp-time-root .overlay { z-index: 60; }
+.modal.hp-time { width: min(760px, 100%); height: calc(100vh - 40px); }
+.modal.hp-time iframe { flex: 1; width: 100%; border: 0; border-radius: 0 0 18px 18px; background: var(--bg); }
+.modal.hp-time .panel-actions { display: flex; align-items: center; gap: 10px; }
+@media (max-width: 1100px) { .helper-board { grid-template-columns: 1fr 1fr; } .helper-board > .hp-col-right { grid-column: 1 / -1; } }
+@media (max-width: 600px) {
+  .helper-board { display: flex; flex-direction: column; }
+  .helper-board > .board-col { display: contents; }
+  .helper-board .hp-tiles { order: 1; } .helper-board .hp-bulletin { order: 2; } .helper-board .hp-thread-box { order: 3; } .helper-board .hp-personal { order: 4; }
+  .hp-tile { padding: 12px 4px 10px; } .hp-tile-name { font-size: 15px; }
+  .overlay .modal.hp-time { height: 100%; max-height: none; border-radius: 0; }
+}

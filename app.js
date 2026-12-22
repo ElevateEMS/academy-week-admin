@@ -612,6 +612,7 @@ function staffTasks(n, { carry = true } = {}) {
         attrs: `data-act="check" data-d="${d}" data-k="timesheets"` });
     }
   });
+  if (amHelper()) return out; // (a helper doesn't see staff pay or W-9s)
   // W-9: on their first day, until it's in (it ticks itself once their W-9 is in Payroll Docs).
   people.forEach(p => {
     const sp = staffReady() ? staffPayFor(p.name) : null, first = Math.min(...p.days);
@@ -634,11 +635,16 @@ function staffTasks(n, { carry = true } = {}) {
 /* ---------- Boot ---------- */
 Store.onUser(async user => {
   S.authKnown = true; // until now, sign-in was still being checked (bootShell)
-  if (user && !user.sample && !STAFF_EMAILS.includes(String(user.email).toLowerCase())) {
+  // A helper (Dahlia, helper.js): only what Bella turned on for them. Anyone else is signed back out.
+  const email = user ? String(user.email || '').toLowerCase() : '';
+  const helper = user && !user.sample && !STAFF_EMAILS.includes(email) ? await helperSignIn(email) : null;
+  if (user && !user.sample && !STAFF_EMAILS.includes(email) && !helper) {
     toast('That Google account doesn’t have access. Use your Elevate EMS account.');
     await Store.signOut();
     return;
   }
+  S.helperEmail = helper ? email : ''; S.helper = helper;
+  Store.setRedirect(helper ? p => p === 'meta/settings' ? hp('data/settings') : p : null);
   S.user = user;
   unwatchGlobal.forEach(u => u()); unwatchGlobal = [];
   unwatchCohort.forEach(u => u()); unwatchCohort = [];
@@ -646,34 +652,43 @@ Store.onUser(async user => {
   watchAdminNext(null);
   S.cohortsLoaded = false;
   if (!user) { clearSheetCopies(); render(); return; }
-  unwatchGlobal.push(Store.watch('meta/settings', d => { S.settings = d; applyTheme(); render(); }));
-  unwatchGlobal.push(Store.watch('meta/cohorts', d => { S.cohortMeta = d || {}; render(); })); // Season, Year, Display name
-  unwatchGlobal.push(Store.watch('shopping', list => { S.shopping = list; render(); }));
-  unwatchGlobal.push(Store.watch('updates', list => { S.updates = list; render(); }));
-  unwatchGlobal.push(Store.watch('scenarios', list => { S.scenDocs = Object.fromEntries(list.map(d => [d.id, d])); S.scenDocsAt = Date.now(); render(); }));
-  unwatchGlobal.push(Store.watch('emailTemplates', list => { S.emailTpls = Object.fromEntries(list.map(d => [d.id, d])); S.emailTplsLoaded = true; render(); }));
-  unwatchGlobal.push(Store.watch('bookCodes', list => { S.bookCodes = list; render(); }));
-  unwatchGlobal.push(Store.watch('privatePsych', list => { S.privPsych = Object.fromEntries(list.map(d => [d.id, d])); render(); })); // private psychomotor exams (Bulletin)
-  unwatchGlobal.push(Store.watch('inquiryReplies', list => { S.inqTpls = Object.fromEntries(list.map(d => [d.id, d])); render(); }));
-  unwatchGlobal.push(...adminWatch());
-  unwatchGlobal.push(...twWatch()); // Time Worked (timeclock.js): running timers + your week
+  if (amHelper()) unwatchGlobal.push(...helperWatch()); // (a helper: their own page, and only what's turned on)
+  else {
+    unwatchGlobal.push(Store.watch('meta/settings', d => { S.settings = d; applyTheme(); render(); }));
+    unwatchGlobal.push(Store.watch('meta/cohorts', d => { S.cohortMeta = d || {}; render(); })); // Season, Year, Display name
+    unwatchGlobal.push(Store.watch('shopping', list => { S.shopping = list; render(); }));
+    unwatchGlobal.push(Store.watch('updates', list => { S.updates = list; render(); }));
+    unwatchGlobal.push(Store.watch('scenarios', list => { S.scenDocs = Object.fromEntries(list.map(d => [d.id, d])); S.scenDocsAt = Date.now(); render(); }));
+    unwatchGlobal.push(Store.watch('emailTemplates', list => { S.emailTpls = Object.fromEntries(list.map(d => [d.id, d])); S.emailTplsLoaded = true; render(); }));
+    unwatchGlobal.push(Store.watch('bookCodes', list => { S.bookCodes = list; render(); }));
+    unwatchGlobal.push(Store.watch('privatePsych', list => { S.privPsych = Object.fromEntries(list.map(d => [d.id, d])); render(); })); // private psychomotor exams (Bulletin)
+    unwatchGlobal.push(Store.watch('inquiryReplies', list => { S.inqTpls = Object.fromEntries(list.map(d => [d.id, d])); render(); }));
+    unwatchGlobal.push(...adminWatch());
+    unwatchGlobal.push(...twWatch()); // Time Worked (timeclock.js): running timers + your week
+    unwatchGlobal.push(...hpStaffWatch()); // helpers (Dahlia): their access, to-dos and notes (helper.js)
+  }
   render();
   if (Sheets.flushOutbox) setTimeout(() => Sheets.flushOutbox(), 1500); // anything saved while offline last time
   // The last cohort used opens straight away (while the cohort list loads alongside it).
+  if (amHelper() && S.cohortKey && !hpHasCohort(S.cohortKey)) S.cohortKey = null; // (a helper: only a cohort they have)
   const last = S.cohortKey;
   if (!S.cohorts.length) S.cohorts = keepCopy('cohorts') || []; // last list, until the fresh one arrives
-  if (last && !window.CALLS_ONLY && !window.QUICKLOG_ONLY) selectCohort(last); // (the Inquiries and Quick Log pages don't open a cohort)
+  if (amHelper()) S.cohorts = S.cohorts.filter(c => hpHasCohort(c.key));
+  if (last && !window.CALLS_ONLY && !window.QUICKLOG_ONLY && (!amHelper() || hpHasCohort(last))) selectCohort(last); // (the Inquiries and Quick Log pages don't open a cohort)
   try {
     S.cohorts = await Sheets.listCohorts();
+    if (amHelper()) S.cohorts = S.cohorts.filter(c => hpHasCohort(c.key));
     keepCopy('cohorts', S.cohorts);
   } catch (e) { S.sheetErr = e.offline ? null : e.message; render(); return; } // (offline: the last list)
   S.cohortsLoaded = true;
+  hpCohortSync(); // (a helper's Current cohort follows the Active ones)
   watchPrev();
-  loadScenarios(); // which scenario Docs are in the Drive folders (no need to wait)
+  if (!amHelper() || hOn('library') || hOn('cohort')) loadScenarios(); // which scenario Docs are in the Drive folders (no need to wait)
   // Last one used; otherwise the active cohort that isn't the Test one.
   const pick = S.cohorts.find(c => c.key === S.cohortKey)
     || S.cohorts.find(c => /active/i.test(c.status) && !/^test/i.test(c.key))
     || S.cohorts.find(c => /active/i.test(c.status)) || S.cohorts[0];
+  if (amHelper() && pick && pick.key !== last && !last) { selectCohort(pick.key, { keepView: true }); return; } // (a helper opens on their home page)
   if (pick && pick.key !== last && !window.CALLS_ONLY && !window.QUICKLOG_ONLY) selectCohort(pick.key); else render();
 });
 
@@ -875,6 +890,7 @@ function render() {
     $('#app').innerHTML = S.user ? (window.CALLS_ONLY ? callsShell() : window.QUICKLOG_ONLY ? qlShell() : shell()) : S.authKnown ? signInView() : bootShell();
     S.rendering = false;
     if (typeof syncAdminPanel === 'function') syncAdminPanel(); // (the link panel: outside #app, admin.js)
+    hpSync(); // (a helper's Timesheets: outside #app too, helper.js)
     // Growing text boxes (Schedule stations, etc.) at their full height BEFORE scrolls and the scroll anchor are put back:
     // measured short, the page looked shorter and the anchor scrolled you up.
     document.querySelectorAll('textarea[data-grow]').forEach(grow);
@@ -972,7 +988,7 @@ function sectionSwitch() {
 // Next to Admin: ‹ cohort ›. The arrows step through cohorts. The name: on a cohort page just the name; elsewhere (Admin,
 // Staff, Test Bank) it opens that cohort on Students → Roster. (The full list, + New cohort and former cohorts: the gear menu / ☰.)
 function cohortNav() {
-  if (!S.cohortKey) return '';
+  if (!S.cohortKey || (amHelper() && !hpHasCohort(S.cohortKey))) return '';
   const { prev, next } = cohortSteps(), here = COHORT_VIEWS.includes(S.view);
   const step = (k, dir) => k ? `<button class="cohort-step" data-act="cohortStep" data-k="${esc(k)}" title="${esc(cname(k))}" aria-label="${dir}: ${esc(cname(k))}">${dir === 'Previous' ? '‹' : '›'}</button>`
     : `<span class="cohort-step off" aria-hidden="true">${dir === 'Previous' ? '‹' : '›'}</span>`;
@@ -982,8 +998,9 @@ function cohortNav() {
 }
 
 function shell() {
+  hpGuardView(); // (a helper: only the pages they have)
   const icon = (v, label) => `<button class="icon-btn ${S.view === v ? 'on' : ''}" data-act="view" data-v="${v}" title="${label}" aria-label="${label}">${ICONS[v]}</button>`;
-  const named = (v, word, tip) => `<button class="icon-btn named ${S.view === v ? 'on' : ''}" data-act="view" data-v="${v}" title="${tip}">${ICONS[v]}<span>${word}</span></button>`; // icon + its word
+  const named = (v, word, tip, dot = false) => `<button class="icon-btn named ${S.view === v ? 'on' : ''}${dot ? ' hp-unread' : ''}" data-act="view" data-v="${v}" title="${tip}">${ICONS[v]}<span>${word}</span></button>`; // icon + its word (dot: a helper wrote you a note)
   const aw = ['day', 'week', 'schedule'].includes(S.view);
   return `
   ${Store.configured ? '' : '<div class="sample-bar">Sample mode: pretend students and staff, saved in this browser only.</div>'}
@@ -995,10 +1012,11 @@ function shell() {
     </div>
     <div class="page-title">${pageTitle()}</div>
     <nav class="icons">
-      ${(S.view === 'admin' ? adminHeaderLinks() : S.view === 'staff' ? staffTabs() : (aw ? icon('schedule', 'Schedule') + icon('day', 'Day') + icon('week', 'The Week') : ''))
+      ${amHelper() ? (aw ? icon('schedule', 'Schedule') + icon('day', 'Day') + icon('week', 'The Week') : '') // (a helper: no Links, Time, Test Bank or Staff)
+        : (S.view === 'admin' ? adminHeaderLinks() : S.view === 'staff' ? staffTabs() : (aw ? icon('schedule', 'Schedule') + icon('day', 'Day') + icon('week', 'The Week') : ''))
         // Admin, Staff and Test Bank pages: Time (timeclock.js), Test Bank and Staff. (A cohort's pages: Students is in the
         // middle switch; Time shows there only while your timer runs.)
-        + (['admin', 'staff', 'testbank'].includes(S.view) ? twButton() + named('testbank', 'Test Bank', 'Test Bank: quiz and exam questions, with the right answers') + named('staff', 'Staff', 'Staff: pay, timesheets, the staff list')
+        + (['admin', 'staff', 'testbank'].includes(S.view) ? twButton() + named('testbank', 'Test Bank', 'Test Bank: quiz and exam questions, with the right answers') + named('staff', 'Staff', 'Staff: pay, timesheets, the staff list', hpAnyUnread())
           : twLive() ? twButton() : '')}
       <button class="icon-btn nav-burger" data-act="navOpen" aria-label="Menu">${ICONS.burger}</button>
       <div class="menu-wrap">
@@ -1012,7 +1030,7 @@ function shell() {
     ${offlineBar()}
     ${payBanner()}
     ${S.sheetErr ? `<div class="alert">Couldn’t read the Google Sheet: ${esc(S.sheetErr)} <button class="btn small" data-act="refresh">Try again</button></div>` : ''}
-    ${COHORT_VIEWS.includes(S.view) ? removedNote() : ''}${{ admin: adminView, staff: staffView, testbank: testBankView, course: courseView, day: dayView, week: weekView, schedule: scheduleView, students: studentsView, settings: settingsView }[S.view]()}
+    ${COHORT_VIEWS.includes(S.view) ? removedNote() : ''}${{ admin: amHelper() ? helperHome : adminView, staff: staffView, testbank: testBankView, course: courseView, day: dayView, week: weekView, schedule: scheduleView, students: studentsView, settings: settingsView }[S.view]()}
   </main>
   ${S.open ? drawer() : ''}
   ${S.navOpen ? navPanel() : ''}
@@ -1076,14 +1094,17 @@ function shell() {
   ${S.stationAsk && S.sheet ? stationAskModal() : ''}
   ${S.stationsEd ? stationsModal() : ''}
   ${S.watchAsk && S.sheet ? watchAskModal() : ''}
-  ${S.statusAsk ? statusAskModal() : ''}`;
+  ${S.statusAsk ? statusAskModal() : ''}
+  ${S.hpEd ? hpModal() : ''}
+  ${S.hpBin ? hpBinModal() : ''}
+  ${S.hpScen ? hpScenModal() : ''}`;
 }
 
 function pageTitle() {
-  if (S.view === 'admin') return '<h1>Elevate EMS Admin</h1>'; // (one line: keeps the header short)
+  if (S.view === 'admin') return amHelper() ? `<h1>Hi, ${esc(hpFirst(S.helper && S.helper.name) || 'there')}</h1>` : '<h1>Elevate EMS Admin</h1>'; // (one line: keeps the header short)
   if (S.view === 'staff') return staffTitle();
   if (S.view === 'testbank') return testBankTitle();
-  if (S.view === 'settings') return '<h1>Settings</h1><p>Shared by you and Nick</p>';
+  if (S.view === 'settings') return `<h1>Settings</h1><p>${amHelper() ? 'Just for you' : 'Shared by you and Nick'}</p>`;
   if (COHORT_VIEWS.includes(S.view)) return sectionSwitch(); // (the day strip shows which Academy Week day you're on)
   return '';
 }
@@ -1117,8 +1138,8 @@ function navPanel() {
   return `<div class="overlay side nav-overlay" data-act="navClose"><aside class="nav-panel" data-stop role="dialog" aria-label="Menu">
     <div class="nav-head"><b>Menu</b><button class="x big" data-act="navClose" aria-label="Close">×</button></div>
     <div class="nav-body">
-      <p class="nav-label">Cohort</p>
-      ${row('newCohortOpen', 'New cohort', '<span class="nav-plus">+</span>')}
+      ${amHelper() ? '' : `<p class="nav-label">Cohort</p>
+      ${row('newCohortOpen', 'New cohort', '<span class="nav-plus">+</span>')}`}
       ${staff ? `<p class="nav-label">Staff links</p>${staff}` : ''}
       <p class="nav-label">More</p>
       ${row('view', 'Settings', ICONS.settings, 'data-v="settings"', S.view === 'settings')}${row('refresh', S.loading ? 'Loading…' : 'Refresh from the Google Sheet', '')}${row('signout', `Sign out <span class="muted small">${esc(S.user.email)}</span>`, '')}
@@ -1138,10 +1159,14 @@ function menu() {
   const old = S.cohorts.filter(isOldCohort);
   const shownOld = S.showOld ? old : old.filter(c => c.key === S.cohortKey); // the one you're on always shows
   const opts = main.map(opt).join('') + (shownOld.length ? `<optgroup label="Former & test">${shownOld.map(opt).join('')}</optgroup>` : '');
+  // A helper: only their cohort(s), and nothing to add.
+  const field = amHelper() ? (S.cohorts.length ? `<div class="menu-field"><div class="menu-field-head">Cohort</div>
+      <select id="cohortSel" data-change="cohort" aria-label="Cohort">${S.cohorts.map(opt).join('')}</select></div>` : '')
+    : `<div class="menu-field"><div class="menu-field-head">Cohort<button class="menu-add" data-act="newCohortOpen" title="New cohort" aria-label="New cohort">+</button></div>
+      <select id="cohortSel" data-change="cohort" aria-label="Cohort"${old.length ? ` data-dd-foot="${S.showOld ? 'Hide' : 'Show'} former &amp; test cohorts" data-dd-foot-act="toggleOld"` : ''}>${opts || '<option>Loading…</option>'}</select></div>`;
   return `<div class="menu" data-stop>
-    <div class="menu-field"><div class="menu-field-head">Cohort<button class="menu-add" data-act="newCohortOpen" title="New cohort" aria-label="New cohort">+</button></div>
-      <select id="cohortSel" data-change="cohort" aria-label="Cohort"${old.length ? ` data-dd-foot="${S.showOld ? 'Hide' : 'Show'} former &amp; test cohorts" data-dd-foot-act="toggleOld"` : ''}>${opts || '<option>Loading…</option>'}</select></div>
-    <button class="menu-item" data-act="refresh">${S.loading ? 'Loading…' : 'Refresh from the Google Sheet'}</button>
+    ${field}
+    ${amHelper() && !S.cohortKey ? '' : `<button class="menu-item" data-act="refresh">${S.loading ? 'Loading…' : 'Refresh from the Google Sheet'}</button>`}
     <button class="menu-item" data-act="view" data-v="settings">Settings</button>
     <button class="menu-item" data-act="signout">Sign out <span class="muted small">${esc(S.user.email)}</span></button>
   </div>`;
@@ -1516,6 +1541,7 @@ const STATUS_HELP = { Upcoming: 'Not started. Students can’t log in yet.', Act
   Former: 'Only the Resources tab in the Student Hub; its folder moves to Former/Test Cohorts.' };
 function statusMenu() {
   const st = S.sheet.status || '';
+  if (amHelper()) return `<span class="status-wrap"><span class="status-pill ${slug(st)}">${esc(st || 'Unknown')}</span></span>`; // (only Bella / Nick change it)
   return `<span class="status-wrap"><button class="status-pill ${slug(st)}" data-act="statusMenu" title="Change the status" aria-haspopup="true" aria-expanded="${!!S.statusMenu}">${esc(st || 'Unknown')}</button>
     ${S.statusMenu ? `<div class="status-menu" role="menu">${Object.keys(STATUS_HELP).map(x => x === st
       ? `<div class="status-opt on"><b>${x} ✓</b><span>${STATUS_HELP[x]}</span></div>`
@@ -2756,6 +2782,7 @@ function dayStrip({ phases = true } = {}) {
 }
 
 function box(b, n) {
+  if (b === 'food' && amHelper()) return ''; // (the food order lives in the Staff script: Bella's side)
   const shaded = (b === 'priorities' || b === 'shopping' || b === 'notes' || b === 'food' || b === 'packing' || b === 'scenarios' || b === 'info')
     && !(b === 'notes' && n === 'course'); // the Course page's right column (Notes, Setup, Course To-Do) is cream, like Emails
   const hideKey = b === 'shopping' ? 'shop' : b === 'packing' ? 'pack' : (b === 'docs' || b === 'finalsteps') ? 'docs' : b === 'todo' ? 'todo' : b === 'priorities' ? 'bring'
@@ -2780,7 +2807,7 @@ function box(b, n) {
     const folded = foodFolded(n); // (folded: just the header, at the bottom; Notes takes the room)
     body = head('Food Order', foodHeadBtns(n)) + (folded ? '' : foodBox(n));
     if (folded) return `<section class="box box-food fo-folded" data-box-id="food">${body}</section>`;
-  } else if (b === 'notes' && n === PREP) { // Prep: Staffing instead of Notes (who's working each day)
+  } else if (b === 'notes' && n === PREP && !amHelper()) { // Prep: Staffing instead of Notes (who's working each day; a helper keeps Notes)
     body = head('Staffing', '<button class="btn tiny" data-act="stfSchedOpen">View full schedule</button>') + prepStaffingBody();
   } else if (b === 'notes') {
     body = head('Notes') + notesArea(n, n === PREP || n === FINAL || n === 'course' ? 'Notes' : 'Notes for today');
@@ -4324,7 +4351,7 @@ const clearDone = s => { const c = cellsOf(s); return clearItems().filter(([L]) 
 const isCleared = s => clearDone(s) === clearItems().length;
 const RA_HOWS = ['Requested', 'Self Scheduled'];
 const PW_REVIEWS = [['approved', 'Approved'], ['revisions', 'Needs revisions'], ['rejected', 'Rejected']];
-const meName = () => /^nbrown@/i.test((S.user && S.user.email) || '') ? 'Nick' : 'Bella';
+const meName = () => amHelper() ? hpFirst(S.helper && S.helper.name) || 'Helper' : /^nbrown@/i.test((S.user && S.user.email) || '') ? 'Nick' : 'Bella';
 const shortWhen = v => { if (!v) return ''; const d = typeof v === 'number' ? new Date(v) : isIsoDate(v) ? parseIso(v) : new Date(v); return isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
 // Where they're doing their clinical shifts: Elevate EMS (a Clinical Request; the site once you know it) or their own agency.
 function siteText(s) {
@@ -5401,6 +5428,14 @@ function settingsView() {
   const group = (name, tiles) => { const k = secs.find(x => x[1] === name)[0];
     return `<div class="set-sec ${S.setSec === k ? 'open' : ''}"><button class="set-back" data-act="setSec" data-k="">‹ Settings</button>
       <h2 class="set-group">${name}</h2><div class="set-grid">${tiles.join('')}</div></div>`; };
+  const look = tile('Look', amHelper() ? 'How the app looks for you.' : 'How the app looks for you. Nick picks his own.',
+    `<div class="seg">${THEMES.map(([k, l]) => `<button class="${myTheme() === k ? 'on' : ''}" data-act="theme" data-v="${k}">${l}</button>`).join('')}</div>`);
+  const checked = tile('Checked Items', 'Whether lists start out showing what’s checked off.',
+    `<div class="seg">${[[false, 'Show'], [true, 'Hide']].map(([v, l]) =>
+      `<button class="${!!(S.settings && S.settings.hideCheckedDefault) === v ? 'on' : ''}" data-act="hideDefault" data-v="${v ? 1 : 0}">${l}</button>`).join('')}</div>`);
+  const layout = tile('Page Layout', 'Put every box you’ve dragged back where it started.', `<button class="btn small" data-act="resetLayout">Reset layout</button>`);
+  // A helper (Dahlia): just their own preferences (saved for them only: helper.js).
+  if (amHelper()) return `<div class="settings sec-open"><div class="set-sec open"><h2 class="set-group">Preferences</h2><div class="set-grid">${look}${checked}${S.cohortKey ? layout : ''}</div></div></div>`;
   return `<div class="settings ${S.setSec ? 'sec-open' : ''}">
     <div class="set-list">${[['emtOpen', 'Emails', 'What each email says, when it’s due and who it goes to'], ['bookCodesOpen', 'Book Codes', `${freeCodes().length} unused`],
       ['linksEdOpen', 'Quick Links', 'The Links button on the Admin page'], ['setSec', 'Course &amp; Academy Week', secs[1][2], 'course'], ['setSec', 'Preferences', 'Look, Checked Items, Page Layout', 'prefs'],
@@ -5417,14 +5452,11 @@ function settingsView() {
       tile('Bag Contents', 'What goes in each jump bag pocket, for the daily bag check.', open('bagEdOpen', 'Edit')),
     ])}
     ${group('Preferences', [
-      tile('Look', 'How the app looks for you. Nick picks his own.',
-        `<div class="seg">${THEMES.map(([k, l]) => `<button class="${myTheme() === k ? 'on' : ''}" data-act="theme" data-v="${k}">${l}</button>`).join('')}</div>`),
-      tile('Checked Items', 'Whether lists start out showing what’s checked off.',
-        `<div class="seg">${[[false, 'Show'], [true, 'Hide']].map(([v, l]) =>
-          `<button class="${!!(S.settings && S.settings.hideCheckedDefault) === v ? 'on' : ''}" data-act="hideDefault" data-v="${v ? 1 : 0}">${l}</button>`).join('')}</div>`),
+      look,
+      checked,
       tile('Pay Rate', 'For Time Worked (the Time button): what you and Nick pay yourselves per hour.',
         `<span class="tw-rate">$<input data-change="twRate" value="${twRate()}" inputmode="decimal" aria-label="Pay rate per hour">/hr</span>`),
-      tile('Page Layout', 'Put every box you’ve dragged back where it started.', `<button class="btn small" data-act="resetLayout">Reset layout</button>`),
+      layout,
       tile('FAQ - How it works', 'Answers to how things work, like Pay as, paper W-9s and when PDFs save.', open('faqOpen'), 'off-phone'), // (phones: its own row in the list)
     ])}
   </div>`;
@@ -5885,6 +5917,7 @@ document.addEventListener('input', e => {
   if (emailInput(t)) return; // the email draft pop-up and the template editor
   if (staffInput(t)) return; // the Pay window (staffpay.js)
   if (adminInput(t)) return; // Admin page sticky notes
+  if (hpInput(t)) return; // a helper's Personal Notes (helper.js)
   if (t.dataset.qzd && S.qzDlEd) { qzdInput(t); return; } // Quiz & exam deadlines pop-up
   if (t.dataset.lgt) { if (t.dataset.lgt === 'logsType' && S.logs) S.logs.type = t.value; else S.logsSpType = t.value; render(); return; } // (Logs: the Type filter)
   if (!k) return;
@@ -6973,7 +7006,7 @@ async function act(a, el = {}, e) {
         break;
       }
       default:
-        if (!(await scenAct(a, el, e)) && !(await emailAct(a, el, e)) && !(await adminAct(a, el, e)) && !(await tbAct(a, el)) && !(await staffAct(a, el)) && !(await twAct(a, el)) && !(await packetAct(a, el)) && !(await certAct(a, el)) && !(await paperAct(a, el)) && !(await bpAct(a, el)) && !(await shipAct(a, el)) && !(await dueAct(a, el)) && !(await rosterAct(a, el))) console.warn('Unknown action', a);
+        if (!(await scenAct(a, el, e)) && !(await emailAct(a, el, e)) && !(await adminAct(a, el, e)) && !(await tbAct(a, el)) && !(await staffAct(a, el)) && !(await twAct(a, el)) && !(await packetAct(a, el)) && !(await certAct(a, el)) && !(await paperAct(a, el)) && !(await bpAct(a, el)) && !(await shipAct(a, el)) && !(await dueAct(a, el)) && !(await rosterAct(a, el)) && !(await hpAct(a, el))) console.warn('Unknown action', a);
         break;
       case 'resetLayout':
         await Store.set('meta/settings', { layout: null, prepLayout: null, finalLayout: null, courseLayout: null, courseDoneLayout: null });

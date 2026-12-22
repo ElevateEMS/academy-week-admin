@@ -14,7 +14,7 @@ const STAFF_DIR_SHEET = 'https://docs.google.com/spreadsheets/d/1RndW9t7N04G9RWR
 const PAYROLL_DOCS = '1bT0NbX2dRtObD7-64ytWag_XaTKGPC2a';
 const PEOPLE_ICON = '<svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.4-3.2 2.6-5.2 5.5-5.2s5.1 2 5.5 5.2"/><circle cx="16.5" cy="9.5" r="2.6"/><path d="M15.2 14.1c.4-.1.9-.2 1.3-.2 2.4 0 4.2 1.7 4.5 4.5"/></svg>';
 const PAY_ROLES = ['EC & Equivalent', 'Non-Certified Instructor', 'Assistant', 'Patient']; // the pay scale's names (rates: Payroll tab)
-const staffReady = () => typeof STAFF_SCRIPT_URL === 'string' && !/PASTE/.test(STAFF_SCRIPT_URL) && Store.configured;
+const staffReady = () => typeof STAFF_SCRIPT_URL === 'string' && !/PASTE/.test(STAFF_SCRIPT_URL) && Store.configured && !amHelper(); // (a helper: no staff pay)
 
 const StaffApi = {
   async call(action, params = {}) {
@@ -164,7 +164,7 @@ function staffListBox(a) {
         ${S.staffShowAway ? staffGroups(away).flatMap(([, list]) => list).map(staffRow).join('') : ''}` : ''}
     </div></section>`;
   function staffRow(p) { return `<div class="st-row st-click ${p.inactive ? 'away' : ''}" data-act="staffEdOpen" data-name="${esc(p.name)}">
-        <span class="st-name"><button class="link-btn" data-act="staffEdOpen" data-name="${esc(p.name)}">${esc(p.name)}</button>${p.role || p.roleText ? `<span class="muted small st-role">${esc(p.role || p.roleText)}${staffAlso(p.name) ? ' · ' + esc(staffAlso(p.name)) : ''}</span>` : '<span class="small st-role tbd">No role picked</span>'}</span>
+        <span class="st-name"><button class="link-btn" data-act="staffEdOpen" data-name="${esc(p.name)}">${esc(p.name)}</button>${hpKeyBtn(p.name)}${p.role || p.roleText ? `<span class="muted small st-role">${esc(p.role || p.roleText)}${staffAlso(p.name) ? ' · ' + esc(staffAlso(p.name)) : ''}</span>` : '<span class="small st-role tbd">No role picked</span>'}</span>
         <span class="st-phone">${p.phone ? `<a href="tel:${esc(p.phone.replace(/[^\d+]/g, ''))}">${esc(p.phone)}</a>` : '<span class="tbd">None</span>'}</span>
         <span class="st-email">${p.email ? esc(p.email) : '<span class="tbd">None</span>'}</span>
         ${showPortal ? `<span class="c st-portal">${p.account ? '<span class="st-check" title="Staff Portal account set up">✓</span>' : '<span class="muted" title="No Staff Portal account yet">–</span>'}</span>` : ''}
@@ -273,6 +273,7 @@ function staffEdModal() {
         : `<label class="check-line se-away"><input type="checkbox" data-act="staffEdW9Paper" ${e.w9Paper ? 'checked' : ''}> <span><b>W-9 received on paper</b>${e.w9PaperWas ? ' since ' + esc(e.w9Date) : ''} · W-9 shows ✓ and Staff Portal clears reminder</span></label>`) : ''}
       <label class="check-line se-away"><input type="checkbox" data-act="staffEdInactive" ${e.inactive ? 'checked' : ''}> <span><b>Inactive</b> · away for now (school, out of town). Not listed for scheduling; their pay and info stay. Saved in the Staff Directory’s Status column.</span></label>
       ${e.orig && e.account ? `<p class="small"><button class="link" data-act="staffResetPw">Reset their Staff Portal password</button></p>` : ''}
+      ${e.orig ? `<p class="small"><button class="link" data-act="hpOpen" data-name="${esc(e.orig)}">${hpByName(e.orig) ? 'Admin app: access, to-dos and notes' : 'Give them their own Admin app sign-in'}</button></p>` : ''}
       ${e.err ? `<div class="alert">${esc(e.err)}</div>` : ''}
     </div>
     <div class="modal-foot">${e.orig && S.drafts['se-role'] !== 'Volunteer' && wk ? `<button class="link se-hourly" data-act="staffEdHourly" title="Opens their Pay window for ${esc(wk.cohort)} Academy Week">Set up hourly work</button>` : ''}

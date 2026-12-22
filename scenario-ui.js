@@ -593,7 +593,8 @@ function libUnsaved() {
   return false;
 }
 function libModal() {
-  const tab = S.libTab;
+  const ro = amHelper(); // a helper (Dahlia): look and print only (helper.js hpScenView)
+  const tab = ro ? 'scen' : S.libTab;
   const tabBtn = (t, label) => `<button class="bag-tab ${tab === t ? 'on' : ''}" data-act="libTab" data-t="${t}">${label}</button>`;
   const body = tab === 'addons' ? libAddons() : tab === 'req' ? libReq() : libScenarios();
   const foot = tab === 'addons' ? '<span class="muted small">Add-ons are twists you add to a scenario for a skill it doesn’t have. The builder and Additional Scenarios use them.</span><button class="btn primary" data-act="addonSave">Save add-ons</button>'
@@ -601,14 +602,14 @@ function libModal() {
     : '';
   return `<div class="overlay" data-act="libClose"><div class="modal lib" data-stop>
     <div class="modal-head"><h2>Scenario Library</h2><button class="x big" data-act="libClose" aria-label="Close">×</button></div>
-    <div class="bag-tabs">${tabBtn('scen', 'Scenarios')}${tabBtn('addons', 'Add-ons')}${tabBtn('req', 'Requirements')}</div>
+    ${ro ? '' : `<div class="bag-tabs">${tabBtn('scen', 'Scenarios')}${tabBtn('addons', 'Add-ons')}${tabBtn('req', 'Requirements')}</div>`}
     <div class="modal-body" data-keep-scroll="lib">${body}</div>
     ${foot ? `<div class="modal-foot">${foot}</div>` : ''}
   </div></div>`;
 }
 
 function libScenarios() {
-  const all = scenLib();
+  const all = scenLib(), ro = amHelper();
   const f = S.libFilter, q = (S.drafts.libSearch || '').trim().toLowerCase();
   const counts = {
     all: all.length, medical: all.filter(s => s.cat === 'medical').length, trauma: all.filter(s => s.cat === 'trauma').length,
@@ -619,20 +620,21 @@ function libScenarios() {
     && (!q || s.name.toLowerCase().includes(q) || skillText(s.skills).toLowerCase().includes(q)));
   const chip = (k, l) => `<button class="chip small ${f === k ? 'on' : ''}" data-act="libFilter" data-f="${k}">${l} <b>${counts[k]}</b></button>`;
   const statusTag = s => s.gone ? '<span class="tag red">Doc missing</span>'
-    : s.status === 'checked' ? '' // once you've saved it, the "Suggested" tag just goes away
+    : s.status === 'checked' || ro ? '' // once you've saved it, the "Suggested" tag just goes away
     : s.status === 'suggested' ? '<span class="tag">Suggested</span>' : '<span class="tag warn">New: needs tags</span>';
 
   return `
     ${S.scenErr ? `<div class="alert small">Couldn’t list the scenario folders: ${esc(S.scenErr)} Showing the scenarios known on Oct 20 instead.</div>` : !S.scenLive ? '<p class="muted small">Checking the Drive folders for new Docs…</p>' : ''}
-    <div class="lib-top"><div class="chips">${chip('all', 'All')}${chip('medical', 'Medical')}${chip('trauma', 'Trauma')}${chip('star', '★ Always')}${chip('check', 'Not checked yet')}${counts.new ? chip('new', 'New') : ''}</div>
+    ${ro ? '<p class="muted small">Tap a scenario to see it and print it.</p>' : ''}
+    <div class="lib-top"><div class="chips">${chip('all', 'All')}${chip('medical', 'Medical')}${chip('trauma', 'Trauma')}${ro ? '' : chip('star', '★ Always') + chip('check', 'Not checked yet') + (counts.new ? chip('new', 'New') : '')}</div>
       <input id="libSearchIn" class="search" data-draft="libSearch" placeholder="Find a scenario or skill" value="${esc(S.drafts.libSearch || '')}"></div>
     <ul class="lib-list">${shown.map(s => `<li class="${S.libSel === s.id ? 'open' : ''}">
-      <div class="lib-line">${s.every ? `<span class="star-btn on" title="In every week (Day ${s.every})">★</span>`
+      <div class="lib-line">${ro ? '' : s.every ? `<span class="star-btn on" title="In every week (Day ${s.every})">★</span>`
         : `<button class="star-btn ${s.star ? 'on' : ''}" data-act="libStar" data-id="${s.id}" title="${s.star ? 'Always included: click to undo' : 'Always include this in every plan'}">${s.star ? '★' : '☆'}</button>`}
-      <button class="lib-row" data-act="libSel" data-id="${s.id}">
+      <button class="lib-row" data-act="${ro ? 'hpScenView' : 'libSel'}" data-id="${s.id}">
         <span class="lr-name">${esc(s.name)}</span><span class="tag ${s.cat}">${s.cat}</span>${statusTag(s)}${s.every ? `<span class="tag ok">Every week · Day ${s.every}</span>` : ''}${Object.keys(s.extras).length ? `<span class="trait">+${Object.keys(s.extras).length} optional</span>` : ''}${Object.keys(s.traits).filter(t => s.traits[t]).map(t => `<span class="trait">${esc(TRAIT_NAME[t])}</span>`).join('')}
         <span class="lr-skills">${s.skills ? esc(skillText(s.skills)) : '<em>no tags yet</em>'}</span></button>${S.libAdd ? addCell(s) : ''}</div>
-      ${S.libSel === s.id ? libEditor(s) : ''}</li>`).join('') || '<li class="empty">No scenarios match.</li>'}</ul>`;
+      ${S.libSel === s.id && !ro ? libEditor(s) : ''}</li>`).join('') || '<li class="empty">No scenarios match.</li>'}</ul>`;
 }
 
 function libEditor(s) {

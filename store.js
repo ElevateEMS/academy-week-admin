@@ -56,6 +56,7 @@ const Store = (() => {
       },
       async claim(path, field) { const all = read(); if ((all[path] || {})[field]) return false; await this.set(path, { [field]: true }); return true; },
       async claimValue(path, field, value) { const all = read(); if ((all[path] || {})[field]) return false; await this.set(path, { [field]: value }); return true; },
+      setRedirect() {},
       newId,
     };
   }
@@ -64,6 +65,10 @@ const Store = (() => {
   const auth = firebase.auth();
   const db = firebase.firestore();
   db.enablePersistence({ synchronizeTabs: true }).catch(err => console.warn('No offline cache:', err.code));
+
+  // A helper (Dahlia, helper.js): their changes to shared settings (meta/settings) go to their own copy instead.
+  let redirect = null;
+  const at = p => redirect ? redirect(p) : p;
 
   // Offline, a save lands on this device at once and syncs later. Don't wait for it.
   const write = p => {
@@ -87,11 +92,12 @@ const Store = (() => {
       if (isDocPath(path)) return db.doc(path).onSnapshot(s => cb(s.exists ? s.data() : null), onErr);
       return db.collection(path).onSnapshot(s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), onErr);
     },
-    set: (path, data, merge = true) => write(db.doc(path).set(data, { merge })),
+    set: (path, data, merge = true) => write(db.doc(at(path)).set(data, { merge })),
     async add(colPath, data) { const ref = db.collection(colPath).doc(); await write(ref.set(data)); return ref.id; },
-    del: path => write(db.doc(path).delete()),
+    del: path => write(db.doc(at(path)).delete()),
     // One document as it is now (this device's copy first; the server if it isn't here). undefined: couldn't tell.
     async get(path) {
+      path = at(path);
       try { const s = await db.doc(path).get({ source: 'cache' }); return s.exists ? s.data() : null; }
       catch { try { const s = await db.doc(path).get(); return s.exists ? s.data() : null; } catch { return undefined; } }
     },
@@ -106,18 +112,19 @@ const Store = (() => {
       return s.docs.map(d => ({ id: d.id, ...d.data() }));
     },
     claim: (path, field) => db.runTransaction(async tx => {
-      const ref = db.doc(path), snap = await tx.get(ref);
+      const ref = db.doc(at(path)), snap = await tx.get(ref);
       if (snap.exists && snap.data()[field]) return false;
       tx.set(ref, { [field]: true }, { merge: true });
       return true;
     }),
     // The same, but sets doc.field = value (a book code given to one student). False if it already has one.
     claimValue: (path, field, value) => db.runTransaction(async tx => {
-      const ref = db.doc(path), snap = await tx.get(ref);
+      const ref = db.doc(at(path)), snap = await tx.get(ref);
       if (snap.exists && snap.data()[field]) return false;
       tx.set(ref, { [field]: value }, { merge: true });
       return true;
     }),
+    setRedirect(fn) { redirect = fn || null; },
     newId,
   };
 })();
@@ -180,7 +187,8 @@ const Undo = (() => {
   const NOUNS = { todos: 'to-do', shopping: 'shopping item', packing: 'packing item', adminTodos: 'Bulletin to-do', adminNotes: 'sticky note',
     adminDates: 'date', warnings: 'warning', contacts: 'patient contact note', scenarios: 'scenario', psychCands: 'candidate', privatePsych: 'private exam',
     emailTemplates: 'email template', bookCodes: 'book code', updates: 'update', days: 'day', staff: 'staffing', students: 'student info',
-    inquiryReplies: 'reply template', meta: 'settings', cohorts: 'cohort setting', tbChapters: 'Test Bank question', tbSets: 'quiz list' };
+    inquiryReplies: 'reply template', meta: 'settings', cohorts: 'cohort setting', tbChapters: 'Test Bank question', tbSets: 'quiz list',
+    stickies: 'sticky note', notes: 'note', helpers: 'Admin app access' };
   // Named after the item(s) it touched (a to-do, a sticky note…); the cohort's or settings' own bookkeeping doesn't count.
   function label(g) {
     const verb = st => st.before == null ? 'add' : st.after == null ? 'delete' : 'change';
