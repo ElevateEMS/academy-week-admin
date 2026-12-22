@@ -33,7 +33,7 @@ const HP_ICONS = {
   book: '<svg viewBox="0 0 24 24"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H11v15H5.5c-.8 0-1.5.7-1.5 1.5z"/><path d="M20 5.5c0-.8-.7-1.5-1.5-1.5H13v15h5.5c.8 0 1.5.7 1.5 1.5z"/><path d="M4 20.5V5.5M20 20.5V5.5"/></svg>',
   printer: '<svg viewBox="0 0 24 24"><path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="8" rx="2"/><path d="M7 14h10v6.5H7z"/></svg>',
   clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
-  key: '<svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8.5-8.5M16 7l2.5 2.5M14 9l2 2"/></svg>',
+  note: '<svg viewBox="0 0 24 24"><path d="M6 3.5h9.5L19 7v12.5c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-15c0-.6.4-1 1-1z"/><path d="M15 3.5V7.5h4M8.5 11h7M8.5 14h7M8.5 17h4.5"/></svg>',
 };
 const hpWhen = at => { if (!at) return ''; const d = new Date(at), today = new Date().toDateString() === d.toDateString();
   return today ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
@@ -160,10 +160,11 @@ const hpByEmail = email => (S.helpers || []).find(h => h.id === email) || null;
 const hpByName = name => (S.helpers || []).find(h => String(h.staffName || '').trim().toLowerCase() === String(name || '').trim().toLowerCase()) || null;
 const hpUnread = h => !!h && ((S.hpNotesBy || {})[h.id] || []).some(n => n.by === 'helper' && (n.at || 0) > (h.staffSeen || 0));
 const hpAnyUnread = () => (S.helpers || []).some(hpUnread);
-// Their row on the Staff list: the key icon (a dot when they've written a note you haven't read).
+// Their row on the Staff list and their edit window's title: the notepad icon (a dot when they've written a note you
+// haven't read). Opens the Admin app pop-up (To-dos · Notes · Access).
 function hpKeyBtn(name) {
   const h = hpByName(name);
-  return h ? `<button class="eye hp-key ${hpUnread(h) ? 'unread' : ''}" data-act="hpOpen" data-email="${esc(h.id)}" title="Admin app: access, to-dos and notes" aria-label="Admin app: access, to-dos and notes">${HP_ICONS.key}</button>` : '';
+  return h ? `<button class="eye hp-key ${hpUnread(h) ? 'unread' : ''}" data-act="hpOpen" data-email="${esc(h.id)}" title="Admin app: to-dos, notes and access" aria-label="Admin app: to-dos, notes and access">${HP_ICONS.note}</button>` : '';
 }
 let hpSubs = {};
 function hpStaffWatch() {

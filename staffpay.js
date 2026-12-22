@@ -250,7 +250,7 @@ function staffEdModal() {
   const e = S.staffEd, v = k => esc(S.drafts['se-' + k] ?? ''), wk = nextWeek(S.staffAll);
   const f = (k, label, type = 'text', ph = '') => `<label class="field">${label}<input id="se-${k}" type="${type}" data-draft="se-${k}" value="${v(k)}" placeholder="${ph}" autocomplete="off"></label>`;
   return `<div class="overlay" data-act="staffEdClose"><div class="modal small-modal" data-stop>
-    <div class="modal-head"><h2>${e.orig ? esc(e.orig) : 'Add someone'}</h2><button class="x big" data-act="staffEdClose" aria-label="Close">×</button></div>
+    <div class="modal-head"><h2>${e.orig ? esc(e.orig) + (hpByName(e.orig) ? hpKeyBtn(e.orig) : '') : 'Add someone'}</h2><button class="x big" data-act="staffEdClose" aria-label="Close">×</button></div>
     <div class="modal-body pad-top">
       ${f('name', 'Name (as they should be paid)')}
       <label class="field">Maximum eligible role<select id="se-role" data-draft="se-role">

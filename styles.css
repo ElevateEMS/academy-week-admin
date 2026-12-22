@@ -4220,6 +4220,8 @@ button.ce-row.ce-syl:hover > span { text-decoration: underline; }
 .eye.hp-key { position: relative; margin-left: 6px; opacity: .55; }
 .eye.hp-key:hover { opacity: 1; }
 .eye.hp-key svg { width: 15px; height: 15px; }
+.modal-head h2 .eye.hp-key { margin-left: 10px; vertical-align: middle; }
+.modal-head h2 .eye.hp-key svg { width: 19px; height: 19px; }
 .eye.hp-key.unread { opacity: 1; }
 .eye.hp-key.unread::after, .icon-btn.hp-unread::after { content: ''; position: absolute; top: 0; right: -1px; width: 7px; height: 7px; border-radius: 50%; background: #c9695e; }
 .icon-btn.hp-unread { position: relative; }
