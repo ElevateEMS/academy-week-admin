@@ -2557,13 +2557,21 @@ async function gbFlagSet(id, status) {
 async function gbRetake(on, more) {
   const c = S.gb.cell, note = more ? String(S.drafts['gbr-note'] || '').trim() : '';
   if (more && !note) { toast('Add a short reason first.'); return; }
-  await retakeSet(c.sid, c.k, on, more, note);
+  if (await retakeSet(c.sid, c.k, on, more, note) === false) return;
   delete S.drafts['gbr-note'];
   gbCellOpen(c.sid, c.k);
 }
 // A module exam's retake (the Gradebook cell and Coursework's Extra attempts card): unlocked / taken back / another try.
 async function retakeSet(sid, k, on, more, note = '') {
   const s = studentBySid(sid), m = k.slice(5), tries = gbEff(sid, k).tries; // (taking back after a used retake goes back to 'used', not a fresh retake)
+  // One course exam retake (Dec 22): a heads-up, never a block, when they've already had their retake on another exam (a
+  // module exam, or the final once its retake is typed in). "Another try" (a crash, a dead laptop) doesn't count.
+  if (on && !more) {
+    const other = [1, 2, 3, 4, 5].map(n => 'exam-' + n).find(x => x !== k && ['unlocked', 'used'].includes(gbEff(sid, x).retake));
+    const fin = ((S.grades || {})[sid] || {}).retake != null;
+    const where = other ? 'the Module ' + other.slice(5) + ' Exam' : fin ? 'the final exam' : '';
+    if (where && !confirm(`${s ? firstName(s.name) : 'They'} already used their one course exam retake on ${where}. Allow this one anyway?`)) return false;
+  }
   await Store.set(P('qzScores/' + sid), { exams: { [m]: { retake: on ? 'unlocked' : tries >= 2 ? 'used' : null } } });
   await Store.add(P('gradeLog'), { at: Date.now(), by: meName(), sid, name: s ? s.name : '', key: k, kind: more ? 'retake another try' : on ? 'retake unlocked' : 'retake taken back', before: null, after: null, note });
   toast(more ? 'Another try unlocked: it shows on their Course Content now.' : on ? 'Retake unlocked: it shows on their Course Content now.' : 'Retake taken back.');
