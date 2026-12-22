@@ -3486,7 +3486,7 @@ function studentRecordHtml(s, { drop = null, after = '' } = {}) {
       has ? ['Next installment', e(usd(p.payAmt)) + (p.next ? ' · due ' + e(fullDate(p.next)) : '') + ' · ' + (p.paidNext ? 'paid' : 'not paid')] : null,
       has ? ['Final installment', e(usd(p.payAmt)) + (p.final ? ' · due ' + e(fullDate(p.final)) : '') + ' · ' + (p.paidFinal ? 'paid' : 'not paid')] : null,
       p.disc ? ['Discount', e(usd(p.disc) + ' off each installment' + (p.discNote ? ' · ' + p.discNote : ''))] : null]))}
-    ${has ? sec('Paperwork &amp; assignments', `<table class="list"><tr><th>Item</th><th>Done</th></tr>${assignList().map(([L, label]) => `<tr><td>${e(label)}</td><td>${L === 'pw' ? e((assignDone(s, L) ? 'Submitted · ' : '') + (s.contacts || 0) + ' of ' + CONTACTS_DONE + ' patient contacts') : L === 'qz:ride' ? (assignDone(s, L) ? 'Passed' : 'Not yet') : L === RC.sched ? e(c[L] || '–') : yn(c[L])}</td></tr>`).join('')}
+    ${has ? sec('Paperwork &amp; assignments', `<table class="list"><tr><th>Item</th><th>Done</th></tr>${assignList().map(([L, label]) => `<tr><td>${e(label)}</td><td>${L === 'pw' ? e((assignDone(s, L) ? 'Submitted · ' : '') + (s.contacts || 0) + ' of ' + CONTACTS_DONE + ' patient contacts') : L === 'qz:ride' ? (assignDone(s, L) ? 'Passed' : 'Not yet') : L === 'qz:sheet' ? e(sheetText(s)) : L === RC.sched ? e(c[L] || '–') : yn(c[L])}</td></tr>`).join('')}
       <tr><td>CPR</td><td>${c[RC.cpr] ? 'Card uploaded' : c[RC.cprSign] ? 'Class ' + e(c[RC.cprSign]) : '–'}</td></tr><tr><td>Clinical Clearance</td><td>${isCleared(s) ? 'Cleared' : 'Not cleared (' + clearDone(s) + ' of ' + clearItems().length + ')'}</td></tr></table>`) : ''}
     ${sec('Grades', kv([['Coursework', e(gradeNum(g.coursework))], ['Final exam', e(gradeNum(g.final))], g.retake != null ? ['Final retake', e(gradeNum(g.retake))] : null,
       ['Course grade', '<b>' + e(gradeNum(g.shown)) + '</b>' + (g.override != null ? ' (typed from JBL)' : '')]]))}
@@ -4702,9 +4702,13 @@ function contactsCrunch() {
   return isIsoDate(start) && todayIso() >= addDays(start, -CONTACTS_COLOR_DAYS);
 }
 const cellsOf = s => s.cells || {};
+// Patient Assessment Skill Sheet (Dec 21): when the student first downloaded it in the portal (qzScores.sheet.at).
+const sheetAt = s => ((((S.qzScores || {})[s.sid] || {}).sheet) || {}).at || null;
+const sheetText = s => sheetAt(s) ? 'Downloaded ' + new Date(sheetAt(s)).toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: '2-digit' }) : 'Not yet';
 const assignDone = (s, L) => L === RC.contacts ? (s.contacts || 0) >= CONTACTS_MIN // contacts: 5+ = the pre-Academy Week assignment's done
   : L === 'qz:syl' ? gbSylInfo(s.sid).passed // (the Syllabus Quiz: passed)
   : L === 'qz:ride' ? (e => e.v != null && e.v >= gbPass('ride'))(gbEff(s.sid, 'ride')) // (the Clinical Readiness Quiz, passed)
+  : L === 'qz:sheet' ? !!sheetAt(s) // (the Patient Assessment Skill Sheet: downloaded in the portal)
   : L === 'pw' ? !!(((S.studentsDoc[s.sid] || {}).paperwork || {}).submitted) // (Clinical Paperwork & Patient Contacts: submitted)
   : !!cellsOf(s)[L];
 // Dec 2026: the same assignments as the student's portal Assignments page, in its order and groups, so the counts match
@@ -4718,7 +4722,7 @@ function assignList() {
   if (svPortalClass()) a.push(['qz:ride', 'Clinical Readiness Quiz', 'status', C]);
   if (reviewReq()) a.push([RC.review, 'Review Session: Assessment', null, C]);
   a.push([RC.clear, 'Clinical Readiness Attestation', null, C], [RC.vitals, 'Vital Signs Practice', null, C], ['pw', 'Clinical Paperwork & Patient Contacts', 'status', C],
-    [RC.prep, 'Test Prep Practice Quiz', null, A], [RC.comp, 'Academy Week Attestation', null, A]);
+    ...(svPortalClass() ? [['qz:sheet', 'Patient Assessment Skill Sheet', 'status', A]] : []), [RC.prep, 'Test Prep Practice Quiz', null, A], [RC.comp, 'Academy Week Attestation', null, A]);
   return a;
 }
 const numOrNull = v => { const n = parseFloat(String(v ?? '').replace(/[^\d.]/g, '')); return isFinite(n) ? n : null; };
@@ -5035,7 +5039,7 @@ function ceLine(s, [L, label, kind], { bare = false } = {}) {
   if (L === 'qz:syl') return sylRow(s).replace('class="ce-row ce-tick ce-syl"', 'class="ce-row ce-tick ce-syl"'); // (one line; click: its review)
   if (kind === 'status') { // (followed, not ticked: the quiz score, their clinical site, their paperwork submission)
     const done = assignDone(s, L), e = L === 'qz:ride' ? gbEff(s.sid, 'ride') : null;
-    const txt = L === 'qz:ride' ? (e.v != null ? esc(gradeNum(e.v)) + '%' : 'Not taken') : L === RC.sched ? siteText(s)
+    const txt = L === 'qz:ride' ? (e.v != null ? esc(gradeNum(e.v)) + '%' : 'Not taken') : L === RC.sched ? siteText(s) : L === 'qz:sheet' ? esc(sheetText(s))
       : done ? '' : esc((s.contacts || 0) + ' of ' + CONTACTS_DONE + ' contacts'); // (paperwork: the check says it's in)
     return `<div class="ce-row ce-tick">${circle(done, 'disabled')}<span>${esc(label)}</span><span class="muted small ce-aside">${txt}</span></div>`;
   }
