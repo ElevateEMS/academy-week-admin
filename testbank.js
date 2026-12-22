@@ -257,16 +257,16 @@ function tbCard(cid, qid, q, o) {
     : ib('exam', 1, `Add to the Module ${m} exam`, TB_EXAM_ICON);
   const cfm = t.cfm && t.cfm.key === key ? t.cfm : null;
   const qx = t.qx && t.qx.key === key ? t.qx : null, del = t.del === key;
-  const pills = `${o.inQuiz && o.tab !== 'quiz' && !o.exam ? '<span class="tb-tag ok">✓ On quiz</span>' : ''}${onExamTag}${tags}`;
+  const onQuizTag = o.inQuiz && o.tab !== 'quiz' && !o.exam ? '<span class="tb-tag ok">✓ On quiz</span>' : '';
+  const pills = `${typeTags}${onQuizTag}${onExamTag}${sideTags}`;
   const btns = `<span class="tb-card-btns">${edit ? '' : `${quizBtn}${examBtn}<button class="copy-btn" data-act="tbEdit" data-ch="${cid}" data-q="${qid}" title="Fix the wording" aria-label="Fix the wording">${ICONS.pencil}</button>${q.mine ? `<button class="copy-btn" data-act="tbDel" data-key="${key}" title="Delete this question" aria-label="Delete this question">${ICONS.trash}</button>` : ''}`}</span>`;
   const asks = `${qx ? `<div class="tb-ask">This one is also on the <b>Module ${qx.m} exam</b>. Take it off the exam too? <button class="btn tiny primary" data-act="tbQx" data-both="1">Take off both</button><button class="btn tiny" data-act="tbQx" data-both="0">Just the quiz</button><button class="link" data-act="tbQxNo">Cancel</button></div>` : ''}
     ${cfm ? `<div class="tb-ask">${cfm.what === 'quiz' ? (cfm.on ? `Add this to the <b>${qzName}</b>?` : `Take this off the <b>${qzName}</b>?`)
       : (cfm.on ? `Add this to the <b>Module ${m} exam</b>?` : `Take this off the <b>Module ${m} exam</b>?`)} <button class="btn tiny primary" data-act="tbCfmYes">${cfm.on ? 'Add' : 'Take off'}</button><button class="link" data-act="tbCfmNo">Cancel</button></div>` : ''}
     ${del ? `<div class="tb-ask">Delete this question from the Test Bank? It comes off every quiz and exam it’s on, and this can’t be undone. <button class="btn tiny primary danger" data-act="tbDelYes" data-ch="${cid}" data-q="${qid}">Delete</button><button class="link" data-act="tbDelNo">Cancel</button></div>` : ''}`;
-  // Plain questions: pills + icons float top-right and the question starts on the first line.
-  // Specialty / Select all / Drag & drop / Dropdowns / True-False keep the tag row on top.
-  const flow = !edit && !typeTags;
-  const onQuizTag = o.inQuiz && o.tab !== 'quiz' && !o.exam ? '<span class="tb-tag ok">✓ On quiz</span>' : '';
+  // Every question: pills + icons float top-right and the question starts on the first line, next to its number.
+  // While editing, the tag row stays on top.
+  const flow = !edit;
   const num = o.n ? `<span class="tb-num">${o.n}</span>` : '';
   const body = edit ? tbEditBody(cid, qid, q)
     : tbShowBody(cid, qid, q, ask, pick, flow ? `<span class="tb-card-right">${pills ? `<span class="tb-tags">${pills}</span>` : ''}${btns}</span>${num}` : '', flow ? asks : '');
@@ -293,7 +293,7 @@ function tbHistText(h, q) {
 }
 // The question as students would see it, with the right answer(s) marked. Click a choice to make it the right one.
 function tbShowBody(cid, qid, q, ask, pick, lead = '', afterStem = '') {
-  if (q.type === 'drag' || q.type === 'dropdown') return tbGapBody(cid, qid, q, pick);
+  if (q.type === 'drag' || q.type === 'dropdown') return tbGapBody(cid, qid, q, pick, lead, afterStem);
   const right = new Set(q.correct || []), sel = pick ? new Set(pick.sel) : null;
   const choice = (c, i) => {
     const on = sel ? sel.has(i) : right.has(i);
@@ -308,14 +308,14 @@ function tbShowBody(cid, qid, q, ask, pick, lead = '', afterStem = '') {
       : `<button class="link small tb-change" data-act="tbPick" data-ch="${cid}" data-q="${qid}">Change the right answers</button>`) : ''}`;
 }
 // Drag & drop / dropdowns: each blank shows its right choice; "Change the right answers" turns them into menus.
-function tbGapBody(cid, qid, q, pick) {
+function tbGapBody(cid, qid, q, pick, lead = '', afterStem = '') {
   const groupOf = c => (q.groups || [])[c] || 1;
   const stem = tbImgs(q.stem).replace(/\{\{(\d+)\}\}/g, (m, n) => {
     const i = Number(n), right = (q.gaps || [])[i];
     if (pick) return `<select class="tb-gap-sel" data-change="tbGap" data-i="${i}">${q.choices.map((c, j) => groupOf(j) === groupOf(right) ? `<option value="${j}" ${pick.sel[i] === j ? 'selected' : ''}>${esc(tbPlain(c))}</option>` : '').join('')}</select>`;
     return `<span class="tb-gap" title="Blank ${i + 1}">${esc(tbPlain(q.choices[right] || '?'))}</span>`;
   });
-  return `<div class="tb-stem">${stem}</div>
+  return `<div class="tb-stem">${lead}${stem}</div>${afterStem}
     <p class="tb-pool"><span class="muted small">Options:</span> ${q.choices.map(c => `<span class="tb-opt">${esc(tbPlain(c))}</span>`).join('')}</p>
     ${pick ? `<div class="tb-ask">Pick the right choice for each blank.${tbTakenNote()} <button class="btn tiny primary" data-act="tbPickSave">Save</button><button class="link" data-act="tbPickNo">Cancel</button></div>`
       : `<button class="link small tb-change" data-act="tbPick" data-ch="${cid}" data-q="${qid}">Change the right answers</button>`}`;
