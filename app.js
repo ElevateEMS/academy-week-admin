@@ -1851,10 +1851,10 @@ function gbDeadlineBox(sid, k) {
   const x = ((S.studentsDoc[sid] || {}).qzExt || {})[k], dk = f => 'qzx-' + f + '-' + sid;
   const now = x && x.due ? `Extended to <b>${esc(qzWhen(x.due))}</b> <span class="muted small">(was ${esc(qzWhen(x.was))}${x.by ? ' · ' + esc(x.by) : ''}${x.note ? ' · “' + esc(x.note) + '”' : ''})</span>
       <button class="link" data-act="qzxDel" data-sid="${sid}" data-k="${k}">Remove extension</button>` : `Due <b>${esc(qzWhen(qzDueOf(k)))}</b>`;
-  return `<h3 class="gbd-h">Deadline</h3><p class="gbd-now">${now}</p>
+  return `<h3 class="gbd-h">Deadline extension</h3><p class="gbd-now">${now}</p>
     <div class="qzx-form gbd-dl"><span class="qzx-when">${datePicker(dk('d'), { optional: true, empty: 'Pick a date', title: 'New deadline' })}<select class="tm-sel" data-draft="${dk('t')}" aria-label="New time">${timeOptions(S.drafts[dk('t')])}</select></span>
-      <input data-draft="${dk('n')}" value="${esc(S.drafts[dk('n')] || '')}" placeholder="Note (optional): why" autocomplete="off">
-      <span class="qzx-btns"><button class="btn small primary" data-act="gbxSave" data-sid="${sid}" data-k="${k}">Extend</button></span></div>`;
+      <span class="gbd-dlrow"><input data-draft="${dk('n')}" value="${esc(S.drafts[dk('n')] || '')}" placeholder="Note (optional): why" autocomplete="off">
+        <button class="btn small primary" data-act="gbxSave" data-sid="${sid}" data-k="${k}">Extend</button></span></div>`;
 }
 async function qzxSave(sid) {
   const dk = f => 'qzx-' + f + '-' + sid, k = S.drafts[dk('k')], day = S.drafts[dk('d')];
@@ -2064,9 +2064,8 @@ function resOverviewCard(s) {
   if (!D.assign) return `<section class="sp-card sp-res">${head}<p class="muted small">${D.err ? 'Couldn’t read the logs: ' + esc(D.err) : 'Reading the logs…'}</p></section>`;
   const act = (D.activity || []).filter(x => (e && String(x.email).toLowerCase() === e) || String(x.name).toLowerCase() === n), first = logsFirstByCh(act);
   const chs = Array.from({ length: 39 }, (_, i) => String(i + 1)), cols = [['Lecture', 'Lecture'], ['PowerPoint', 'PPT'], ['Study guide', 'Study Guide']];
-  const got = k => chs.filter(c => (first[c] || {})[k]).length;
   const mark = ms => ms ? `<span class="lg-yes" title="${esc(logsWhen(ms))}">✓</span>` : '';
-  return `<section class="sp-card sp-res">${head}<p class="muted small sp-res-tot">${cols.map(([k, L]) => `${L} ${got(k)} of 39`).join(' · ')}</p>
+  return `<section class="sp-card sp-res">${head}
     <div class="sp-res-scroll"><table class="sp-res-t"><thead><tr><th>Ch</th>${cols.map(([, L]) => `<th>${L}</th>`).join('')}</tr></thead><tbody>${chs.map(c => { const x = first[c] || {};
       return `<tr><td title="${esc(TB_TITLES[Number(c)] || x.name || '')}">${c}</td>${cols.map(([k]) => `<td>${mark(x[k])}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div></section>`;
 }
@@ -2287,7 +2286,7 @@ function gbDetailModal() {
         ${!a.submittedAt && a.endsAt > Date.now() && a.device ? `<button class="link" data-act="gbRelease" data-id="${a.id}" title="Use when the exam is stuck on a device (a dead laptop): the next device they open it on takes it over, same timer, saved answers">Release device</button>` : ''}` : ''}
       ${gbExam(c.k) ? gbExamExtras(c, s, e, att) : ''}${c.k === 'syl' ? gbSylBox(c.sid) : ''}
       <h3 class="gbd-h">Change it by hand</h3>
-      <div class="gbd-form"><input id="${dk('v')}" data-draft="${dk('v')}" inputmode="decimal" placeholder="Grade (0–100)" value="${esc(S.drafts[dk('v')] ?? '')}">
+      <div class="gbd-form gbd-hand"><input id="${dk('v')}" data-draft="${dk('v')}" inputmode="decimal" placeholder="Grade (0–100)" value="${esc(S.drafts[dk('v')] ?? '')}">
         <input id="${dk('n')}" data-draft="${dk('n')}" placeholder="Why (required)" value="${esc(S.drafts[dk('n')] ?? '')}">
         <button class="btn small primary" data-act="gbOvrSave">Save</button>${e.ovr ? '<button class="link" data-act="gbOvrDel">Remove (go back to their best)</button>' : ''}</div>
       ${QZ_KEYS.includes(c.k) ? gbDeadlineBox(c.sid, c.k) : ''}

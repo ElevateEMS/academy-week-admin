@@ -4120,8 +4120,7 @@ tr.gb-focus > th, tr.gb-focus > td { background: #fff4d6 !important; }
 .sp-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 /* Resources overview (Coursework, Dec 21): takes the room left beside Assignments (never less than ~6 rows), scrolls inside */
 .sp-col > .sp-res { flex: 1 1 0; min-height: 260px; display: flex; flex-direction: column; margin: 0; }
-.sp-res h3 { margin-bottom: 2px; }
-.sp-res-tot { margin: 0 0 8px; }
+.sp-res h3 { margin-bottom: 10px; }
 .sp-res-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; }
 .sp-res-t { width: 100%; border-collapse: collapse; font-size: 14px; }
 .sp-res-t th { position: sticky; top: 0; background: var(--paper); font-weight: 600; font-size: 12.5px; color: var(--taupe-dark); text-align: center; padding: 6px 8px; border-bottom: 1px solid var(--line); }
@@ -4292,5 +4291,10 @@ button.ce-row.ce-syl:hover > span { text-decoration: underline; }
   #print-root .pdf-print-page img { width: 100%; height: 100%; object-fit: contain; }
 }
 
-/* Gradebook cell's Deadline (Dec 21: gbDeadlineBox) */
+/* Gradebook cell (Dec 21): Change it by hand = the grade full width, then Why + Save; Deadline extension the same shape
+   (date + time full width, then Note + Extend). */
+.gbd-hand input:first-child { flex: 1 1 100%; width: auto; }
 .gbd-dl { margin-top: 6px; }
+.gbd-dlrow { display: flex; gap: 8px; align-items: center; }
+.qzx-form.gbd-dl .gbd-dlrow > input { flex: 1 1 auto; min-width: 0; font: inherit; font-size: 13.5px; height: 36px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; background: var(--paper); color: var(--ink); }
+.gbd-dlrow > input:focus { border-color: var(--taupe); outline: none; }
