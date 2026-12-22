@@ -36,7 +36,7 @@ const WHO = { all: 'Whole cohort', check: 'Cohort Graduates', textbook: 'Textboo
 // retake: their final exam score is in, under 80, and no retake score yet (Roster → Course grade).
 const failedFinal = p => { const s = students().find(x => x.sid === p.sid), g = s ? gradeOf(s) : null; return !!g && g.final != null && g.final < PASS_MARK && g.retake == null; };
 // The first class assignments (cohort sheet columns G, L, H), in the order the reminder lists them.
-const FIRST_CLASS = [['fcp', 'first class paperwork/syllabus signatures'], ['rideAgreement', 'ride along agreement'], ['orientRoster', 'orientation roster']];
+const FIRST_CLASS = [['fcp', 'first class paperwork/syllabus signatures'], ['rideAgreement', 'clinical agreement'], ['orientRoster', 'orientation roster']];
 const andList = a => a.length < 3 ? a.join(' and ') : a.slice(0, -1).join(', ') + ', and ' + a[a.length - 1];
 // A template's time of day (when.hour, 0-23; when.lateHour for late enrollees, who can also be when.lateDays later).
 const hourText = h => h === 12 ? 'noon' : h === 0 ? 'midnight' : (h > 12 ? h - 12 : h) + (h >= 12 ? ' PM' : ' AM');
@@ -316,7 +316,7 @@ function courseworkTodo(p) {
   if (!c[RC.cpr]) out.push('**CPR card** upload');
   if (!c[RC.vitals]) out.push('**Vital Signs Practice Assignment**, which was to be submitted before beginning any patient contacts.');
   if (!c[RC.clear]) {
-    out.push('**Ride Along Readiness Quiz**, ' + TODO_BEFORE + ' [[check JBL: delete this line if it’s done]]');
+    out.push('**Clinical Readiness Quiz**, ' + TODO_BEFORE + ' [[check JBL: delete this line if it’s done]]');
     out.push('**Clinical Clearance Attestation**, ' + TODO_BEFORE);
   }
   if (n < CONTACTS_MIN) out.push(`**Patient contacts:** the Student Portal currently shows **${n} of ${CONTACTS_DONE}**. You must have a minimum of ${CONTACTS_MIN} by Academy Week, and as your patient contact instructions explain, they need to be uploaded to the Student Portal for us to review before we can clear you for Academy Week.`);

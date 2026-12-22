@@ -20,6 +20,8 @@ function sylRange(a, b) {
   if (x.getMonth() !== y.getMonth()) return sylMonth(x) + ' ' + x.getDate() + '-' + sylMonth(y) + ' ' + y.getDate() + ', ' + y.getFullYear();
   return sylMonth(x) + ' ' + x.getDate() + '-' + y.getDate() + ', ' + y.getFullYear();
 }
+// "10:00 AM – 2:00 PM" (Course Details' CPR time) → "1000-1400"; '' if either end can't be read.
+const milRange = t => { const [a, b] = String(t || '').split(/\s*(?:[-–—]|to)\s*/i).map(milTime); return a && b ? a + '-' + b : ''; };
 function syllabusFills() {
   const i = cohortInfo(), c = emCohortPerson(), aw = (S.sheet && S.sheet.academyStart) || '';
   const days = [1, 2, 3, 4, 5].map(dayDate);
@@ -33,6 +35,12 @@ function syllabusFills() {
     'academy week location': courseExtra().awLocation,
     'coursework deadline': isIsoDate(aw) ? sylDate(addDays(aw, -1)) + ' at 8:00 AM' : '',
     'next due': sylDate(c.next, { year: false }), 'final due': sylDate(c.final, { year: false }),
+    // The schedule table's Key Dates rows (Dec 22), from dates the app already has:
+    'cpr signup deadline': isIsoDate(i.cpr) ? sylDay(addDays(i.cpr, -14)) : '', // (sign-ups close 2 weeks before the CPR day)
+    'final due day': sylDay(c.final), 'cpr day': sylDay(i.cpr),
+    'cpr times': milRange(courseExtra().cprTime), // "10:00 AM – 2:00 PM" → "1000-1400"
+    'background day': isIsoDate(aw) ? sylDay((d => { d.setMonth(d.getMonth() - 1); return isoOf(d); })(parseIso(aw))) : '', // (a month before Academy Week, like the roster's overdue check)
+    'coursework due day': isIsoDate(aw) ? sylDay(addDays(aw, -1)) : '',
   };
   days.forEach((iso, n) => { f['day ' + (n + 1)] = sylDay(iso); });
   return f;

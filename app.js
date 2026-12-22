@@ -1876,12 +1876,39 @@ const SKILL_VIDEOS = [
   ['YYuIKc9iyH0', 'Tourniquet', 25], ['FCsajhwDVoo', 'Makeshift Tourniquet', 25], ['Ea-c5Bzt1wI', 'Cervical Spine Immobilization', 27],
   ['ZpEXOuHQ3kg', 'Spinal Immobilization - Backboard', 28], ['AbJSE6W26eQ', 'Sling & Swath', 31], ['OqewLlgGySk', 'Splinting the Upper Extremity', 31],
   ['FOvqFnYsnuo', 'Splinting the Lower Extremity', 31], ['gme4wyrtQis', 'Traction Splint', 31]];
+// Her lecture videos (Dec 22; also tracked in the portal, the same record): [id, title, ch]. Keep the same as
+// LECTURE_SECS in the portal's skills.js and LECTURE_VIDEOS in the Cloud Function.
+const LECTURE_VIDEOS = [
+  ['m-ZTSe6wupI', 'Lecture', 1], ['Z5YHfO0NSWs', 'Lecture', 2], ['HddCiz9V7kY', 'Lecture', 3], ['l2veViD9BiU', 'Lecture', 4], ['F5CjiuspW5g', 'Lecture', 5],
+  ['QD_7ptEbTXM', 'Lecture', 6], ['wFdRIRDbc1g', 'Lecture', 7], ['orfVgoLqSU8', 'Lecture', 8], ['mcamMEbmU7k', 'Lecture', 9], ['7B3aZeG1WVk', 'Lecture', 10],
+  ['4iHanvDKNWI', 'Pearls', 10], ['-Vq1ohifAxE', 'Lecture', 11], ['fAszbge9YZM', 'Pearls', 11], ['ejC0WIJ06dQ', 'Lecture', 12], ['RPyGnTJg7yY', 'Lecture', 13],
+  ['1rm6N9ixxhQ', 'Pearls', 13], ['snzXiwCor6g', 'Lecture', 14], ['dW1flGp7xzw', 'Lecture', 15], ['l3bN-S-ZXhU', 'Lecture', 16], ['ZPzffk2WT9s', 'Lecture', 17],
+  ['Wkq1ZkXHyaY', 'Lecture', 18], ['3ybcSPV6s2Q', 'Lecture', 19], ['g7F84Eb-ln8', 'Lecture', 20], ['sVJpaWpUE5c', 'Lecture', 21], ['yAzFPC36jOg', 'Lecture', 22],
+  ['SyMZrocegpI', 'Lecture', 23], ['xe3WyVyelRM', 'Lecture', 24], ['FnXntNRGYsQ', 'Lecture', 25], ['CQysGEkV4Ak', 'Lecture', 26], ['tBC75XEEQlE', 'Lecture', 27],
+  ['XuUD-xKlTJ8', 'Lecture', 28], ['9kXTYvqLqjs', 'Lecture', 29], ['Echgi-z5ojI', 'Lecture', 30], ['-a1CZ6weLKs', 'Lecture', 31], ['jlHIFM1m36k', 'Lecture', 32],
+  ['xuYFkBq357c', 'Lecture', 33], ['oYr4XUWX0L0', 'Part 1', 34], ['M6aCoemSHsQ', 'Part 2', 34], ['AhwHctaaZN4', 'Part 3', 34], ['faB3GQuQzB8', 'Part 1', 35],
+  ['am2GThd92d4', 'Part 2', 35], ['BzpKpWSBLhI', 'Lecture', 36], ['Y_s6CDa5Tkc', 'Lecture', 37], ['u5Vk2-z5mnE', 'MCIM Lecture', 38]];
 const svPortalClass = () => isTestCohort(S.cohortKey) || (isIsoDate(cohortInfo().firstDay) && cohortInfo().firstDay >= '2027-01-01');
 // Listened to live (the server's copy, not this computer's saved one), so it updates while the page is open.
 function svLoad(sid) {
   const k = S.cohortKey + '|' + sid, box = S.svDocs || (S.svDocs = {}), subs = S.svSubs || (S.svSubs = {});
   if (!subs[k]) subs[k] = Store.watch(P('skillVideos/' + sid), d => { box[k] = d || {}; render(); });
   return box[k];
+}
+// For saving a record: their video doc read once if the page hasn't loaded it yet (svLoad fills the same box live).
+async function svFetch(sid) {
+  if (!svPortalClass()) return;
+  const k = S.cohortKey + '|' + sid, box = S.svDocs || (S.svDocs = {});
+  if (box[k] === undefined) { try { box[k] = (await Store.get(P('skillVideos/' + sid))) || {}; } catch { box[k] = { failed: true }; } }
+}
+// Logs → Lectures / Skills videos: one row per video, in course order.
+function svTable(list, v) {
+  const day = ms => ms ? esc(new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) : '–';
+  return `<table class="lg-t"><colgroup><col><col style="width:130px"><col style="width:110px"><col style="width:110px"><col style="width:110px"></colgroup>
+    <thead><tr><th>Video</th><th>Status</th><th>First watched</th><th>Last watched</th><th>Played</th></tr></thead><tbody>${list.map(([id, title, ch]) => { const x = v[id];
+      return `<tr class="${x ? '' : 'lg-dim'}"><td><span class="lg-vid"><span class="lg-vn" title="${esc(title)}">${esc(title)}</span><span class="muted small">(Ch ${ch})</span></span></td><td>${!x ? '<span class="muted">Not started</span>' : x.done ? '<span class="lg-yes">✓ Watched</span>' : `<b>${x.pct || 0}%</b>`}</td>
+      <td class="lg-when">${day(x && x.first)}</td><td class="lg-when">${day(x && x.last)}</td><td>${x ? Math.round((x.secs || 0) / 60) + ' min' : '–'}</td></tr>`; }).join('')}</tbody></table>
+    <p class="muted small">Only time the video actually played counts (skipping ahead doesn’t); 90% = watched.</p>`;
 }
 function svCard(s) {
   if (!svPortalClass()) return '';
@@ -2074,24 +2101,19 @@ function logsStudent(s) {
   const mine = x => (e && String(x.email).toLowerCase() === e) || String(x.name).toLowerCase() === n;
   if (!D.assign) return `<section class="sp-card sp-wide"><p class="muted">${D.err ? 'Couldn’t read the logs: ' + esc(D.err) : 'Reading the logs…'}</p></section>`;
   const a = D.assign.filter(mine), act = (D.activity || []).filter(mine), l = D.logins.filter(mine);
-  const sec = ['up', 'act', 'sv', 'in'].includes(pref('lgSec')) ? pref('lgSec') : 'up';
+  const sec = ['up', 'act', 'lc', 'sv', 'in'].includes(pref('lgSec')) ? pref('lgSec') : 'up';
   const svOn = svPortalClass(), svD = svOn ? svLoad(s.sid) : null, svV = (svD && svD.v) || {}, svDone = SKILL_VIDEOS.filter(([id]) => svV[id] && svV[id].done).length;
+  const lcDone = LECTURE_VIDEOS.filter(([id]) => svV[id] && svV[id].done).length;
   const btn = (k, label, cnt) => `<button class="${sec === k ? 'on' : ''}" data-act="logsSec" data-k="${k}">${label} <span class="muted small">${cnt}</span></button>`;
   let body;
   if (sec === 'up') body = a.length ? `<table class="lg-t"><colgroup><col style="width:150px"><col><col style="width:28%"><col style="width:88px"></colgroup><tbody>${a.map(x => `<tr><td class="lg-when">${esc(logsWhen(x.at))}</td>
       <td>${esc(x.what)}${x.note ? `<span class="muted small lg-note">${esc(x.note)}</span>` : ''}</td><td>${esc(x.status)}</td>
       <td>${/^https?:/.test(x.link) ? `<a class="link" href="${esc(x.link)}" target="_blank" rel="noopener">Open file</a>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="muted small">None yet.</p>';
   else if (sec === 'in') body = l.length ? logsLoginRows(l, false) : '<p class="muted small">None yet.</p>';
-  else if (sec === 'sv') {
-    // Skills videos (the same record as Coursework's card), in chapter order (the portal's Skills library order).
-    const day = ms => ms ? esc(new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) : '–';
-    const list = SKILL_VIDEOS.map(([id, title, ch]) => ({ id, title, ch, x: svV[id] }));
-    body = !svOn ? '<p class="muted small">Skills video tracking started with Spring 2027.</p>' : svD === undefined ? '<p class="muted small">Loading…</p>'
-      : `<table class="lg-t"><colgroup><col><col style="width:130px"><col style="width:110px"><col style="width:110px"><col style="width:110px"></colgroup>
-        <thead><tr><th>Video</th><th>Status</th><th>First watched</th><th>Last watched</th><th>Played</th></tr></thead><tbody>${list.map(({ title, ch, x }) => `<tr class="${x ? '' : 'lg-dim'}">
-          <td><span class="lg-vid"><span class="lg-vn" title="${esc(title)}">${esc(title)}</span><span class="muted small">(Ch ${ch})</span></span></td><td>${!x ? '<span class="muted">Not started</span>' : x.done ? '<span class="lg-yes">✓ Watched</span>' : `<b>${x.pct || 0}%</b>`}</td>
-          <td class="lg-when">${day(x && x.first)}</td><td class="lg-when">${day(x && x.last)}</td><td>${x ? Math.round((x.secs || 0) / 60) + ' min' : '–'}</td></tr>`).join('')}</tbody></table>
-        <p class="muted small">Only time the video actually played counts (skipping ahead doesn’t); 90% = watched.</p>`;
+  else if (sec === 'sv' || sec === 'lc') {
+    // Lectures / Skills videos (the same record as Coursework's skills card), in course order.
+    body = !svOn ? `<p class="muted small">${sec === 'lc' ? 'Lecture' : 'Skills video'} tracking started with Spring 2027.</p>` : svD === undefined ? '<p class="muted small">Loading…</p>'
+      : svTable(sec === 'lc' ? LECTURE_VIDEOS : SKILL_VIDEOS, svV);
   }
   else {
     // Per chapter: lecture played / PowerPoint / study guide (the first time), then their timeline (Type filter).
@@ -2104,7 +2126,7 @@ function logsStudent(s) {
       <div class="lg-filters lg-sp-f">${logsTypeSel(t, 'logsSpType')}</div>
       ${list.length ? logsActRows(list, false) : `<p class="muted small">${act.length ? 'Nothing of that type.' : 'No activity yet (it’s recorded from Dec 20, 2026 on).'}</p>`}`;
   }
-  return `<section class="sp-card sp-wide lgs"><div class="seg lg-tabs lg-sec">${btn('up', 'Uploads &amp; attestations', a.length)}${btn('act', 'Activity', act.length)}${btn('sv', 'Skills videos', svOn ? svDone + '/' + SKILL_VIDEOS.length : '–')}${btn('in', 'Sign-ins', l.length)}</div>${body}
+  return `<section class="sp-card sp-wide lgs"><div class="seg lg-tabs lg-sec">${btn('up', 'Uploads &amp; attestations', a.length)}${btn('act', 'Activity', act.length)}${btn('lc', 'Lectures', svOn ? lcDone + '/' + LECTURE_VIDEOS.length : '–')}${btn('sv', 'Skills videos', svOn ? svDone + '/' + SKILL_VIDEOS.length : '–')}${btn('in', 'Sign-ins', l.length)}</div>${body}
     <p class="muted small lg-foot">Every class’s logs, with search and dates: the Logs button on the roster.</p></section>`;
 }
 function discWatchReplies(id) {
@@ -3540,6 +3562,17 @@ function studentRecordHtml(s, { drop = null, after = '' } = {}) {
   const warns = S.warnings.filter(w => w.sid === s.sid).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
   const pcs = S.contacts.filter(x => x.sid === s.sid).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
   const w = doc.watch;
+  // Lectures + skills videos (Spring 2027 on): counts, then each one they started (90% = watched; only played time counts).
+  const vidRec = () => {
+    const d = (S.svDocs || {})[S.cohortKey + '|' + s.sid], v = (d && d.v) || {};
+    if (!d || d.failed) return '<p>Couldn’t load their video record.</p>';
+    const n = list => list.filter(([id]) => v[id] && v[id].done).length;
+    const rows = [...LECTURE_VIDEOS.map(([id, t, ch]) => [id, `Ch ${ch} ${t}`]), ...SKILL_VIDEOS.map(([id, t, ch]) => [id, `${t} (skills, Ch ${ch})`])].filter(([id]) => v[id]);
+    return kv([['Lectures', `${n(LECTURE_VIDEOS)} of ${LECTURE_VIDEOS.length} watched`], ['Skills videos', `${n(SKILL_VIDEOS)} of ${SKILL_VIDEOS.length} watched`]])
+      + (rows.length ? `<table class="list"><tr><th>Video</th><th>Status</th><th>Played</th><th>Last watched</th></tr>${rows.map(([id, t]) => { const x = v[id];
+        return `<tr><td>${e(t)}</td><td>${x.done ? 'Watched' : e((x.pct || 0) + '%')}</td><td>${Math.round((x.secs || 0) / 60)} min</td><td>${x.last ? e(new Date(x.last).toLocaleDateString('en-US')) : '–'}</td></tr>`; }).join('')}</table>`
+        : '<p>No videos started.</p>') + '<p class="sub">Only time a video actually played counts; 90% = watched.</p>';
+  };
   const css = `body{font-family:Arial,Helvetica,sans-serif;font-size:10.5pt;color:#1d2939;margin:0}h1{font-size:18pt;margin:0 0 2pt}
     .sub{color:#667085;margin:0 0 10pt}h2{font-size:12pt;color:#7d6558;border-bottom:1px solid #ddcfc5;margin:14pt 0 5pt;padding-bottom:2pt}
     table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:2.5pt 6pt 2.5pt 0}.kv th{width:34%;font-weight:normal;color:#667085}
@@ -3565,6 +3598,7 @@ function studentRecordHtml(s, { drop = null, after = '' } = {}) {
       ['Psychomotor Medical', psy('med')], ['Psychomotor Trauma', psy('trauma')], ['Psychomotor Exam', yn(c[RC.psych])], r && r.notes ? ['Psychomotor notes', e(r.notes)] : null,
       ['Last Class Paperwork', yn(c[RC.lcp])], ['VAOEMS disposition', yn(c[RC.vaoems])], ['NREMT disposition', yn(c[RC.nremtDispo])],
       ['NREMT attempts', [RC.n1, RC.n2, RC.n3].map((L, i) => c[L] ? ['1st', '2nd', '3rd'][i] + ': ' + e(c[L]) : '').filter(Boolean).join(' · ') || '–']])) : ''}
+    ${svPortalClass() ? sec('Videos watched in the Student Portal', vidRec()) : ''}
     ${pcs.length ? sec('Patient contact notes', `<table class="list"><tr><th>Date</th><th>Contact</th><th>Fixes</th><th>Fixed</th></tr>${pcs.map(x => `<tr><td>${e(fullDate(x.date))}</td><td>${x.num === 'all' ? 'All contacts' : '#' + e(x.num)}</td><td>${e(x.fix || 'No fixes needed')}</td><td>${x.fix ? (x.fixed ? 'Yes' : 'No') : ''}</td></tr>`).join('')}</table>`) : ''}
     ${sec('Warnings &amp; conduct', warns.length ? `<table class="list"><tr><th>Date</th><th>Type</th><th>Note</th></tr>${warns.map(x => `<tr><td>${e(fullDate(x.date))}</td><td>${e(x.type)}</td><td>${e(x.note || '')}</td></tr>`).join('')}</table>` : '<p>Nothing recorded.</p>')}
     ${w && (w.on || w.why) ? sec('Monitoring', `<p class="note">${w.on ? 'Being monitored' : 'Was monitored'}${w.why ? ': ' + e(w.why) : ''}</p>`) : ''}
@@ -3579,6 +3613,7 @@ async function saveRecord(sid, name) {
   if (!s) return;
   S.recordBusy = s.sid; render();
   try {
+    await svFetch(s.sid);
     const out = await Sheets.saveStudentRecord(S.cohortKey, s.name, studentRecordHtml(s, { after }));
     toast('Saved ' + out.name + ' in the Admin folder.');
   } catch (e) { toast('Couldn’t save their record: ' + e.message + (/unknown request/i.test(e.message) ? ' (the Admin Apps Script needs its new version deployed)' : '')); }
@@ -4984,8 +5019,12 @@ function enrollCell(s, k) {
 // What each heading is for (shown when you point at it).
 const ROSTER_TIPS = {
   paper: 'Syllabus Quiz (2027+ classes), First Class Paperwork, Orientation Roster and Clinical Agreement',
-  cpr: 'CPR card uploaded, or their CPR class sign-up', fp: 'Background check: FieldPrint fingerprinting scheduled', ride: 'Cleared = Clinical Agreement, Vital Signs Practice and the Clinical Readiness attestation all done (plus the review session assessment from Spring 2027 on)', pc: 'Patient contacts: 10 to finish, 5 to attend Academy Week',
-  assign: 'The Student Hub’s 10 assignments', comp: 'Their Academy Week Readiness & Compliance Attestation: confirms they’ve completed everything needed to attend Academy Week', final: 'Final exam, and the retake if they took one (the higher score counts)', grade: 'Coursework from JBL, then the course grade with the final exam',
+  cpr: 'CPR card uploaded, or their CPR class sign-up', fp: 'Background check: FieldPrint fingerprinting scheduled', pc: 'Patient contacts: 10 to finish, 5 to attend Academy Week',
+  // (Built from the same lists as the cells, so they match the class: Spring 2027 on has more of both. Dec 22)
+  get ride() { const t = clearItems().map(x => x[1].replace('Review session (assessment)', 'review session assessment'));
+    return 'Cleared = ' + (t.length > 1 ? t.slice(0, -1).join(', ') + ' and the ' + t[t.length - 1] : t[0]) + ' all done'; },
+  get assign() { return `The ${assignList().length} assignments on their Student Hub Assignments page`; },
+  comp: 'Their Academy Week Readiness & Compliance Attestation: confirms they’ve completed everything needed to attend Academy Week', final: 'Final exam, and the retake if they took one (the higher score counts)', grade: 'Coursework from JBL, then the course grade with the final exam',
   awU: 'All skills signed off', awV: 'Psychomotor exam result', awW: 'Last class signatures', dispo: 'VAOEMS and NREMT dispositions', nremt: 'NREMT exam attempts', aw: 'Academy Week',
 };
 // The Enrollment view's textbook: a book = bought it through us (D); with a check once their access code is issued.
@@ -6516,7 +6555,7 @@ async function act(a, el = {}, e) {
           let rec = null;
           if (S.drafts['drop-rec'] !== false) { // (their record first, while the roster still has their row)
             S.dropBusy = 'record'; render();
-            try { rec = await Sheets.saveStudentRecord(key, s.name, studentRecordHtml(s, { drop: { kind, date: S.drafts['drop-date'] || todayIso() } })); }
+            try { await svFetch(s.sid); rec = await Sheets.saveStudentRecord(key, s.name, studentRecordHtml(s, { drop: { kind, date: S.drafts['drop-date'] || todayIso() } })); }
             catch (e) { throw new Error('Their record couldn’t be saved, so nothing was changed: ' + e.message + ' (Untick “Save their record now” to drop without it.)'); }
             S.dropBusy = true; render();
           }
