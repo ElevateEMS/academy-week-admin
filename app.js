@@ -2786,7 +2786,7 @@ function setupList() {
       // A button and a due chip both (e.g. Make Active · due Jan 8): they go on their own line under the words (Dec 22).
       const fd = !done && activeFlipDue(t), chip = fd ? activeFlipChip(fd, done) : dueBits('setup', t, done), two = !!auto.btn && /due-chip/.test(chip);
       const acts = `${auto.btn}${S.sheet.folderUrl ? setupDocBtn(t.text) : ''}${chip}`;
-      return `<li class="${done ? 'done' : ''} ${two ? 'ck-two' : ''}" draggable="true" data-drag="item" data-id="${t.id}">
+      return `<li class="${done ? 'done' : ''} ${two ? 'ck-two two-row' : ''}" draggable="true" data-drag="item" data-id="${t.id}">
         <label>${box}<span>${hlTxt('todo', t.id, t.text, t.hl)}${reviewBtn(t)}${howtoBtn(t.text)}${auto.note}</span></label>${two ? `<span class="ck-acts">${acts}</span>` : acts}
         <button class="x" data-act="delTodo" data-id="${t.id}" aria-label="Delete">×</button></li>`;
     }).join('') || '<li class="empty">Nothing yet.</li>'}
@@ -3692,7 +3692,7 @@ function courseFields(prefix, form) {
   const inp = (k, ph) => `<input id="${prefix + k}" data-draft="${prefix + k}" value="${esc(S.drafts[prefix + k] || '')}" placeholder="${ph}" autocomplete="off" ${dis}>`;
   return `<div class="course-fields">
     <div class="cf-row"><span>VAOEMS Course No.</span><div class="cf-pair">${inp('courseNo1', 'Course No.')}${inp('pin1', 'PIN')}</div></div>
-    <div class="cf-row cf-row2"><span></span><div class="cf-pair">${inp('courseNo2', 'If applicable')}${inp('pin2', 'PIN')}</div></div>
+    <div class="cf-row cf-row2"><span>2nd VAOEMS Course</span><div class="cf-pair">${inp('courseNo2', 'If applicable')}${inp('pin2', 'PIN')}</div></div>
     ${one('firstDay')}
     <div class="cf-row cf-top"><span>Review sessions</span><div class="rev-dates">
       ${datePicker(prefix + 'rev-new', { optional: true, empty: '+ add a date' })}
