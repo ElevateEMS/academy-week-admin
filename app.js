@@ -2014,6 +2014,20 @@ function logsLoad(force) {
     .catch(err => { L.loading = false; L.err = err.message || String(err); render(); });
   return L;
 }
+// One student's rows in the class logs (the same match as their Logs tab: email, else name). ready: the logs are in.
+function logsOf(s, D = logsLoad(false) || {}) {
+  const e = String(s.email || '').trim().toLowerCase(), n = String(s.name || '').trim().toLowerCase();
+  const mine = x => (e && String(x.email).toLowerCase() === e) || String(x.name).toLowerCase() === n;
+  return { ready: !!D.assign, logins: (D.logins || []).filter(mine), act: (D.activity || []).filter(mine) };
+}
+// Last time they did anything in the portal: a sign-in, an Activity Log row, or a video played (Dec 22).
+function lastActiveOf(s) {
+  const L = logsOf(s), d = svPortalClass() ? svLoad(s.sid) : null;
+  const t = [...L.logins.map(x => x.at), ...L.act.map(x => x.at), ...Object.values((d && d.v) || {}).map(x => x.last)].filter(Boolean);
+  return { ready: L.ready, at: t.length ? Math.max(...t) : null };
+}
+// For saving a record: wait (up to ~20 s) for the class logs to come in.
+async function logsReady() { const L = logsLoad(false); for (let i = 0; i < 100 && L && L.loading; i++) await new Promise(res => setTimeout(res, 200)); return L; }
 const logsWhen = ms => ms ? new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric', year: new Date(ms).getFullYear() === new Date().getFullYear() ? undefined : 'numeric', hour: 'numeric', minute: '2-digit' }) : '–';
 const logsMins = m => m == null || isNaN(m) ? '<span class="muted" title="No sign-out recorded (most people just close the tab)">–</span>' : m >= 60 ? Math.floor(m / 60) + ' h ' + Math.round(m % 60) + ' min' : Math.round(m) + ' min';
 // The rows that match the search (name or email) and the dates (from / to, whole days).
@@ -3407,7 +3421,7 @@ function exportTabs() {
     { name: 'Students', rows: stu, heads: heads(stu, dropRows.length ? dropHead : null), widths: w(36, 200, 90, 130, 110, 90, 100, 80, 90, 100, 85, 80, 80, 85, 80, 120, 120, 100, 90, 110, 110, 80, 80, 80, 100, 220, 220, 300) },
     { name: 'Enrollment & Payments', rows: en, heads: [1], widths: w(36, 200, 220, 110, 70, 180, 200, 110, 120, 110, 110, 80, 100, 80, 70, 100, 80, 70, 200, 110, 110, 100, 100, 100) },
     { name: 'Academy Week', rows: aw, heads: heads(aw, candRows.length ? candHead : null), widths: w(36, 220, 120, 80, 200, 90, 110, 110, 90, 110, 110, 90, 100, 260, 100) },
-    ...(svPortalClass() ? [gbExportTab(w)] : []),
+    ...(svPortalClass() ? [gbExportTab(w), videoExportTab(w)] : []),
   ];
 }
 // Gradebook (classes with portal quizzes, Dec 2026): every student's grades as the Gradebook shows them (for audits).
@@ -3423,12 +3437,24 @@ function gbExportTab(w) {
   return { name: 'Gradebook', rows: [head, ...rows, [], ['', '* changed by hand in the Gradebook · 0 = closed without being taken']], heads: [1],
     widths: w(36, 200, 90, 80, 80, 80, 70, 100, ...keys.map(() => 70)) };
 }
+// Videos (classes with portal quizzes, Dec 22): each student's lectures and skills videos, as their Logs tab shows them:
+// a count per kind, then one column per video ("✓" watched, else the % played, blank = not started).
+function videoExportTab(w) {
+  const vids = [...LECTURE_VIDEOS.map(([id, t, ch]) => [id, 'Ch ' + ch + ' ' + t]), ...SKILL_VIDEOS.map(([id, t]) => [id, t + ' (skills)'])];
+  const head = ['#', 'Student', 'Lectures watched', 'Skills videos watched', 'Last video played', ...vids.map(([, t]) => t)];
+  const rows = students().map((s, i) => { const d = (S.svDocs || {})[S.cohortKey + '|' + s.sid], v = (d && d.v) || {};
+    const n = list => list.filter(([id]) => v[id] && v[id].done).length + ' of ' + list.length, last = Math.max(0, ...Object.values(v).map(x => x.last || 0));
+    return [i + 1, s.name, n(LECTURE_VIDEOS), n(SKILL_VIDEOS), last ? shortDate(isoOf(new Date(last))) : '', ...vids.map(([id]) => !v[id] ? '' : v[id].done ? '✓' : (v[id].pct || 0) + '%')]; });
+  return { name: 'Videos', rows: [head, ...rows, [], ['', '✓ = watched (90% played) · % = how much played · blank = not started · only time the video actually played counts']], heads: [1],
+    widths: w(36, 200, 110, 120, 110, ...vids.map(() => 90)) };
+}
 async function cohortExport() {
   if (S.exportBusy || !S.sheet) return;
   S.exportBusy = true; render();
   try {
     // The roster's Grades tab up to date first (it goes in the zip with the sheet); the export goes on if this can't.
     if (svPortalClass()) { try { await Sheets.syncGrades(S.cohortKey); } catch (e) { console.warn('Grades sync before export:', e.message); } }
+    if (svPortalClass()) await Promise.all(students().map(s => svFetch(s.sid))); // (everyone's videos for the Videos tab)
     const out = await Sheets.exportCohort(S.cohortKey, exportTabs());
     if (out.zip) {
       const bin = atob(out.zip), bytes = new Uint8Array(bin.length);
@@ -3573,6 +3599,16 @@ function studentRecordHtml(s, { drop = null, after = '' } = {}) {
         return `<tr><td>${e(t)}</td><td>${x.done ? 'Watched' : e((x.pct || 0) + '%')}</td><td>${Math.round((x.secs || 0) / 60)} min</td><td>${x.last ? e(new Date(x.last).toLocaleDateString('en-US')) : '–'}</td></tr>`; }).join('')}</table>`
         : '<p>No videos started.</p>') + '<p class="sub">Only time a video actually played counts; 90% = watched.</p>';
   };
+  // Sign-ins and the portal's Activity Log (since Dec 20 2026): a summary, then every row, newest first (Dec 22).
+  const actRec = () => {
+    const L = logsOf(s), la = lastActiveOf(s), when = ms => ms ? e(new Date(ms).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })) : '–';
+    if (!L.ready) return '<p>Couldn’t load the portal logs.</p>';
+    const ins = L.logins.filter(x => !x.reopen).sort((a, b) => b.at - a.at), act = L.act.slice().sort((a, b) => b.at - a.at);
+    const devs = [...new Set(L.logins.map(x => x.device).filter(Boolean))].join(', ');
+    return kv([['Last active', when(la.at)], ['Sign-ins', String(ins.length)], ['Last sign-in', when(ins[0] && ins[0].at)], ['Devices', e(devs || '–')]])
+      + (ins.length ? `<p><b>Sign-ins</b></p><table class="list"><tr><th>When</th><th>Device</th><th>Stayed</th></tr>${ins.map(x => `<tr><td>${when(x.at)}</td><td>${e(x.device || '–')}</td><td>${x.mins == null || isNaN(x.mins) ? '–' : e(Math.round(x.mins) + ' min')}</td></tr>`).join('')}</table>` : '')
+      + (act.length ? `<p><b>Activity</b></p><table class="list"><tr><th>When</th><th>Type</th><th>What</th></tr>${act.map(x => `<tr><td>${when(x.at)}</td><td>${e(x.type || '')}</td><td>${e(x.detail || '')}</td></tr>`).join('')}</table>` : '<p>No portal activity recorded.</p>');
+  };
   const css = `body{font-family:Arial,Helvetica,sans-serif;font-size:10.5pt;color:#1d2939;margin:0}h1{font-size:18pt;margin:0 0 2pt}
     .sub{color:#667085;margin:0 0 10pt}h2{font-size:12pt;color:#7d6558;border-bottom:1px solid #ddcfc5;margin:14pt 0 5pt;padding-bottom:2pt}
     table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:2.5pt 6pt 2.5pt 0}.kv th{width:34%;font-weight:normal;color:#667085}
@@ -3599,6 +3635,7 @@ function studentRecordHtml(s, { drop = null, after = '' } = {}) {
       ['Last Class Paperwork', yn(c[RC.lcp])], ['VAOEMS disposition', yn(c[RC.vaoems])], ['NREMT disposition', yn(c[RC.nremtDispo])],
       ['NREMT attempts', [RC.n1, RC.n2, RC.n3].map((L, i) => c[L] ? ['1st', '2nd', '3rd'][i] + ': ' + e(c[L]) : '').filter(Boolean).join(' · ') || '–']])) : ''}
     ${svPortalClass() ? sec('Videos watched in the Student Portal', vidRec()) : ''}
+    ${sec('Student Portal activity', actRec())}
     ${pcs.length ? sec('Patient contact notes', `<table class="list"><tr><th>Date</th><th>Contact</th><th>Fixes</th><th>Fixed</th></tr>${pcs.map(x => `<tr><td>${e(fullDate(x.date))}</td><td>${x.num === 'all' ? 'All contacts' : '#' + e(x.num)}</td><td>${e(x.fix || 'No fixes needed')}</td><td>${x.fix ? (x.fixed ? 'Yes' : 'No') : ''}</td></tr>`).join('')}</table>`) : ''}
     ${sec('Warnings &amp; conduct', warns.length ? `<table class="list"><tr><th>Date</th><th>Type</th><th>Note</th></tr>${warns.map(x => `<tr><td>${e(fullDate(x.date))}</td><td>${e(x.type)}</td><td>${e(x.note || '')}</td></tr>`).join('')}</table>` : '<p>Nothing recorded.</p>')}
     ${w && (w.on || w.why) ? sec('Monitoring', `<p class="note">${w.on ? 'Being monitored' : 'Was monitored'}${w.why ? ': ' + e(w.why) : ''}</p>`) : ''}
@@ -3613,7 +3650,7 @@ async function saveRecord(sid, name) {
   if (!s) return;
   S.recordBusy = s.sid; render();
   try {
-    await svFetch(s.sid);
+    await svFetch(s.sid); await logsReady();
     const out = await Sheets.saveStudentRecord(S.cohortKey, s.name, studentRecordHtml(s, { after }));
     toast('Saved ' + out.name + ' in the Admin folder.');
   } catch (e) { toast('Couldn’t save their record: ' + e.message + (/unknown request/i.test(e.message) ? ' (the Admin Apps Script needs its new version deployed)' : '')); }
@@ -5209,6 +5246,7 @@ function studentPageTop(s) {
             : s.phone ? `${copyLine(s.phone, 'Phone')}<button class="copy-btn" data-act="phoneEdit" data-sid="${s.sid}" title="Change their phone" aria-label="Change their phone">${ICONS.pencil}</button>`
             : `<button class="link" data-act="phoneEdit" data-sid="${s.sid}">Add phone</button>`}</dd>
           <dt>Portal</dt><dd>${/^(paused|limited)$/i.test(s.status) ? `<span class="limited-pill">${esc(s.status)}</span>` : esc(s.status || 'Active')}</dd>
+          <dt>Last active</dt><dd>${(la => !la.ready ? '<span class="muted">…</span>' : la.at ? `<span title="Their last sign-in, portal click or video played">${esc(logsWhen(la.at))}</span>` : '<span class="muted">Not yet</span>')(lastActiveOf(s))}</dd>
           ${s.minor ? `<dt>Guardian</dt><dd><button class="link" data-act="guardianOpen" data-sid="${s.sid}">${g.name ? esc(g.name) + (g.relation ? ' · ' + esc(g.relation) : '') : 'Add their info'}</button></dd>` : ''}
         </dl></section>
       <section class="sp-card"><h3 class="sp-h-row">Enrollment &amp; payments${pvBtn(s)}</h3>
@@ -6555,7 +6593,7 @@ async function act(a, el = {}, e) {
           let rec = null;
           if (S.drafts['drop-rec'] !== false) { // (their record first, while the roster still has their row)
             S.dropBusy = 'record'; render();
-            try { await svFetch(s.sid); rec = await Sheets.saveStudentRecord(key, s.name, studentRecordHtml(s, { drop: { kind, date: S.drafts['drop-date'] || todayIso() } })); }
+            try { await svFetch(s.sid); await logsReady(); rec = await Sheets.saveStudentRecord(key, s.name, studentRecordHtml(s, { drop: { kind, date: S.drafts['drop-date'] || todayIso() } })); }
             catch (e) { throw new Error('Their record couldn’t be saved, so nothing was changed: ' + e.message + ' (Untick “Save their record now” to drop without it.)'); }
             S.dropBusy = true; render();
           }
