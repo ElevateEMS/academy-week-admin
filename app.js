@@ -1691,21 +1691,68 @@ function revWaiting() {
   revLoad(false);
   return revQuestions(S.rev).filter(({ q }) => !q.reviewed).length;
 }
-// Review session assessment (cohorts with roster column N, RC.review): after a session, each student signed up for it is either
+// Patient Assessment Demonstration (was Review Session Assessment; cohorts with roster column N, RC.review): after a session, each student signed up for it is either
 // Completed (ticks AE: counts for clinical clearance) or Didn't attend (cohorts/<key>/reviewAttend/<date> { sid: 'absent' }).
 // Someone already Completed (any date) isn't asked again. The Morning Email lists past dates with anyone still unchecked.
 const revStudent = x => { const e = String(x.email || '').trim().toLowerCase(); return students().find(s => (e && String(s.email || '').toLowerCase() === e) || s.name === x.name); };
 const revAbsent = (d, sid) => ((S.revAttend || {})[d] || {})[sid] === 'absent';
+// Patient Assessment Demonstration (Dec 22): students pick the session for theirs (x.demo, yyyy-MM-dd: the sign-ups' column L).
+// Only those are asked about for that date; someone who never picked one (signed up before this) is asked about at
+// every session they signed up for, like before.
+const revDemoAt = (x, d) => !x.demo || x.demo === d;
 function revToCheck(d) {
   if (!reviewReq() || !S.rev || !S.rev.rows) return [];
-  return S.rev.rows.filter(x => x.dates.includes(d)).map(revStudent).filter(s => s && !cellsOf(s)[RC.review] && !revAbsent(d, s.sid));
+  return S.rev.rows.filter(x => x.dates.includes(d) && revDemoAt(x, d)).map(revStudent).filter(s => s && !cellsOf(s)[RC.review] && !revAbsent(d, s.sid));
 }
+const revRowOf = s => ((S.rev && S.rev.rows) || []).find(r => { const m = revStudent(r); return m && m.sid === s.sid; });
+function revDemoOf(s) { if (!reviewReq()) return ''; revLoad(false); const x = revRowOf(s); return (x && x.demo) || ''; }
+// What the students under a date came for.
+const revWhy = (x, d) => !reviewReq() || !x.demo ? '' : x.demo === d ? ' <span class="rv-why demo">Demonstration</span>' : ' <span class="rv-why">Review</span>';
+// (no pick yet: no tag; they're asked about like before)
 function revMark(x, d) {
   const s = reviewReq() && revStudent(x);
-  if (!s) return '';
+  if (!s || !revDemoAt(x, d)) return '';
   if (cellsOf(s)[RC.review]) return ' <span class="rv-mark done">✓ Completed</span>';
   if (revAbsent(d, s.sid)) return ` <span class="rv-mark absent">Didn’t attend</span> <button class="link rv-undo" data-act="revAttend" data-sid="${s.sid}" data-d="${d}" data-v="">Undo</button>`;
   return ` <span class="rv-acts"><button class="btn tiny primary" data-act="revAttend" data-sid="${s.sid}" data-d="${d}" data-v="done">Completed</button><button class="btn tiny" data-act="revAttend" data-sid="${s.sid}" data-d="${d}" data-v="absent">Didn’t attend</button></span>`;
+}
+// Confirm attended (ticks roster AE + their date in the sign-ups' column L), Didn't attend (that date, and their pick is
+// cleared so their card goes back to Not Scheduled), '' = undo a Didn't attend, 'undo' = take back a confirm (back to Pending).
+async function demoMark(sid, v, date) {
+  const s = studentBySid(sid); if (!s) return;
+  const x = revRowOf(s), save = dt => Sheets.setReviewDemo(S.cohortKey, s.email, s.name, dt).then(() => { if (x) x.demo = dt; if (S.rev && S.rev.rows) revKeep(S.cohortKey, S.rev.rows); render(); })
+    .catch(err => toast('Couldn’t save the date on the sign-ups tab: ' + (err.message || err)));
+  if (v === 'done') {
+    if (!date) { toast('Pick the date they did it.'); return; }
+    await setCells(sid, { [RC.review]: true });
+    if (date) { if (x) x.demo = date; save(date); }
+    toast('Confirmed: attended.');
+  } else if (v === 'absent') {
+    if (date) await Store.set(P('reviewAttend/' + date), { [sid]: 'absent' });
+    if (x && x.demo === date) save('');
+    toast('Marked Didn’t attend. Their card is back to Not Scheduled.');
+  } else if (v === 'undo') {
+    await setCells(sid, { [RC.review]: false });
+    toast('Took back the confirm.');
+  } else if (date) await Store.set(P('reviewAttend/' + date), { [sid]: null });
+  render();
+}
+// The table cell's pop-up: what they picked, and Confirm attended / Didn't attend (or, attended: the date, with Undo).
+function demoEdBody(s) {
+  revLoad();
+  const x = revRowOf(s), dm = (x && x.demo) || '', done = !!cellsOf(s)[RC.review], today = todayIso();
+  const all = (cohortInfo().reviews || []).filter(isIsoDate).sort(), past = all.filter(d => d <= today);
+  if (S.rev && S.rev.loading && !S.rev.rows) return '<p class="muted">Loading their sign-ups…</p>';
+  if (done) return `<p class="demo-state done">✓ Attended${dm ? ` <b>${esc(revDay(dm))}</b>` : ''}</p>
+    <div class="ce-save"><button class="btn" data-act="demoMark" data-sid="${s.sid}" data-v="undo">Undo</button></div>`;
+  const key = 'demo-d-' + s.sid;
+  if (S.drafts[key] === undefined) S.drafts[key] = dm || past[past.length - 1] || '';
+  const pick = dm ? `<p class="demo-state">Signed up for <b>${esc(revDay(dm))}</b>${dm > today ? ' <em class="tag-soft">coming up</em>' : ''}</p>`
+    : `<p class="demo-state muted">Not scheduled yet${x && x.dates.length ? ` · signed up for ${x.dates.map(d => esc(monthDay(d))).join(', ')}` : ''}.</p>`;
+  const sel = all.length ? `<label class="ce-row"><span>Date they did it</span><select data-draft="${key}">${all.map(d => `<option value="${d}" ${S.drafts[key] === d ? 'selected' : ''}>${esc(revDay(d))}</option>`).join('')}</select></label>` : '';
+  return pick + (dm ? '' : sel) + `<div class="ce-save demo-acts">
+    ${dm ? `<button class="btn" data-act="demoMark" data-sid="${s.sid}" data-v="absent" data-d="${dm}">Didn’t attend</button>` : ''}
+    <button class="btn primary" data-act="demoMark" data-sid="${s.sid}" data-v="done" ${dm ? `data-d="${dm}"` : ''}>Confirm attended</button></div>`;
 }
 // The Morning Email's Open in Admin: ?rv=<cohort>|<date> opens that session in the Review Sessions pop-up.
 let RV_LINK = new URLSearchParams(location.search).get('rv') || '';
@@ -2766,7 +2813,7 @@ function reviewBox() {
     return `<li class="rv-date ${open ? 'open' : ''}"><button class="rv-line" data-act="revOpen" data-d="${d}" aria-expanded="${!!open}" ${any ? '' : 'disabled'}>
       <span class="rv-day">${esc(revDay(d))}${d === today ? ' <em class="tag-soft">today</em>' : ''}</span>
       <span class="rv-n"><b>${list.length}</b> signed up${d < today && revToCheck(d).length ? ` · <span class="rv-qn">${revToCheck(d).length} to check off</span>` : ''}${todo.length ? ` · <span class="rv-qn">${todo.length} question${todo.length === 1 ? '' : 's'}</span>` : ''}</span>${any ? '<span class="rv-caret">▸</span>' : ''}</button>
-      ${open ? `${list.length ? `<ul class="rv-names">${list.map(x => `<li>${esc(x.name || x.email)}${d < today ? revMark(x, d) : ''}</li>`).join('')}</ul>` : ''}
+      ${open ? `${list.length ? `<ul class="rv-names">${list.map(x => `<li>${esc(x.name || x.email)}${revWhy(x, d)}${d < today ? revMark(x, d) : ''}</li>`).join('')}</ul>` : ''}
         ${todo.length ? `<ul class="checks rv-qlist">${todo.map(qLi).join('')}</ul>` : ''}
         ${done.length ? `<div class="rv-past"><button class="rv-fold" data-act="revFold" data-k="rev-${d}" aria-expanded="${!!r.open['rev-' + d]}">${r.open['rev-' + d] ? '▾' : '▸'} Reviewed (${done.length})</button>${r.open['rev-' + d] ? `<ul class="checks rv-qlist">${done.map(qLi).join('')}</ul>` : ''}</div>` : ''}` : ''}</li>`;
   };
@@ -4509,7 +4556,7 @@ const PORTAL_ASSIGNMENTS = [[RC.fcp, 'First Class Paperwork'], [RC.orient, 'Orie
 // The student page's Assignments card: the same minus patient contacts (they're under Clinicals), Academy Week
 // Attestation last (it's the last thing they do: attesting they've done everything else).
 const courseAssignments = () => { const a = PORTAL_ASSIGNMENTS.filter(([L]) => L !== RC.contacts && L !== RC.comp), i = a.findIndex(([L]) => L === RC.clear);
-  if (reviewReq()) a.splice(i, 0, [RC.review, 'Review Session: Assessment']);
+  if (reviewReq()) a.splice(i, 0, [RC.review, 'Patient Assessment Demonstration']);
   return [...a, [RC.comp, 'Academy Week Attestation']]; };
 /* Clinicals (student page, Coursework tab), kept on their students/{sid} doc:
    rideAlongs { how: 'Requested'|'Self Scheduled', agency, date (yyyy-MM-dd), by } — the Student Hub fills it in (Schedule
@@ -4530,7 +4577,7 @@ const reviewReq = () => !!(S.sheet && S.sheet.reviewAssess);
 const MOD12_KEYS = QZ_KEYS.filter(k => (/^\d+$/.test(k) && Number(k) <= 15) || k === 'pharm' || k === 'exam-1' || k === 'exam-2');
 const mod12Done = s => MOD12_KEYS.filter(k => gbEff(s.sid, k).v != null).length;
 const clearItems = () => [...(svPortalClass() ? [['mods12', 'Modules 1–2', 'status'], ['qz:ride', 'Clinical Readiness Quiz', 'status']] : []),
-  [RC.vitals, 'Vital Signs Practice'], ...(reviewReq() ? [[RC.review, 'Review session (assessment)']] : []), [RC.clear, 'Clinical Readiness attestation']];
+  [RC.vitals, 'Vital Signs Practice'], ...(reviewReq() ? [[RC.review, 'Patient Assessment Demonstration']] : []), [RC.clear, 'Clinical Readiness attestation']];
 const clearDone = s => clearItems().filter(([L]) => assignDone(s, L)).length;
 const isCleared = s => clearDone(s) === clearItems().length;
 const RA_HOWS = ['Requested', 'Self Scheduled'];
@@ -4890,7 +4937,7 @@ function assignList() {
   const a = [...(svPortalClass() ? [['qz:syl', 'Syllabus Quiz', 'status', G]] : []), [RC.fcp, 'First Class Paperwork', null, G], [RC.agree, 'Clinical Agreement', null, G], [RC.orient, 'Orientation Roster', null, G],
     [RC.fp, 'Background Check', null, G], [RC.cpr, 'CPR Card', null, G], [RC.sched, 'Schedule Clinicals', 'status', C]];
   if (svPortalClass()) a.push(['qz:ride', 'Clinical Readiness Quiz', 'status', C]);
-  if (reviewReq()) a.push([RC.review, 'Review Session: Assessment', null, C]);
+  if (reviewReq()) a.push([RC.review, 'Patient Assessment Demonstration', null, C]);
   a.push([RC.clear, 'Clinical Readiness Attestation', null, C], [RC.vitals, 'Vital Signs Practice', null, C], ['pw', 'Clinical Paperwork & Patient Contacts', 'status', C],
     ...(svPortalClass() ? [['qz:sheet', 'Patient Assessment Skill Sheet', 'status', A]] : []), [RC.prep, 'Test Prep Practice Quiz', null, A], [RC.comp, 'Academy Week Attestation', null, A]);
   return a;
@@ -4978,7 +5025,11 @@ function rosterCell(s, k) {
   }
   if (k === 'assign') { const al = assignList(), n = al.filter(([L]) => assignDone(s, L)).length; return btn(n === al.length ? yes : !n ? no : n + ' of ' + al.length, n === al.length || !n ? '' : 'soft'); }
   if (k === 'comp') return btn(c[RC.comp] ? yes : no);
-  if (k === 'review') return btn(c[RC.review] ? yes : no, '', 'Review session attended (Review Session: Assessment)');
+  if (k === 'review') { // ✓ attended, the session they picked (gray), or a dash
+    const dm = revDemoOf(s);
+    return btn(c[RC.review] ? yes : dm ? `<span class="r-demo">${esc(monthDay(dm))}</span>` : no, '',
+      c[RC.review] ? 'Patient Assessment Demonstration: attended' + (dm ? ' ' + monthDay(dm) : '') : dm ? 'Patient Assessment Demonstration: signed up for ' + monthDay(dm) : 'Patient Assessment Demonstration: not scheduled yet');
+  }
   if (k === 'final') { // the final exam, or just the retake once there is one (both in the hover label and the pop-up)
     const g = gradeOf(s);
     // How the final went (the better of final and retake): under 75 rose (like missing items), 75–79 yellow (like contacts 5–9),
@@ -5019,7 +5070,7 @@ function rosterCell(s, k) {
 // student's name is highlighted here; so is one you're keeping an eye on).
 // All the same width (after # 3 and Student 17), so the columns are evenly spaced.
 const ROSTER_COLS = [['cpr', 'CPR'], ['fp', 'Background<br>Check'],
-  ['review', 'Review<br>Session'], ['ride', 'Clinical<br>Clearance'], ['pc', 'Patient<br>Contacts'], ['assign', 'Assignments'], ['final', 'Final<br>Exam'], ['grade', 'Course<br>Grade'],
+  ['review', 'Assessment<br>Demo'], ['ride', 'Clinical<br>Clearance'], ['pc', 'Patient<br>Contacts'], ['assign', 'Assignments'], ['final', 'Final<br>Exam'], ['grade', 'Course<br>Grade'],
   ['nremt', 'NREMT<br>Exam']]; // (Last Class Paperwork, Final Disposition, Skills and Psychomotor: the In-Person view)
 // The grade column says Current Grade until the first final exam is in, then Course Grade.
 const finalsIn = () => students().some(s => { const g = gradeOf(s); return g.final != null || g.retake != null; });
@@ -5056,9 +5107,10 @@ function enrollCell(s, k) {
 // What each heading is for (shown when you point at it).
 const ROSTER_TIPS = {
   paper: 'Syllabus Quiz (2027+ classes), First Class Paperwork, Orientation Roster and Clinical Agreement',
+  review: 'Patient Assessment Demonstration: the review session each student picked to demonstrate a patient assessment. Gray date = signed up, ✓ = attended (confirmed). Click a cell to confirm.',
   cpr: 'CPR card uploaded, or their CPR class sign-up', fp: 'Background check: FieldPrint fingerprinting scheduled', pc: 'Patient contacts: 10 to finish, 5 to attend Academy Week',
   // (Built from the same lists as the cells, so they match the class: Spring 2027 on has more of both. Dec 22)
-  get ride() { const t = clearItems().map(x => x[1].replace('Review session (assessment)', 'review session assessment'));
+  get ride() { const t = clearItems().map(x => x[1].replace('Patient Assessment Demonstration', 'patient assessment demonstration'));
     return 'Cleared = ' + (t.length > 1 ? t.slice(0, -1).join(', ') + ' and the ' + t[t.length - 1] : t[0]) + ' all done'; },
   get assign() { return `The ${assignList().length} assignments on their Student Portal Assignments page`; },
   comp: 'Their Academy Week Readiness & Compliance Attestation: confirms they’ve completed everything needed to attend Academy Week', final: 'Final exam, and the retake if they took one (the higher score counts)', grade: 'Coursework from JBL, then the course grade with the final exam',
@@ -5197,7 +5249,7 @@ const CELL_EDITS = {
   raSched: ['Clinical site', []],
   get assign() { return ['Assignments', assignList()]; }, // (the portal's list)
   comp: ['Academy Week Attestation', [[RC.comp, 'Academy Week Attestation']]],
-  review: ['Review Session', [[RC.review, 'Attended (Review Session: Assessment)']]],
+  review: ['Patient Assessment Demonstration', []], // (its own pop-up: demoEdBody)
   aw: ['Academy Week', [[RC.skills, 'All skills'], [RC.psych, 'Psychomotor exam', 'select'], [RC.lcp, 'Last Class Paperwork']]],
   dispo: ['Disposition', [[RC.vaoems, 'VAOEMS', 'select'], [RC.nremtDispo, 'NREMT', 'select']]],
   nremt: ['NREMT exam', [[RC.n1, '1st attempt', 'select'], [RC.n2, '2nd attempt', 'select'], [RC.n3, '3rd attempt', 'select']]],
@@ -5328,7 +5380,7 @@ function cellEdModal() {
   if (!s || !CELL_EDITS[ed.k]) return '';
   const [title, rows] = CELL_EDITS[ed.k], c = cellsOf(s), dk = x => 'ce-' + x + '-' + s.sid;
   let body = rows.map(r => ceLine(s, r)).join('');
-  if (ed.k === 'ride') body = clearItems().map(([L, l, kind]) => ceLine(s, [L, { [RC.cpr]: 'CPR card uploaded', [RC.fp]: 'Background check (FieldPrint)', [RC.clear]: 'Clinical Readiness (attestation)', [RC.review]: 'Review session: demonstrated an assessment' }[L] || l, kind])).join('');
+  if (ed.k === 'ride') body = clearItems().map(([L, l, kind]) => ceLine(s, [L, { [RC.cpr]: 'CPR card uploaded', [RC.fp]: 'Background check (FieldPrint)', [RC.clear]: 'Clinical Readiness (attestation)', [RC.review]: 'Patient Assessment Demonstration' }[L] || l, kind])).join('');
   if (ed.k === 'ride') body = `<p class="clr-sum ${isCleared(s) ? 'on' : ''}">${isCleared(s) ? '✓ Cleared for clinicals' : `${clearDone(s)} of ${clearItems().length} done · not cleared yet`}</p>` + body + raEditor(s);
   if (ed.k === 'raSched') body = raEditor(s);
   if (ed.k === 'paper' && svPortalClass()) body = sylRow(s) + body; // (Dec 21: the Syllabus Quiz first)
@@ -5339,8 +5391,7 @@ function cellEdModal() {
       ${p.bookCode ? `<dt>Issued</dt><dd>${when || '<span class="muted">–</span>'}</dd>` : ''}</dl>` + body;
   }
   if (ed.k === 'cpr') body += cprTiles(s);
-  if (ed.k === 'review') { revLoad(); const x = ((S.rev && S.rev.rows) || []).find(r => revStudent(r) === s), ds = x ? x.dates : [];
-    body += `<p class="muted small ce-sub">${ds.length ? 'Signed up for ' + ds.map(d => esc(monthDay(d))).join(', ') : S.rev && S.rev.loading ? 'Loading their sign-ups…' : 'No review session sign-ups.'}</p>`; }
+  if (ed.k === 'review') body = demoEdBody(s);
   if (ed.k === 'final') { // just the final and the retake (the cursor starts in Final exam, or Retake once there's a final)
     const g = gradeOf(s), v = (f, cur) => esc(S.drafts[dk(f)] ?? (cur == null ? '' : gradeNum(cur)));
     const inp = (f, label, cur, note) => `<label class="ce-row"><span>${label}</span><input id="${dk(f)}" data-draft="${dk(f)}" data-grade="${s.sid}" data-grade-enter="${s.sid}" data-sid="${s.sid}" inputmode="decimal" value="${v(f, cur)}" placeholder="–"><span class="muted small">${note}</span></label>`;
@@ -6728,11 +6779,8 @@ async function act(a, el = {}, e) {
       case 'xaMore': S.cellEd = null; S.gb = { solo: true }; tbLoad(); gbCellOpen(d.sid, d.k); break; // (another try needs a reason: the Gradebook pop-up)
       case 'qzxDel': await Store.set(P('students/' + d.sid), { qzExt: { [d.k]: null } }); render(); toast('Extension removed.'); break;
       case 'revReload': revLoad(true); render(); break;
-      case 'revAttend': { // a past review session: Completed (ticks roster AE) / Didn't attend / Undo
-        if (d.v === 'done') { await setCells(d.sid, { [RC.review]: true }); toast('Marked completed.'); }
-        else await Store.set(P('reviewAttend/' + d.d), { [d.sid]: d.v === 'absent' ? 'absent' : null });
-        render(); break;
-      }
+      case 'revAttend': await demoMark(d.sid, d.v, d.d); break; // a past review session: Completed / Didn't attend / Undo
+      case 'demoMark': await demoMark(d.sid, d.v, d.v === 'done' && !d.d ? S.drafts['demo-d-' + d.sid] || '' : d.d); break; // (the table cell's pop-up)
       case 'revOpen': if (S.rev) { S.rev.open[d.d] = !S.rev.open[d.d]; render(); } break;
       case 'revFold': if (S.rev) { S.rev.open[d.k] = !S.rev.open[d.k]; render(); } break; // Past / Reviewed
       case 'revRev': {

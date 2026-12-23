@@ -206,6 +206,7 @@ const Sheets = (() => {
     dropStudent: (key, student, drop) => call('dropStudent', { cohort: key, name: student.name, email: student.email, ...drop }), // { line, docUrl, warnings }
     reviewSignups: key => call('reviewSignups', { cohort: key }), // { rows: [{ row, name, email, dates: [iso], question, questionAt, shot, reviewed }] } (2027: questions: [{ date, question, shot, at, reviewed, row }] instead)
     setReviewReviewed: (key, row, email, on) => call('setReviewReviewed', { cohort: key, row, email, on }), // { reviewed }
+    setReviewDemo: (key, email, name, date) => call('setReviewDemo', { cohort: key, email, name, date }), // their Patient Assessment Demonstration date (yyyy-MM-dd, '' = clear) → { demo }
     studentLogs: key => call('studentLogs', { cohort: key }), // { assign: [{ at, name, email, what, status, link, note }], logins: [{ at, name, email, ended, mins }] } newest first
     submissionFolder: (key, student, email) => call('submissionFolder', { cohort: key, name: student.name, email }), // { url } ('' = none yet)
     changeStudent: (key, student, ch) => call('changeStudent', { cohort: key, name: student.name, newName: ch.name, newEmail: ch.email }), // { name, email, warnings }
@@ -437,9 +438,10 @@ function sampleSheets() {
           { date: d0, question: 'Also: when do we use a nasal cannula vs. a non-rebreather?', shot: '', at: '2026-11-29T18:40', reviewed: false, row: 102 }]
         : i === 4 ? [{ date: d1, question: 'Pediatric vitals ranges', shot: 'https://drive.google.com/', at: '2026-11-28T09:20', reviewed: false, row: 103 }] : [];
       return wait({ rows: names.map((name, i) => ({ row: i + 2, name, email: 'student' + i + '@example.com', dates: dates.filter((d, j) => (i + j) % 3 !== 0).slice(0, 3),
-        questions: qsFor(i) })) });
+        questions: qsFor(i), demo: i % 3 === 1 ? (dates.filter((d, j) => (i + j) % 3 !== 0)[0] || '') : '' })) });
     },
     async setReviewReviewed(key, row, email, on) { console.log('Sample mode: Reviewed', on, 'for row', row); return wait({ reviewed: on }); },
+    async setReviewDemo(key, email, name, date) { console.log('Sample mode: demonstration date', date || '(cleared)', 'for', email); return wait({ demo: date || '' }); },
     async studentLogs() { // sample: a few uploads and sign-ins for the pretend students
       const st = ((S.sheet && S.sheet.students) || []).slice(0, 8), now = Date.now(), h = 36e5, what = ['First Class Paperwork', 'CPR Card', 'HIPAA Training', 'Review Session Sign-Up', 'Orientation Roster'];
       const assign = [], logins = [], activity = [];

@@ -4323,3 +4323,12 @@ button.ce-row.ce-syl:hover > span { text-decoration: underline; }
 .cf-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .date-btn.dp-add { width: auto; padding: 0 12px; gap: 4px; }
 .date-btn.dp-add b { font-size: 16px; font-weight: 600; line-height: 1; color: var(--taupe-dark); }
+
+/* Patient Assessment Demonstration (Dec 22): the Assessment Demo column shows the session they picked (gray) until it's
+   confirmed (✓); its pop-up (demoEdBody); in Review Sessions, what each student came for (rv-why). */
+.r-demo { color: var(--muted); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.rv-why { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 600; letter-spacing: .02em; color: var(--muted); background: var(--blush-soft); border-radius: 4px; padding: 1px 6px; vertical-align: 1px; }
+.rv-why.demo { color: var(--navy, #1f3a4d); background: #e6eef4; }
+.demo-state { margin: 0 0 12px; }
+.demo-state.done { color: #1e7e34; font-weight: 600; }
+.demo-acts { display: flex; gap: 8px; justify-content: flex-end; }
