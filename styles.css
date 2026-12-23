@@ -4338,3 +4338,15 @@ button.ce-row.ce-syl:hover > span { text-decoration: underline; }
 .stu-top .disc-ic-btn svg { margin: 0; }
 .disc-ic-btn .disc-badge { margin-left: 4px; }
 .lg-scope { margin: 10px 0 2px; }
+
+/* Problem Reports (Dec 23): the Student Portal's "Report a problem", top of the Admin page's Bulletin while any are open */
+.rp-card h3 { display: flex; align-items: center; gap: 2px; }
+.rp-list { list-style: none; margin: 4px 0 6px; padding: 0; }
+.rp-list li { padding: 7px 0; border-top: 1px dotted var(--line); }
+.rp-list li:first-child { border-top: 0; }
+.rp-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.rp-top .btn, .rp-top .rp-undo { margin-left: auto; }
+.rp-text { margin: 4px 0 2px; white-space: pre-wrap; font-size: 14px; }
+.rp-meta { margin: 0; }
+.rp-list li.done b { font-weight: 600; color: var(--muted); }
+.rp-card .rv-fold { display: block; margin: 2px 0 4px; }

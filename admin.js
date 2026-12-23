@@ -21,6 +21,7 @@ function adminWatch() {
     Store.watch('adminTodos', list => { S.adminTodos = list; render(); tdLinkDone(); tdCleanup(); }),
     Store.watch('adminDates', list => { S.adminDates = list; render(); }),
     Store.watch('adminNotes', list => { S.adminNotes = list; render(); }),
+    Store.watch('reports', list => { S.reports = list; render(); }), // (Problem Reports from the Student Portal: rpCard)
   ];
 }
 const adminInfo = () => ({ ...DEFAULTS.adminInfo, ...((S.admin && S.admin.info) || {}) });
@@ -361,6 +362,24 @@ function tdLine(t) {
 }
 // Private psychomotor exams (Tally sign-ups whose date isn't a cohort's exam day): a white section under To Do, only
 // while someone's there. Tapping one opens the same pop-up as a cohort's Additional Psychomotor Exam Candidates.
+/* ---------- Problem Reports (Dec 23): the Student Portal's "Report a problem" (reports/<id>, written by its script) ----------
+   At the top of the Bulletin while any are open: what, who, when, what they wrote, the page they were on, their device,
+   the last things they opened and the screenshot. Mark fixed folds it into Fixed (Undo there). They're emailed to Bella
+   and Nick too, and the Morning Email lists the open ones. */
+function rpCard() {
+  const all = (S.reports || []).slice().sort((a, b) => (b.at || 0) - (a.at || 0));
+  const open = all.filter(r => r.status !== 'fixed'), fixed = all.filter(r => r.status === 'fixed').slice(0, 15);
+  if (!open.length) return '';
+  const when = ms => ms ? new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+  const li = (r, done) => `<li class="${done ? 'done' : ''}"><div class="rp-top"><b>${esc(r.kind || 'Problem')}</b><span class="muted small">${esc(r.name || r.email || '')}${r.cohort ? ' · ' + esc(cname(r.cohort)) : ''} · ${esc(when(r.at))}</span>
+      ${done ? `<button class="link rp-undo" data-act="rpSet" data-id="${esc(r.id)}" data-v="open">Undo</button>` : `<button class="btn tiny" data-act="rpSet" data-id="${esc(r.id)}" data-v="fixed">Mark fixed</button>`}</div>
+    ${done ? '' : `<p class="rp-text">${esc(r.text || '')}</p>
+    <p class="muted small rp-meta">${[r.page && 'Page: ' + esc(r.page), r.device && esc(r.device), (r.recent || []).length && 'Last opened: ' + (r.recent || []).slice(0, 3).map(esc).join(' · ')].filter(Boolean).join(' · ')}
+      ${r.shot ? ` · <a class="link" href="${esc(r.shot)}" target="_blank" rel="noopener">Screenshot ↗</a>` : ''}${r.email ? ` · <a class="link" href="mailto:${esc(r.email)}">Email them</a>` : ''}</p>`}</li>`;
+  return `<div class="td-card rp-card"><div class="td-head"><h3>Problem Reports <b class="disc-badge">${open.length}</b></h3></div>
+    <ul class="rp-list">${open.map(r => li(r, false)).join('')}</ul>
+    ${fixed.length ? `<button class="rv-fold" data-act="rpFold" aria-expanded="${!!S.rpFixedOpen}">${S.rpFixedOpen ? '▾' : '▸'} Fixed (${fixed.length})</button>${S.rpFixedOpen ? `<ul class="rp-list">${fixed.map(r => li(r, true)).join('')}</ul>` : ''}` : ''}</div>`;
+}
 function privPsychCard() {
   const list = Object.values(S.privPsych || {}).filter(c => !c.archived).sort((a, b) => String(a.testDate || '9').localeCompare(String(b.testDate || '9')));
   if (!list.length) return '';
@@ -1232,6 +1251,7 @@ const noteKey = n => n.order != null ? n.order : -(n.created || 0);
 function adminNotesBox() {
   return `<section class="box shaded admin-notes">
     ${adminHead('Bulletin', '<button class="add-plus small-plus" data-act="adminNoteAdd" title="New sticky note" aria-label="New sticky note">+</button>')}
+    ${rpCard()}
     ${adminTodoCard()}
     ${privPsychCard()}
     ${stickiesHtml()}
@@ -1733,6 +1753,8 @@ async function adminAct(a, el = {}, e) {
   }
   const d = el.dataset || {};
   switch (a) {
+    case 'rpSet': await Store.set('reports/' + d.id, d.v === 'fixed' ? { status: 'fixed', fixedAt: Date.now(), fixedBy: (S.user && S.user.email) || '' } : { status: 'open', fixedAt: null }); toast(d.v === 'fixed' ? 'Marked fixed.' : 'Moved back to open.'); return true;
+    case 'rpFold': S.rpFixedOpen = !S.rpFixedOpen; render(); return true;
     case 'adminOpen': { const l = adminLinks().find(x => x.id === d.id); if (l) openPanel(l.name, fullUrl(l.url)); return true; }
     case 'adminOpenUrl': openPanel(d.name, d.url); return true;
     case 'inqCallsOnly': S.inqCallsOnly = d.v === '1'; pref('inqCallsOnly', d.v === '1' ? '1' : '0'); render(); return true; // remembered on this device
