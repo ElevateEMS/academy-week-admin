@@ -207,7 +207,7 @@ const Sheets = (() => {
     reviewSignups: key => call('reviewSignups', { cohort: key }), // { rows: [{ row, name, email, dates: [iso], question, questionAt, shot, reviewed }] } (2027: questions: [{ date, question, shot, at, reviewed, row }] instead)
     setReviewReviewed: (key, row, email, on) => call('setReviewReviewed', { cohort: key, row, email, on }), // { reviewed }
     setReviewDemo: (key, email, name, date) => call('setReviewDemo', { cohort: key, email, name, date }), // their Patient Assessment Demonstration date (yyyy-MM-dd, '' = clear) → { demo }
-    studentLogs: key => call('studentLogs', { cohort: key }), // { assign: [{ at, name, email, what, status, link, note }], logins: [{ at, name, email, ended, mins }] } newest first
+    studentLogs: (key, q) => call('studentLogs', { cohort: key, q: q || '' }), // { assign: [{ at, name, email, what, status, link, note }], logins: [{ at, name, email, ended, mins }], activity } newest first (q: a name / email: every matching row, no cap)
     submissionFolder: (key, student, email) => call('submissionFolder', { cohort: key, name: student.name, email }), // { url } ('' = none yet)
     changeStudent: (key, student, ch) => call('changeStudent', { cohort: key, name: student.name, newName: ch.name, newEmail: ch.email }), // { name, email, warnings }
     moveStudent: (key, name, to) => call('moveStudent', { cohort: key, name, to }), // { name, cohort, row, warnings }
@@ -442,7 +442,7 @@ function sampleSheets() {
     },
     async setReviewReviewed(key, row, email, on) { console.log('Sample mode: Reviewed', on, 'for row', row); return wait({ reviewed: on }); },
     async setReviewDemo(key, email, name, date) { console.log('Sample mode: demonstration date', date || '(cleared)', 'for', email); return wait({ demo: date || '' }); },
-    async studentLogs() { // sample: a few uploads and sign-ins for the pretend students
+    async studentLogs(key, q) { // sample: a few uploads and sign-ins for the pretend students (q: just the matching ones)
       const st = ((S.sheet && S.sheet.students) || []).slice(0, 8), now = Date.now(), h = 36e5, what = ['First Class Paperwork', 'CPR Card', 'HIPAA Training', 'Review Session Sign-Up', 'Orientation Roster'];
       const assign = [], logins = [], activity = [];
       st.forEach((x, i) => {
@@ -452,7 +452,8 @@ function sampleSheets() {
           .forEach(([type, detail], j) => activity.push({ at: now - (i * 6 + j * 9) * h, name: x.name, email: x.email || '', device: j % 2 ? 'iPhone · Safari' : 'Mac · Chrome', type, detail }));
       });
       const newest = (a, b) => b.at - a.at;
-      return wait({ assign: assign.sort(newest), logins: logins.sort(newest), activity: activity.sort(newest) });
+      const m = x => !q || (x.name + ' ' + x.email).toLowerCase().includes(String(q).toLowerCase());
+      return wait({ assign: assign.filter(m).sort(newest), logins: logins.filter(m).sort(newest), activity: activity.filter(m).sort(newest), q: q || '' });
     },
     async submissionFolder(key, student) { console.log('Sample mode: submissions folder for', student.name); return wait({ url: 'https://drive.google.com/drive/folders/sample' }); },
     async changeStudent(key, student, ch) { console.log('Sample mode:', student.name, 'would become', ch); return wait({ name: ch.name, email: ch.email, warnings: [] }); },

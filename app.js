@@ -2047,12 +2047,16 @@ function gbCell(s, k) {
 const DISC_ICON = '<svg viewBox="0 0 24 24"><path d="M4 5h11a1.5 1.5 0 0 1 1.5 1.5v6A1.5 1.5 0 0 1 15 14H9l-4 3v-3H4a1.5 1.5 0 0 1-1.5-1.5v-6A1.5 1.5 0 0 1 4 5z"/><path d="M19.5 9h.5A1.5 1.5 0 0 1 21.5 10.5v6a1.5 1.5 0 0 1-1.5 1.5h-.5V21l-4-3H11"/></svg>';
 const DISC_TOPIC = t => ({ general: 'General', aw: 'Academy Week' })[t] || (/^m\d$/.test(t || '') ? 'Module ' + t.slice(1) : t || '');
 const discOpenFlags = () => (S.discFlags || []).filter(f => !f.handled);
-const discBtn = () => svPortalClass() ? `<button class="btn small gb-btn disc-btn-a" data-act="discOpenA" title="Discussion board: what students are posting">${DISC_ICON}<span>Discussion</span>${discOpenFlags().length ? `<b class="disc-badge">${discOpenFlags().length}</b>` : ''}</button>` : '';
+// (Dec 22: just the icon; the red count = posts waiting on an instructor)
+const discBtn = () => svPortalClass() ? `<button class="btn small gb-btn disc-btn-a disc-ic-btn" data-act="discOpenA" title="Discussion board" aria-label="Discussion board${discOpenFlags().length ? ': ' + discOpenFlags().length + ' waiting' : ''}">${DISC_ICON}${discOpenFlags().length ? `<b class="disc-badge">${discOpenFlags().length}</b>` : ''}</button>` : '';
+// Review Sessions (Dec 22): its own button beside Gradebook (was a tab in Logs); the same pop-up as Course Details' row.
+const REV_ICON = '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>';
+const revBtn = () => (cohortInfo().reviews || []).length ? `<button class="btn small gb-btn disc-btn-a" data-act="revPop" title="Review sessions: sign-ups, demonstrations and questions">${REV_ICON}<span>Review Sessions</span></button>` : '';
 /* ---------- Logs (Phase 4 Step 2): the Student Hub's Assignment Log, Login Log and Review Session Sign-Ups ----------
    Read from the class's roster spreadsheet (Admin script studentLogs_; the tabs stay the record and the backup). Kept per
    class for this visit (S.logsData[key]); ↻ reads them again. Review Sign-Ups = the Review Sessions view (reviewBox). */
 const LOGS_ICON = '<svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>';
-const logsBtn = () => `<button class="btn small gb-btn disc-btn-a logs-btn" data-act="logsOpen" title="Logs: uploads, sign-ins and review session sign-ups">${LOGS_ICON}<span>Logs</span></button>`;
+const logsBtn = () => `<button class="btn small gb-btn disc-btn-a logs-btn" data-act="logsOpen" title="Logs: assignments, activity and sign-ins">${LOGS_ICON}<span>Logs</span></button>`;
 function logsLoad(force) {
   const key = S.cohortKey, box = S.logsData || (S.logsData = {});
   if (!key || (!force && box[key] && (box[key].assign || box[key].loading))) return box[key];
@@ -2061,11 +2065,26 @@ function logsLoad(force) {
     .catch(err => { L.loading = false; L.err = err.message || String(err); render(); });
   return L;
 }
-// One student's rows in the class logs (the same match as their Logs tab: email, else name). ready: the logs are in.
-function logsOf(s, D = logsLoad(false) || {}) {
-  const e = String(s.email || '').trim().toLowerCase(), n = String(s.name || '').trim().toLowerCase();
-  const mine = x => (e && String(x.email).toLowerCase() === e) || String(x.name).toLowerCase() === n;
-  return { ready: !!D.assign, logins: (D.logins || []).filter(mine), act: (D.activity || []).filter(mine) };
+// One student's WHOLE course (Dec 22): the class's newest rows leave out older ones once a class is busy, so a student's
+// page reads just their rows from every row (studentLogs with their email, else name). Kept per class + student for
+// this visit (S.logsWho); ↻ in Logs reads them again. Until it's in, the class rows stand in.
+const logsMine = s => { const e = String(s.email || '').trim().toLowerCase(), n = String(s.name || '').trim().toLowerCase();
+  return x => (e && String(x.email).toLowerCase() === e) || String(x.name).toLowerCase() === n; };
+function logsWhoLoad(s, force) {
+  const key = S.cohortKey, box = S.logsWho || (S.logsWho = {}), k = key + '|' + s.sid;
+  if (!key || (!force && box[k] && (box[k].assign || box[k].loading))) return box[k];
+  const W = box[k] = Object.assign(box[k] || {}, { loading: true, err: '' }), mine = logsMine(s);
+  Sheets.studentLogs(key, String(s.email || '').trim() || s.name).then(o => {
+    Object.assign(W, { assign: (o.assign || []).filter(mine), logins: (o.logins || []).filter(mine), activity: (o.activity || []).filter(mine), loading: false });
+    render();
+  }).catch(err => { W.loading = false; W.err = err.message || String(err); render(); });
+  return W;
+}
+// One student's rows: their whole course once it's in (ready), the class's newest rows until then.
+function logsOf(s) {
+  const W = logsWhoLoad(s, false) || {}, D = logsLoad(false) || {}, mine = logsMine(s);
+  if (W.assign) return { ready: true, all: true, assign: W.assign, logins: W.logins, act: W.activity, err: '' };
+  return { ready: false, all: false, assign: (D.assign || []).filter(mine), logins: (D.logins || []).filter(mine), act: (D.activity || []).filter(mine), err: W.err || D.err || '' };
 }
 // Last time they did anything in the portal: a sign-in, an Activity Log row, or a video played (Dec 22).
 function lastActiveOf(s) {
@@ -2073,10 +2092,22 @@ function lastActiveOf(s) {
   const t = [...L.logins.map(x => x.at), ...L.act.map(x => x.at), ...Object.values((d && d.v) || {}).map(x => x.last)].filter(Boolean);
   return { ready: L.ready, at: t.length ? Math.max(...t) : null };
 }
-// For saving a record: wait (up to ~20 s) for the class logs to come in.
-async function logsReady() { const L = logsLoad(false); for (let i = 0; i < 100 && L && L.loading; i++) await new Promise(res => setTimeout(res, 200)); return L; }
+// For saving a record: wait (up to ~30 s) for this student's whole-course logs to come in.
+async function logsReady(s) { const W = s ? logsWhoLoad(s, false) : logsLoad(false); for (let i = 0; i < 150 && W && W.loading; i++) await new Promise(res => setTimeout(res, 200)); return W; }
 const logsWhen = ms => ms ? new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric', year: new Date(ms).getFullYear() === new Date().getFullYear() ? undefined : 'numeric', hour: 'numeric', minute: '2-digit' }) : '–';
 const logsMins = m => m == null || isNaN(m) ? '<span class="muted" title="No sign-out recorded (most people just close the tab)">–</span>' : m >= 60 ? Math.floor(m / 60) + ' h ' + Math.round(m % 60) + ' min' : Math.round(m) + ' min';
+// A search in Logs (Dec 22): every matching row from the whole course, read a moment after typing stops (S.logsFind).
+let logsFindT = 0;
+function logsFindSoon() {
+  clearTimeout(logsFindT);
+  const q = ((S.logs && S.logs.q) || '').trim().toLowerCase(), key = S.cohortKey;
+  if (q.length < 2) return;
+  logsFindT = setTimeout(() => {
+    const F = S.logsFind = { key, q, loading: true };
+    Sheets.studentLogs(key, q).then(o => { Object.assign(F, { assign: o.assign || [], logins: o.logins || [], activity: o.activity || [], loading: false }); if (S.logsFind === F) render(); })
+      .catch(err => { F.loading = false; F.err = err.message || String(err); if (S.logsFind === F) render(); });
+  }, 600);
+}
 // The rows that match the search (name or email) and the dates (from / to, whole days).
 function logsFilter(list) {
   const L = S.logs, q = (L.q || '').trim().toLowerCase();
@@ -2095,18 +2126,22 @@ const logsActRows = (list, who) => `<table class="lg-t"><colgroup><col style="wi
   <thead><tr><th>When</th>${who ? '<th>Student</th>' : ''}<th>Type</th><th>What</th><th>Device</th></tr></thead><tbody>${list.map(x => `<tr><td class="lg-when">${esc(logsWhen(x.at))}</td>${who ? `<td>${esc(x.name)}</td>` : ''}
   <td>${esc((LOGS_TYPES.find(([v]) => v === x.type) || [0, x.type])[1].replace(/s$/, '').replace('Quizzes & exam', x.type))}</td><td>${esc(x.detail)}</td><td class="muted">${esc(x.device || '')}</td></tr>`).join('')}</tbody></table>`;
 const logsMore = n => n > 500 ? `<p class="muted small">Showing the newest 500 of ${n}. Search a name, pick a type or dates to narrow it.</p>` : '';
+// What the list is drawn from: everything for the search, or the class's newest rows.
+const logsScope = (F, q) => F ? `<p class="muted small lg-scope">Showing everything for “${esc(q)}”, the whole course.</p>`
+  : q.length >= 2 ? '<p class="muted small lg-scope">Searching the whole course…</p>' : '<p class="muted small lg-scope">Showing the newest rows for the class (up to 5,000 activity, 3,000 assignments and logins). Search a student to see all of theirs.</p>';
 function logsModal() {
-  const L = S.logs, D = (S.logsData || {})[S.cohortKey] || {};
+  const L = S.logs, q = (L.q || '').trim().toLowerCase(), Fd = S.logsFind;
+  const F = Fd && Fd.key === S.cohortKey && Fd.q === q && Fd.assign ? Fd : null; // (the search's whole-course rows, once they're in)
+  const D = F || (S.logsData || {})[S.cohortKey] || {};
   const tab = (id, label, n) => `<button class="${L.tab === id ? 'on' : ''}" data-act="logsTab" data-tab="${id}">${label}${n != null ? ` <span class="muted small">${n}</span>` : ''}</button>`;
-  const filters = L.tab === 'review' ? '' : `<div class="lg-filters">
+  const filters = `<div class="lg-filters">
       <input id="logsQ" data-draft="logsQ" type="search" placeholder="Search a student" value="${esc(L.q || '')}" autocomplete="off">
       ${L.tab === 'activity' ? logsTypeSel(L.type || '', 'logsType') : ''}
       <label>From <input id="logsFrom" data-draft="logsFrom" type="date" value="${esc(L.from || '')}"></label>
       <label>To <input id="logsTo" data-draft="logsTo" type="date" value="${esc(L.to || '')}"></label>
       ${L.q || L.from || L.to || L.type ? '<button class="link" data-act="logsClear">Clear</button>' : ''}</div>`;
   let body;
-  if (L.tab === 'review') body = `<div class="lg-review">${reviewBox()}</div>`;
-  else if (!D.assign) body = D.err ? `<p class="muted">Couldn’t read the logs: ${esc(D.err)} <button class="link" data-act="logsReload">Try again</button></p>` : '<p class="muted">Reading the logs…</p>';
+  if (!D.assign) body = D.err ? `<p class="muted">Couldn’t read the logs: ${esc(D.err)} <button class="link" data-act="logsReload">Try again</button></p>` : '<p class="muted">Reading the logs…</p>';
   else if (L.tab === 'assign') {
     const rows = logsFilter(D.assign);
     body = rows.length ? `<table class="lg-t"><colgroup><col style="width:150px"><col style="width:22%"><col><col style="width:22%"><col style="width:88px"></colgroup><thead><tr><th>When</th><th>Student</th><th>Assignment</th><th>Status</th><th></th></tr></thead><tbody>${rows.slice(0, 500).map(x => `<tr>
@@ -2121,16 +2156,16 @@ function logsModal() {
   }
   return `<div class="overlay gb-top" data-act="logsClose"><div class="modal lg-modal" data-stop>
     <div class="modal-head"><h2>Logs <span class="muted small">${esc(cname(S.cohortKey))}</span></h2><span class="rv-head-acts"><button class="eye" data-act="logsReload" title="Read the logs again" aria-label="Read the logs again">↻</button><button class="x big" data-act="logsClose" aria-label="Close">×</button></span></div>
-    <div class="modal-body pad-top lg-body"><div class="seg lg-tabs">${tab('review', 'Review Sign-Ups')}${tab('assign', 'Assignments', D.assign ? D.assign.length : null)}${tab('activity', 'Activity', D.activity ? D.activity.length : null)}${tab('login', 'Logins', D.logins ? D.logins.length : null)}</div>
-      ${filters}<div class="lg-list" data-keep-scroll="logs">${D.loading && D.assign ? '<p class="muted small">Checking for new rows…</p>' : ''}${body}</div></div></div></div>`;
+    <div class="modal-body pad-top lg-body"><div class="seg lg-tabs">${tab('assign', 'Assignments', D.assign ? D.assign.length : null)}${tab('activity', 'Activity', D.activity ? D.activity.length : null)}${tab('login', 'Logins', D.logins ? D.logins.length : null)}</div>
+      ${filters}<div class="lg-list" data-keep-scroll="logs">${D.loading && D.assign ? '<p class="muted small">Checking for new rows…</p>' : ''}${body}${D.assign ? logsScope(F, q) : ''}</div></div></div></div>`;
 }
 function logsAct(a, d) {
   switch (a) {
-    case 'logsOpen': S.logs = { tab: d.tab || 'review', q: d.q || '', from: '', to: '', type: '' }; logsLoad(false); render(); return true;
+    case 'logsOpen': S.logs = { tab: d.tab && d.tab !== 'review' ? d.tab : 'assign', q: d.q || '', from: '', to: '', type: '' }; logsLoad(false); logsFindSoon(); render(); return true;
     case 'logsClose': S.logs = null; render(); return true;
     case 'logsTab': S.logs.tab = d.tab; render(); return true;
-    case 'logsReload': logsLoad(true); if (S.logs && S.logs.tab === 'review') revLoad(true); render(); return true;
-    case 'logsClear': Object.assign(S.logs, { q: '', from: '', to: '', type: '' }); render(); return true;
+    case 'logsReload': logsLoad(true); S.logsWho = {}; S.logsFind = null; logsFindSoon(); render(); return true;
+    case 'logsClear': Object.assign(S.logs, { q: '', from: '', to: '', type: '' }); S.logsFind = null; render(); return true;
     case 'logsSec': pref('lgSec', d.k); render(); return true;
   }
   return false;
@@ -2147,10 +2182,9 @@ function logsFirstByCh(act) {
 // Coursework tab (Dec 21): a quick reference beside Assignments: each chapter's Lecture / PPT / Study Guide, ✓ = opened
 // (hover: the date). It fills the room left in the right column and scrolls inside itself (.sp-res); the Logs tab has the rest.
 function resOverviewCard(s) {
-  const D = logsLoad(false) || {}, e = String(s.email || '').trim().toLowerCase(), n = String(s.name || '').trim().toLowerCase();
-  const head = '<h3>Resources overview</h3>';
-  if (!D.assign) return `<section class="sp-card sp-res">${head}<p class="muted small">${D.err ? 'Couldn’t read the logs: ' + esc(D.err) : 'Reading the logs…'}</p></section>`;
-  const act = (D.activity || []).filter(x => (e && String(x.email).toLowerCase() === e) || String(x.name).toLowerCase() === n), first = logsFirstByCh(act);
+  const L = logsOf(s), head = '<h3>Resources overview</h3>';
+  if (!L.ready) return `<section class="sp-card sp-res">${head}<p class="muted small">${L.err ? 'Couldn’t read the logs: ' + esc(L.err) : 'Reading the logs…'}</p></section>`;
+  const first = logsFirstByCh(L.act);
   const chs = Array.from({ length: 39 }, (_, i) => String(i + 1)), cols = [['Lecture', 'Lecture'], ['PowerPoint', 'PPT'], ['Study guide', 'Study Guide']];
   const mark = ms => ms ? `<span class="lg-yes" title="${esc(logsWhen(ms))}">✓</span>` : '';
   return `<section class="sp-card sp-res">${head}
@@ -2158,10 +2192,9 @@ function resOverviewCard(s) {
       return `<tr><td title="${esc(TB_TITLES[Number(c)] || x.name || '')}">${c}</td>${cols.map(([k]) => `<td>${mark(x[k])}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div></section>`;
 }
 function logsStudent(s) {
-  const D = logsLoad(false) || {}, e = String(s.email || '').trim().toLowerCase(), n = String(s.name || '').trim().toLowerCase();
-  const mine = x => (e && String(x.email).toLowerCase() === e) || String(x.name).toLowerCase() === n;
-  if (!D.assign) return `<section class="sp-card sp-wide"><p class="muted">${D.err ? 'Couldn’t read the logs: ' + esc(D.err) : 'Reading the logs…'}</p></section>`;
-  const a = D.assign.filter(mine), act = (D.activity || []).filter(mine), l = D.logins.filter(mine);
+  const L = logsOf(s);
+  if (!L.ready) return `<section class="sp-card sp-wide"><p class="muted">${L.err ? 'Couldn’t read the logs: ' + esc(L.err) : 'Reading their logs…'}</p></section>`;
+  const a = L.assign, act = L.act, l = L.logins;
   const sec = ['up', 'act', 'lc', 'sv', 'in'].includes(pref('lgSec')) ? pref('lgSec') : 'up';
   const svOn = svPortalClass(), svD = svOn ? svLoad(s.sid) : null, svV = (svD && svD.v) || {}, svDone = SKILL_VIDEOS.filter(([id]) => svV[id] && svV[id].done).length;
   const lcDone = LECTURE_VIDEOS.filter(([id]) => svV[id] && svV[id].done).length;
@@ -3697,7 +3730,7 @@ async function saveRecord(sid, name) {
   if (!s) return;
   S.recordBusy = s.sid; render();
   try {
-    await svFetch(s.sid); await logsReady();
+    await svFetch(s.sid); await logsReady(s);
     const out = await Sheets.saveStudentRecord(S.cohortKey, s.name, studentRecordHtml(s, { after }));
     toast('Saved ' + out.name + ' in the Admin folder.');
   } catch (e) { toast('Couldn’t save their record: ' + e.message + (/unknown request/i.test(e.message) ? ' (the Admin Apps Script needs its new version deployed)' : '')); }
@@ -5234,7 +5267,7 @@ function studentsView() {
   const skillsIc = `<button class="eye skills-ic" data-act="skillsSheet" title="Skills Tracking sheet" aria-label="Skills Tracking sheet">${SHEET}</button>`;
   return `<div class="stu-top"><span class="stu-top-left">${mode === 'roster' ? enrollToggle() : evalsBtn('off-phone') + skillsIc}</span><div class="stu-tabs" role="tablist" aria-label="Students view">${STU_MODES.map(([k, l]) =>
       `<button class="${mode === k ? 'on' : ''}" role="tab" aria-selected="${mode === k}" data-act="stuMode" data-v="${k}">${l}</button>`).join('')}</div>
-    <span class="stu-top-right">${mode === 'aw' ? awTopRight() : logsBtn() + discBtn()}${gbBtn()}</span></div>
+    <span class="stu-top-right">${mode === 'aw' ? awTopRight() + gbBtn() : logsBtn() + revBtn() + gbBtn() + discBtn()}</span></div>
   ${mode === 'roster' ? rosterStudentsView() : awStudentsView()}`;
 }
 
@@ -6169,7 +6202,7 @@ document.addEventListener('input', e => {
   if (!k) return;
   if (k === 'search') { S.search = t.value; render(); return; }
   if (k === 'libSearch') { S.drafts.libSearch = t.value; render(); return; }
-  if (S.logs && (k === 'logsQ' || k === 'logsFrom' || k === 'logsTo')) { S.logs[{ logsQ: 'q', logsFrom: 'from', logsTo: 'to' }[k]] = t.value; render(); return; }
+  if (S.logs && (k === 'logsQ' || k === 'logsFrom' || k === 'logsTo')) { S.logs[{ logsQ: 'q', logsFrom: 'from', logsTo: 'to' }[k]] = t.value; if (k === 'logsQ') logsFindSoon(); render(); return; }
   if (t.dataset.sch === 'notes') { // indent a "- " line as soon as it's typed, keeping the cursor in place
     const fixed = indentDashes(t.value);
     if (fixed !== t.value) {
@@ -6644,7 +6677,7 @@ async function act(a, el = {}, e) {
           let rec = null;
           if (S.drafts['drop-rec'] !== false) { // (their record first, while the roster still has their row)
             S.dropBusy = 'record'; render();
-            try { await svFetch(s.sid); await logsReady(); rec = await Sheets.saveStudentRecord(key, s.name, studentRecordHtml(s, { drop: { kind, date: S.drafts['drop-date'] || todayIso() } })); }
+            try { await svFetch(s.sid); await logsReady(s); rec = await Sheets.saveStudentRecord(key, s.name, studentRecordHtml(s, { drop: { kind, date: S.drafts['drop-date'] || todayIso() } })); }
             catch (e) { throw new Error('Their record couldn’t be saved, so nothing was changed: ' + e.message + ' (Untick “Save their record now” to drop without it.)'); }
             S.dropBusy = true; render();
           }

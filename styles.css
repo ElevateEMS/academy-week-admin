@@ -4332,3 +4332,9 @@ button.ce-row.ce-syl:hover > span { text-decoration: underline; }
 .demo-state { margin: 0 0 12px; }
 .demo-state.done { color: #1e7e34; font-weight: 600; }
 .demo-acts { display: flex; gap: 8px; justify-content: flex-end; }
+
+/* Students page top right (Dec 22): Logs · Review Sessions · Gradebook · the Discussion icon (just the icon + its red count) */
+.stu-top .disc-ic-btn { padding: 0 10px; }
+.stu-top .disc-ic-btn svg { margin: 0; }
+.disc-ic-btn .disc-badge { margin-left: 4px; }
+.lg-scope { margin: 10px 0 2px; }
