@@ -392,7 +392,7 @@ Unfortunately, due to your failure to abide by the deadlines and expectations se
   { id: 'pay-overdue', name: 'Payment overdue', subject: 'Overdue EMT Tuition Payment',
     when: { from: 'manual', days: 0 }, who: 'pick', send: 'each', body: `Hi {first name},
 
-Our records show that your {overdue payment} was due on **{overdue date}** and we haven't received it yet. Please make your payment as soon as possible to keep your access to the Student Hub.
+Our records show that your {overdue payment} was due on **{overdue date}** and we haven't received it yet. Please make your payment as soon as possible to keep your access to the Student Portal.
 
 Direct link to the payment portal can be found here: [Payment Portal](https://tally.so/r/RGZ8A9)
 

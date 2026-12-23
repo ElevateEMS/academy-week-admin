@@ -1552,8 +1552,8 @@ const nextCohort = (key = S.cohortKey) => {
   return S.cohorts.map(c => ({ ...c, r: cohortRank(c.key) })).filter(c => c.r != null && c.r > me).sort((a, b) => a.r - b.r)[0] || null;
 };
 // Course Details: the status pill on the left of the header; clicking it opens a menu to change it.
-const STATUS_HELP = { Upcoming: 'Not started. Students can’t log in yet.', Active: 'Students can log in to the Student Hub.',
-  Former: 'Only the Resources tab in the Student Hub; its folder moves to Former/Test Cohorts.' };
+const STATUS_HELP = { Upcoming: 'Not started. Students can’t log in yet.', Active: 'Students can log in to the Student Portal.',
+  Former: 'Only the Resources tab in the Student Portal; its folder moves to Former/Test Cohorts.' };
 function statusMenu() {
   const st = S.sheet.status || '';
   if (amHelper()) return `<span class="status-wrap"><span class="status-pill ${slug(st)}">${esc(st || 'Unknown')}</span></span>`; // (only Bella / Nick change it)
@@ -1567,18 +1567,18 @@ function statusMenu() {
 function statusAskModal() {
   const { key, status, busy } = S.statusAsk, was = ((S.cohorts || []).find(c => c.key === key) || {}).status || '';
   const items = status === 'Former' ? [
-    'Its students only see the <b>Resources</b> tab in the Student Hub.',
+    'Its students only see the <b>Resources</b> tab in the Student Portal.',
     'Its folder moves into <b>Former/Test Cohorts</b> in Drive.',
     '<b class="warn-text">Roster signatures and roster lists come out of the app’s database. This can’t be undone.</b> The finished roster PDFs in Drive stay.',
     'The automatic checks stop for it: Clinical Requests, overdue payments, Tally sign-ups and the 7 PM feedback PDFs.',
     'The Morning Email stops listing its emails and to-dos.',
     'Its Academy Week comes off the Staff Portal and the Staff page’s pay estimates. Anyone still unpaid shows under <b>Also owed</b>.',
   ] : status === 'Active' ? [
-    'Students on its roster can <b>log in to the Student Hub</b>.',
+    'Students on its roster can <b>log in to the Student Portal</b>.',
     'Its emails, Morning Email, automatic checks and staff schedule keep running, as they did while Upcoming.',
     ...(/former/i.test(was) ? ['Its folder moves back out of Former/Test Cohorts, and the automatic checks start again.'] : []),
   ] : [
-    'Students can’t log in to the Student Hub yet.',
+    'Students can’t log in to the Student Portal yet.',
     'Its emails, Morning Email, automatic checks and staff schedule run as usual.',
     ...(/former/i.test(was) ? ['Its folder moves back out of Former/Test Cohorts.'] : []),
   ];
@@ -3707,7 +3707,7 @@ function newCohortModal() {
       <label class="field">Type it the way you would in the config sheet
         <input id="newCohortIn" data-draft="newCohort" data-add="newcohort" placeholder="e.g. Spring 2026" value="${esc(S.drafts.newCohort || '')}" ${nc.busy ? 'disabled' : ''} autocomplete="off"></label>
       ${nc.info ? `<div class="cf-info-pop">
-        <p>This adds it to the config sheet, and the Student Hub makes its folder, Clinical Agreements, Clinical Tracking and Student Roster sheets, the same as typing it into the sheet yourself (which still works too). It starts as <b>Upcoming</b>, so students can’t log in until you make it Active.</p>
+        <p>This adds it to the config sheet, and the Student Portal makes its folder, Clinical Agreements, Clinical Tracking and Student Roster sheets, the same as typing it into the sheet yourself (which still works too). It starts as <b>Upcoming</b>, so students can’t log in until you make it Active.</p>
         <p>Course details are optional. They go into the new cohort’s sheet, and you can fill them in later on the Course page.</p></div>` : ''}
       <p class="muted small cf-note">Season and Year set the pricing, the late-enrollment wording and the order. The display name is what students and partners see (you can change it later).</p>
       ${nameFields('nc-', nc)}
@@ -5060,7 +5060,7 @@ const ROSTER_TIPS = {
   // (Built from the same lists as the cells, so they match the class: Spring 2027 on has more of both. Dec 22)
   get ride() { const t = clearItems().map(x => x[1].replace('Review session (assessment)', 'review session assessment'));
     return 'Cleared = ' + (t.length > 1 ? t.slice(0, -1).join(', ') + ' and the ' + t[t.length - 1] : t[0]) + ' all done'; },
-  get assign() { return `The ${assignList().length} assignments on their Student Hub Assignments page`; },
+  get assign() { return `The ${assignList().length} assignments on their Student Portal Assignments page`; },
   comp: 'Their Academy Week Readiness & Compliance Attestation: confirms they’ve completed everything needed to attend Academy Week', final: 'Final exam, and the retake if they took one (the higher score counts)', grade: 'Coursework from JBL, then the course grade with the final exam',
   awU: 'All skills signed off', awV: 'Psychomotor exam result', awW: 'Last class signatures', dispo: 'VAOEMS and NREMT dispositions', nremt: 'NREMT exam attempts', aw: 'Academy Week',
 };
@@ -5512,7 +5512,7 @@ function renameModal() {
   if (!s) return '';
   const toKey = S.drafts['rn-cohort'] || S.cohortKey, moving = toKey !== S.cohortKey;
   if (S.renameBusy) return `<div class="overlay"><div class="modal confirm"><div class="modal-head"><h2>${moving ? `Moving ${esc(s.name)} to ${esc(toKey)}…` : `Updating ${esc(s.name)}…`}</h2></div>
-    <div class="modal-body"><p class="muted">${moving ? 'Moving their roster row and their history here.' : 'Changing the roster, the Student Hub’s records and their history here.'} This takes a few seconds.</p></div></div></div>`;
+    <div class="modal-body"><p class="muted">${moving ? 'Moving their roster row and their history here.' : 'Changing the roster, the Student Portal’s records and their history here.'} This takes a few seconds.</p></div></div></div>`;
   const name = S.drafts['rn-name'] ?? s.name, email = S.drafts['rn-email'] ?? (s.email || '');
   if (S.renameConfirm) return `<div class="overlay" data-act="renameBack"><div class="modal confirm rename-modal" data-stop>
     <div class="modal-head"><h2>Move to ${esc(toKey)}?</h2><button class="x big" data-act="renameBack" aria-label="Back">×</button></div>
@@ -5530,7 +5530,7 @@ function renameModal() {
         <li>${esc(cname())}’s overdue-payment and orientation to-dos for them are deleted.</li>
       </ul>
       <p class="muted small move-head">Stays with ${esc(cname())}</p>
-      <ul class="move-list"><li>Anything already in the Student Hub (Assignment Log, review sign-ups, submissions folder). A student only moves mid-course with a start-over enrollment, as a new row.</li></ul>
+      <ul class="move-list"><li>Anything already in the Student Portal (Assignment Log, review sign-ups, submissions folder). A student only moves mid-course with a start-over enrollment, as a new row.</li></ul>
     </div>
     <div class="modal-foot"><button class="btn" data-act="renameBack">Go back</button><button class="btn primary" data-act="renameMove">Yes, move them</button></div>
   </div></div>`;
@@ -5600,7 +5600,7 @@ function dropModal() {
       ${kind ? `<p>This will:</p>
       <ul class="reset-list">
         <li>Take them off the roster (everyone under them moves up a row) and put <b>${esc(s.name)} - ${kind} ${esc(when)}</b> under “Dropped/withdrawn students”, marked <b>Blocked</b>.</li>
-        <li>Lock them out of the Student Hub and take them off every email, list and count here.</li>
+        <li>Lock them out of the Student Portal and take them off every email, list and count here.</li>
         <li>Add them to the ${esc(cname())} Dropped Students Record (Cert # left blank for you).</li>
         <li>Add to the Course To-Do: download their JBL report and then remove JBL access, then update their VAOEMS disposition (${kind}).</li>
       </ul>
@@ -6529,8 +6529,8 @@ async function act(a, el = {}, e) {
         const s = studentBySid(d.sid), key = S.cohortKey;
         if (!s || S.portalBusy) return;
         const pause = !/^(paused|limited)$/i.test(s.status);
-        if (!confirm(pause ? `Limit ${s.name}'s Student Hub access?\n\nThey'll only see the Assignments page until you give them full access again${d.id ? ' or their payment is ticked in the sheet' : ''}.`
-          : `Give ${s.name} full Student Hub access again?`)) return;
+        if (!confirm(pause ? `Limit ${s.name}'s Student Portal access?\n\nThey'll only see the Assignments page until you give them full access again${d.id ? ' or their payment is ticked in the sheet' : ''}.`
+          : `Give ${s.name} full Student Portal access again?`)) return;
         S.portalBusy = s.sid; render();
         try {
           const res = await Sheets.setPortalStatus(key, s, pause ? 'Limited' : 'Active', d.id || '');
@@ -6683,7 +6683,7 @@ async function act(a, el = {}, e) {
         } catch (err) {
           S.newCohort.busy = false;
           // (the Student Hub script doesn't have the New Cohort piece yet: parked till December)
-          S.newCohort.err = /Unknown submission type/i.test(err.message) ? 'The Student Hub isn’t set up for this button yet. Add the cohort in the config sheet for now.' : err.message;
+          S.newCohort.err = /Unknown submission type/i.test(err.message) ? 'The Student Portal isn’t set up for this button yet. Add the cohort in the config sheet for now.' : err.message;
           render(); return;
         }
         // The details didn't come back saved with the new cohort: try once more on their own.

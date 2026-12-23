@@ -779,7 +779,7 @@ function ptEdModal() {
    partner site's own script reads it. Who can sign in for a partner: their emails, in the Partner window. */
 const PARTNER_PORTAL_URL = 'https://partners.elevateemsacademy.com';
 const PV_LEVELS = [['Grade only', 'Their course grade'],
-  ['Grade + activity', 'The grade, plus Student Hub sign-ins: last sign-in, this week, time spent'],
+  ['Grade + activity', 'The grade, plus Student Portal sign-ins: last sign-in, this week, time spent'],
   ['Full progress', 'Grade and activity, plus assignments, patient contacts, clinical clearance, CPR, background check and the Academy Week attestation']];
 const PV_ICON = '<svg viewBox="0 0 24 24"><path d="M12 14.5v-11"/><path d="M8.5 7 12 3.5 15.5 7"/><path d="M8 10.5H6.5A1.5 1.5 0 0 0 5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7a1.5 1.5 0 0 0-1.5-1.5H16"/></svg>';
 // The shares (all cohorts): the last copy at once, a fresh one from the sheet in the background (every 5 minutes while in use).
