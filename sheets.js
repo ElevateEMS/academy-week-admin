@@ -26,7 +26,7 @@
                                     up), onto the dropped list under it as Blocked, a row in the Dropped Students Record,
                                     and two Course To-Dos (JBL report then access, VAOEMS disposition)
      listScenarios               -> the scenario Docs in the Medical and Trauma folders (names, links)
-     createCohort(key, info)     -> adds a cohort to the config sheet; the Student Hub script makes its folder + sheets,
+     createCohort(key, info)     -> adds a cohort to the config sheet and makes its folder + sheets (Admin script provisionCohort_),
                                     then any course details typed in go into its settings box
      setStatus(key, status)      -> Upcoming / Active / Former in the config sheet (column F); Former moves the
                                     cohort folder into "Former Cohorts" (and back to My Drive if made current again)
