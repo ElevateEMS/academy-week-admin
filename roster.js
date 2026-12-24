@@ -113,12 +113,29 @@ function syncRosters() {
     if (!have && !removed[id]) put(id, { text, done: false, day: SETUP, kind: 'ctodo', order: -2000 + list.indexOf(r), created: Date.now(), repeat: true, roster: r.date, due: r.date, dueAuto: false });
     else if (have && !have.done && have.text !== text && /^(send )?orientation (#\d+ )?roster/i.test(have.text || '')) put(id, { text }); // (unless you retyped it)
   });
-  if (signingOn()) list.forEach(saveListSoon);
+  if (signingOn()) { list.forEach(saveListSoon); list.forEach(saveSignCardsSoon); }
   // A late enrollee's date moved (or they came off it), or it isn't 2 days out yet: an unfinished roster goes away.
   S.todos.filter(t => t.roster && !t.done && !want.has(t.id) && !rosterDoc(t.roster).saved).forEach(t => {
     if (rosterSyncing.has(t.id)) return;
     rosterSyncing.add(t.id);
     Store.quiet.del(P('todos/' + t.id)).catch(() => {}).finally(() => rosterSyncing.delete(t.id));
+  });
+}
+// Each student's Orientation Roster card in the Student Hub (Dec 2026): their private signing link and when it opens/is
+// due, saved on their record (students/{sid}.signCard { t, date, start, end, late }) once their roster's to-do is up,
+// and again if their date or time changes. The Student Hub's script reads it (it can't make these links itself).
+const cardSaving = new Set();
+function saveSignCardsSoon(r) {
+  if (!S.studentsLoaded) return; // (their records first, so nobody's link is made twice)
+  onRoster(r).forEach(p => {
+    const start = milTime(p.time), have = (S.studentsDoc[p.sid] || {}).signCard || {}, id = S.cohortKey + '|' + p.sid;
+    if ((have.t && have.date === r.date && (have.start || '') === start && !!have.late === !!r.late) || cardSaving.has(id)) return;
+    cardSaving.add(id);
+    signLinksFor(r, [p]).then(links => {
+      const t = (String(links[p.sid] || '').split('?t=')[1] || '');
+      if (!t) return;
+      return Store.quiet.set(P('students/' + p.sid), { signCard: { t: decodeURIComponent(t), date: r.date, start, end: milPlus(start, ROSTER_HOURS), late: !!r.late } });
+    }).catch(() => {}).finally(() => cardSaving.delete(id));
   });
 }
 // The roster's student list, saved (for the signing page) whenever it changes (rosters/{date}.listKey remembers what was last saved,

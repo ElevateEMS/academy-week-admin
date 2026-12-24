@@ -3,7 +3,7 @@
    Firebase's scripts and the fonts: the saved copy first (they never change at the same address).
    The Google Sheets (Apps Script), Firebase data and sign-in are never touched here: Firebase keeps its own
    offline copy, and changes for the Sheets wait in the outbox (sheets.js). */
-const CACHE = 'aw-offline-v2'; // (a new name here clears the old copy)
+const CACHE = 'aw-offline-v3'; // (a new name here clears the old copy; v3 Dec 23 2026: the outside scripts now have tamper checks)
 const PAGES = ['./', 'index.html', 'calls.html', 'quicklog.html'];
 // Files the app loads by itself (not listed in the pages): the logos and the PDFs for the print packets.
 const EXTRA = ['logo.png', 'logo-light.png', 'logo-full.png', 'logo-laptop.png', 'skills-tracking.pdf', 'skills-tracking-1.png', 'skills-tracking-2.png', 'clinical-training-record.pdf', 'patient-contact-form.pdf',
@@ -63,7 +63,9 @@ async function fresh(req) {
 }
 async function saved(req) {
   const cache = await caches.open(CACHE), hit = await cache.match(req);
-  if (hit) return hit;
+  // (a script with a tamper check asks in "cors" mode, and an older saved copy made without it can't be used for that:
+  // fetched fresh instead, and the new copy saved)
+  if (hit && !(hit.type === 'opaque' && req.mode === 'cors')) return hit;
   try { const res = await fetch(req); if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone()); return res; }
   catch { return new Response('', { status: 503 }); }
 }
