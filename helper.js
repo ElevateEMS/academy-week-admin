@@ -208,7 +208,11 @@ function hpKeyBtn(name) {
 }
 let hpSubs = {};
 function hpStaffWatch() {
-  return [Store.watch('helpers', list => { S.helpers = list; hpSubsSync(); hpCohortSync(); render(); }),
+  return [Store.watch('helpers', list => {
+    S.helpers = list; hpSubsSync(); hpCohortSync(); render();
+    // (helpers need each class's Academy Week dates: loaded here too, not only by the Admin page's Key Dates)
+    if (!S.kdAt && !S.kdBusy && list.some(h => h.on && h.on.cohort) && typeof loadCohortDates === 'function') loadCohortDates();
+  }),
     () => { Object.values(hpSubs).forEach(f => f()); hpSubs = {}; }];
 }
 function hpSubsSync() {
@@ -224,14 +228,20 @@ function hpSubsSync() {
 // Current cohort = every Active cohort (not Test ones), kept current here whenever the cohort list or their access changes.
 // Each one's window (from Key Dates' Academy Week start): 3 days before it starts through the day after it ends (Day 5 + 1).
 const hpActiveKeys = () => S.cohorts.filter(c => /active/i.test(c.status || '') && !isTestCohort(c.key)).map(c => c.key);
+// Midnight in Eastern time (whatever time zone this computer is in), so Bella's and Nick's apps always agree.
+function hpEtMidnight(y, m, d) {
+  const guess = Date.UTC(y, m - 1, d, 5); // (5 AM UTC = midnight EST, 1 AM EDT)
+  const h = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date(guess)));
+  return guess - h * 3600e3;
+}
 function hpWindowOf(key) {
   const c = (S.kdCohorts || []).find(x => x.key === key);
   if (!c || !isIsoDate(c.academyStart)) return null;
   const [y, m, d] = c.academyStart.split('-').map(Number);
-  return { from: new Date(y, m - 1, d - 3).getTime(), to: new Date(y, m - 1, d + 6).getTime() - 1 };
+  return { from: hpEtMidnight(y, m, d - 3), to: hpEtMidnight(y, m, d + 6) - 1 };
 }
 function hpCohortSync() {
-  if (amHelper() || !S.cohortsLoaded || !S.kdAt) return; // (waits for Key Dates' fresh Academy Week dates)
+  if (amHelper() || !S.cohortsLoaded || !S.kdAt || S.kdErr) return; // (waits for Key Dates' fresh Academy Week dates; not from a failed load)
   const keys = hpActiveKeys();
   const wins = Object.fromEntries(keys.map(k => [k, hpWindowOf(k)]).filter(([, w]) => w));
   (S.helpers || []).forEach(h => {

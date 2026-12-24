@@ -267,13 +267,13 @@ const Sheets = (() => {
 let sampleShares = [{ id: 's-1', partnerId: 'p-1', partner: 'Henrico Hatzalah', cohort: 'Fall 2026', student: '', email: '', level: 'Full progress', added: '2026-11-30', by: 'Bella' }];
 const sampleInquiries = {
   items: [
-    { id: 'a', received: '2026-10-24', source: 'Website', name: 'Daya Bugg', email: 'daya@example.com', phone: '(804) 555-0141', message: 'Looking for more info', cohort: 'Spring 2027', status: 'Needs follow-up', notes: '', reply: 'Drafted 2026-10-24' },
-    { id: 'b', received: '2026-10-20', source: 'Voicemail', name: 'Katie Rich', email: '', phone: '(804) 555-0167', message: 'hi my name is Katie rich I was calling to speak to someone about the program if someone could call me back', cohort: 'Spring 2027', status: 'Needs follow-up', notes: '', reply: '' },
+    { id: 'a', received: '2026-10-24', source: 'Website', name: 'Morgan Ellis', email: 'morgan@example.com', phone: '(804) 555-0141', message: 'Looking for more info', cohort: 'Spring 2027', status: 'Needs follow-up', notes: '', reply: 'Drafted 2026-10-24' },
+    { id: 'b', received: '2026-10-20', source: 'Voicemail', name: 'Taylor Brooks', email: '', phone: '(804) 555-0167', message: 'hi my name is Taylor Brooks I was calling to speak to someone about the program if someone could call me back', cohort: 'Spring 2027', status: 'Needs follow-up', notes: '', reply: '' },
     { id: 'c', received: '2026-10-02', source: 'Website', name: 'Sam Rivera', email: 'sam@example.com', phone: '', message: 'Can you tell me more about the program?', cohort: 'Spring 2027', status: 'Responded', notes: 'Asked about payment plan', reply: 'Drafted 2026-10-02' },
     { id: 'd', received: '2026-09-12', source: 'Call', name: 'Jordan Lee', email: 'jordan@example.com', phone: '(804) 555-0182', message: '', cohort: 'Fall 2026', status: 'Enrolled', notes: '', reply: '' },
   ],
   partners: [
-    { id: 'p-1', added: '2026-09-02', org: 'Henrico Hatzalah', contact: 'Avi Klein', phone: '(804) 555-0140', email: 'avi@example.org', type: 'Agency', about: 'Sponsoring members', status: 'Active partner/advertiser', notes: '', contacts: [], followUp: '', logins: 'avi@example.org, training@example.org' },
+    { id: 'p-1', added: '2026-09-02', org: 'Henrico Hatzalah', contact: 'Chris Porter', phone: '(804) 555-0140', email: 'chris@example.org', type: 'Agency', about: 'Sponsoring members', status: 'Active partner/advertiser', notes: '', contacts: [], followUp: '', logins: 'chris@example.org, training@example.org' },
     { id: 'p-2', added: '2026-10-11', org: 'Orange County Fire & EMS', contact: 'Dana Pruitt', phone: '', email: 'dpruitt@example.gov', type: 'Department', about: 'Recruits', status: 'Active partner/advertiser', notes: '', contacts: [], followUp: '', logins: '' },
   ],
   cohorts: ['Fall 2026', 'Spring 2027'],
