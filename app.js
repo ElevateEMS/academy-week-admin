@@ -3269,6 +3269,7 @@ function loadQr() {
   return qrLoading || (qrLoading = new Promise((ok, fail) => {
     const sc = document.createElement('script');
     sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+    sc.integrity = 'sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA=='; sc.crossOrigin = 'anonymous'; // (tamper check)
     sc.onload = ok; sc.onerror = () => { qrLoading = null; fail(new Error('Couldn’t load the QR code maker.')); };
     document.head.appendChild(sc);
   }));
@@ -4713,7 +4714,8 @@ function pcPaperModal() {
 let pdfLibP = null;
 function pdfLib() {
   if (window.PDFLib) return Promise.resolve(window.PDFLib);
-  return pdfLibP = pdfLibP || new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js';
+  return pdfLibP = pdfLibP || new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';
+    sc.integrity = 'sha512-z8IYLHO8bTgFqj+yrPyIJnzBDf7DDhWwiEsk4sY+Oe6J2M+WQequeGS7qioI5vT6rXgVRb4K1UVQC5ER7MKzKQ=='; sc.crossOrigin = 'anonymous'; // (tamper check)
     sc.onload = () => res(window.PDFLib); sc.onerror = () => { pdfLibP = null; rej(new Error('Couldn’t load the PDF tool. Check the connection and try again.')); }; document.head.appendChild(sc); });
 }
 // Any picture the browser can show → JPEG bytes (iPhone HEIC photos too, where the browser can open them).

@@ -4,7 +4,7 @@
    for the seal (1.75 in). Made in the browser with pdf-lib (packet.js loads it) + fontkit for the script font. */
 
 const CERT_PDF = 'certificate-blank.pdf';
-const FONTKIT_URL = 'https://unpkg.com/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js';
+const FONTKIT_URL = 'https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js', FONTKIT_SRI = 'sha256-2N9WG5+6mOJPLlEw5AlIgJKBu7xVogxBI1nxoKXrNaY=';
 const CERT_FONT_URL = 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/pinyonscript/PinyonScript-Regular.ttf';
 // Where the name goes on the 792 × 612 pt page: centered, its baseline this far up from the bottom, at most this wide.
 const CERT_NAME = { baseline: 296, size: 62, maxWidth: 500, color: [0.1, 0.1, 0.1] };
@@ -24,7 +24,7 @@ function loadFontkit() {
   if (window.fontkit) return Promise.resolve(window.fontkit);
   if (!fontkitLoading) fontkitLoading = new Promise((ok, fail) => {
     const s = document.createElement('script');
-    s.src = FONTKIT_URL; s.onload = () => ok(window.fontkit);
+    s.src = FONTKIT_URL; s.integrity = FONTKIT_SRI; s.crossOrigin = 'anonymous'; s.onload = () => ok(window.fontkit);
     s.onerror = () => { fontkitLoading = null; fail(new Error('Couldn’t load the certificate font tools. Check the internet and try again.')); };
     document.head.appendChild(s);
   });

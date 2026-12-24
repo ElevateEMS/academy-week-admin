@@ -8,8 +8,11 @@
 
    Firestore (firestore.rules keeps them to this):
      helpers/{email}                  { name, staffName, email, on: { library, binders, timesheets, cohort }, cohorts: [keys],
-                                        created, staffSeen }   (only Bella / Nick write it; cohorts = the active ones, kept current
+                                        windows: { <key>: { from, to } }, created, staffSeen }   (only Bella / Nick write it;
+                                        cohorts = the active ones and windows = each one's Academy Week window, kept current
                                         by Bella's app: hpCohortSync)
+   Current cohort only opens inside its window: 3 days before Academy Week starts through the day after it ends
+   (firestore.rules and Code.gs helperGate_ check it too).
      helpers/{email}/todos/{id}       { text, done, doneAt, created, by }   (Bella adds; both can check off)
      helpers/{email}/notes/{id}       { text, by: 'staff' | 'helper', name, at }   (Notes from Bella, back and forth)
      helpers/{email}/stickies/{id}    their sticky notes (the same as the Admin page's: admin.js, notesCol())
@@ -22,7 +25,12 @@
 const amHelper = () => !!S.helperEmail;
 const hOn = k => !!(S.helper && S.helper.on && S.helper.on[k]);
 const hp = path => 'helpers/' + S.helperEmail + '/' + path;
-const hpHasCohort = k => hOn('cohort') && ((S.helper && S.helper.cohorts) || []).includes(k);
+const hpWin = k => ((S.helper && S.helper.windows) || {})[k] || null;
+const hpWinOpen = k => { const w = hpWin(k), now = Date.now(); return !!w && now >= w.from && now <= w.to; };
+const hpHasCohort = k => hOn('cohort') && ((S.helper && S.helper.cohorts) || []).includes(k) && hpWinOpen(k);
+// "May 19–27" / "May 30 – Jun 5" for a window.
+const hpWinText = w => { const a = new Date(w.from), b = new Date(w.to), m = d => d.toLocaleDateString('en-US', { month: 'short' });
+  return m(a) === m(b) ? `${m(a)} ${a.getDate()}–${b.getDate()}` : `${m(a)} ${a.getDate()} – ${m(b)} ${b.getDate()}`; };
 const HP_ITEMS = [
   ['library', 'Scenario Library', 'look at and print the scenarios'],
   ['binders', 'Binders', 'print binder packets, without names'],
@@ -72,18 +80,21 @@ function helperWatch() {
   out.push(Store.watch(hp('stickies'), list => { S.adminNotes = list; render(); }));
   out.push(Store.watch(hp('data/personal'), d => { S.hpPersonal = d || {}; render(); }));
   out.push(Store.watch(hp('data/seen'), d => { S.hpSeen = d || {}; render(); }));
-  out.push(() => { hpAccessUnwatch.forEach(u => u()); hpAccessUnwatch = []; hpAccessKey = ''; clearTimeout(hpCohortT); });
+  // A window opening or closing while they're in: checked every few minutes.
+  const winT = setInterval(() => { hpAccess(); render(); }, 5 * 60e3);
+  out.push(() => { hpAccessUnwatch.forEach(u => u()); hpAccessUnwatch = []; hpAccessKey = ''; clearTimeout(hpCohortT); clearInterval(winT); });
   return out;
 }
 function hpAccess() {
   const h = S.helper || {}, on = h.on || {};
-  const key = JSON.stringify([!!on.library, !!on.cohort, [...(h.cohorts || [])].sort()]);
+  const open = (h.cohorts || []).filter(hpHasCohort).sort();
+  const key = JSON.stringify([!!on.library, !!on.cohort, open]);
   if (key === hpAccessKey) return;
   const first = !hpAccessKey; hpAccessKey = key;
   hpAccessUnwatch.forEach(u => u()); hpAccessUnwatch = [];
   const w = (path, fn) => hpAccessUnwatch.push(Store.watch(path, v => { fn(v); render(); }));
-  if (on.library || on.cohort) w('scenarios', list => { S.scenDocs = Object.fromEntries(list.map(d => [d.id, d])); S.scenDocsAt = Date.now(); });
-  if (on.cohort) {
+  if (on.library || open.length) w('scenarios', list => { S.scenDocs = Object.fromEntries(list.map(d => [d.id, d])); S.scenDocsAt = Date.now(); });
+  if (on.cohort && open.length) {
     w('shopping', list => { S.shopping = list; });
     w('updates', list => { S.updates = list; });
     w('emailTemplates', list => { S.emailTpls = Object.fromEntries(list.map(d => [d.id, d])); S.emailTplsLoaded = true; });
@@ -132,9 +143,16 @@ function helperHome() {
     <div class="board-col hp-col-left">${hpBulletin()}</div>
     <div class="board-col hp-col-mid">${tiles.length ? `<div class="hp-tiles n${tiles.length}">${tiles.map(([, label, icon, act]) =>
       `<button class="hp-tile" data-act="${act}"><span class="hp-tile-ic" aria-hidden="true">${icon}</span><span class="hp-tile-name">${label}</span></button>`).join('')}</div>` : ''}
+      ${hpCohortNote()}
       <section class="box hp-thread-box">${adminHead('Notes from Bella', hpPlus('hpNoteNew', 'New note', `data-email="${esc(S.helperEmail)}"`))}${hpThread(S.helperEmail, S.hpNotes || [], 'helper', (S.hpSeen || {}).helper || 0)}</section></div>
     <div class="board-col hp-col-right"><section class="box shaded hp-personal">${adminHead('Personal Notes')}${hpPersonalArea()}</section></div>
   </div>`;
+}
+// Current cohort turned on, but no cohort's window is open right now: when it opens.
+function hpCohortNote() {
+  if (!hOn('cohort') || (S.helper.cohorts || []).some(hpHasCohort)) return '';
+  const now = Date.now(), next = (S.helper.cohorts || []).map(hpWin).filter(w => w && w.to >= now).sort((a, b) => a.from - b.from)[0];
+  return `<p class="muted small hp-cohort-note">Current cohort: Available during Academy Week${next ? ' · ' + hpWinText(next) : ''}</p>`;
 }
 const hpPlus = (act, label, attrs = '') => `<button class="add-plus small-plus" data-act="${act}" ${attrs} title="${label}" aria-label="${label}">+</button>`;
 // Personal Notes: lined, with highlights (select words → Highlight), like Academy Week's Notes (app.js notesArea).
@@ -204,13 +222,24 @@ function hpSubsSync() {
   });
 }
 // Current cohort = every Active cohort (not Test ones), kept current here whenever the cohort list or their access changes.
+// Each one's window (from Key Dates' Academy Week start): 3 days before it starts through the day after it ends (Day 5 + 1).
 const hpActiveKeys = () => S.cohorts.filter(c => /active/i.test(c.status || '') && !isTestCohort(c.key)).map(c => c.key);
+function hpWindowOf(key) {
+  const c = (S.kdCohorts || []).find(x => x.key === key);
+  if (!c || !isIsoDate(c.academyStart)) return null;
+  const [y, m, d] = c.academyStart.split('-').map(Number);
+  return { from: new Date(y, m - 1, d - 3).getTime(), to: new Date(y, m - 1, d + 6).getTime() - 1 };
+}
 function hpCohortSync() {
-  if (amHelper() || !S.cohortsLoaded) return;
+  if (amHelper() || !S.cohortsLoaded || !S.kdAt) return; // (waits for Key Dates' fresh Academy Week dates)
   const keys = hpActiveKeys();
+  const wins = Object.fromEntries(keys.map(k => [k, hpWindowOf(k)]).filter(([, w]) => w));
   (S.helpers || []).forEach(h => {
     const want = h.on && h.on.cohort ? keys : [];
-    if (JSON.stringify([...(h.cohorts || [])].sort()) !== JSON.stringify([...want].sort())) Store.quiet.set('helpers/' + h.id, { cohorts: want }).catch(() => {});
+    const wantWins = Object.fromEntries(want.filter(k => wins[k]).map(k => [k, wins[k]]));
+    const hadWins = Object.fromEntries(want.filter(k => (h.windows || {})[k]).map(k => [k, { from: h.windows[k].from, to: h.windows[k].to }]));
+    if (JSON.stringify([...(h.cohorts || [])].sort()) !== JSON.stringify([...want].sort()) || JSON.stringify(hadWins) !== JSON.stringify(wantWins))
+      Store.quiet.set('helpers/' + h.id, { cohorts: want, windows: wantWins }).catch(() => {});
   });
 }
 function hpModal() {

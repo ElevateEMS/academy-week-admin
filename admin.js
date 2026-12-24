@@ -562,7 +562,9 @@ async function loadCohortDates() {
   S.kdBusy = true;
   try { S.kdCohorts = await Sheets.cohortDates(); S.kdErr = ''; keepCopy('kd', S.kdCohorts); }
   catch (e) { S.kdErr = /unknown request/i.test(e.message) ? 'Course dates need the new Admin Apps Script version deployed.' : e.message; }
-  S.kdBusy = false; S.kdAt = Date.now(); render();
+  S.kdBusy = false; S.kdAt = Date.now();
+  if (!S.kdErr && typeof hpCohortSync === 'function') hpCohortSync(); // (helpers' Academy Week windows follow the dates)
+  render();
 }
 // Bella's and Nick's recerts from CertKeeper (its elevateCerts function, which only answers our two
 // staff sign-ins): certs that expire, once they're inside their earliest CertKeeper reminder.

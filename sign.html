@@ -47,8 +47,8 @@
 <body>
 <div class="pages" id="pages"><p class="loading">Opening the roster…</p></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" integrity="sha512-z8IYLHO8bTgFqj+yrPyIJnzBDf7DDhWwiEsk4sY+Oe6J2M+WQequeGS7qioI5vT6rXgVRb4K1UVQC5ER7MKzKQ==" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" integrity="sha512-q+4liFwdPC/bNdhUpZx6aXDx/h77yEQtn4I1slHydcbZK34nLaR3cAeYSJshoxIOq3mjEf7xJE8YWIUHMn+oCQ==" crossorigin="anonymous"></script>
 <script src="config.js?v=178"></script>
 <script src="sigpad.js?v=178"></script>
 <script src="rosterform.js?v=178"></script>
@@ -77,7 +77,7 @@
       date: info.dateShort, courseNo: info.courseNo, title: info.cohort + ' Orientation Roster ' + info.dateShort,
       people: info.people.map((p, i) => ({ name: p.name, times: p.times, png: i === info.mine ? myPng : '' })),
     });
-    const doc = await pdfjsLib.getDocument({ data: bytes.slice() }).promise, box = document.getElementById('pages');
+    const doc = await pdfjsLib.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise, box = document.getElementById('pages');
     box.innerHTML = '';
     const s = RosterForm.slot(info.mine, info.people.length), sig = RosterForm.COLS.sig;
     for (let n = 1; n <= doc.numPages; n++) {

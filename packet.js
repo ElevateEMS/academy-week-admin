@@ -12,7 +12,7 @@ function loadPdfLib() {
   if (window.PDFLib) return Promise.resolve(window.PDFLib);
   if (!pdfLibLoading) pdfLibLoading = new Promise((ok, fail) => {
     const s = document.createElement('script');
-    s.src = PDF_LIB_URL; s.onload = () => ok(window.PDFLib);
+    s.src = PDF_LIB_URL; s.integrity = 'sha512-z8IYLHO8bTgFqj+yrPyIJnzBDf7DDhWwiEsk4sY+Oe6J2M+WQequeGS7qioI5vT6rXgVRb4K1UVQC5ER7MKzKQ=='; s.crossOrigin = 'anonymous'; s.onload = () => ok(window.PDFLib);
     s.onerror = () => { pdfLibLoading = null; fail(new Error('Couldn’t load the PDF tool. Check the internet connection and try again.')); };
     document.head.appendChild(s);
   });

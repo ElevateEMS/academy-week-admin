@@ -9,7 +9,7 @@ function loadPdfJs() {
   if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
   if (!pdfjsLoading) pdfjsLoading = new Promise((ok, fail) => {
     const s = document.createElement('script');
-    s.src = PDFJS_URL;
+    s.src = PDFJS_URL; s.integrity = 'sha512-q+4liFwdPC/bNdhUpZx6aXDx/h77yEQtn4I1slHydcbZK34nLaR3cAeYSJshoxIOq3mjEf7xJE8YWIUHMn+oCQ=='; s.crossOrigin = 'anonymous'; // (tamper check)
     s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER; ok(window.pdfjsLib); };
     s.onerror = () => { pdfjsLoading = null; fail(new Error('Couldn’t load the PDF viewer. Check the internet connection and try again.')); };
     document.head.appendChild(s);
@@ -23,7 +23,7 @@ function pdfRender(url) {
   const e = pdfPics[url] = { pages: [], busy: true, err: '' };
   e.done = (async () => {
     try {
-      const lib = await loadPdfJs(), doc = await lib.getDocument(url).promise;
+      const lib = await loadPdfJs(), doc = await lib.getDocument({ url, isEvalSupported: false }).promise; // (isEvalSupported off: pdf.js's known font bug, CVE-2024-4367)
       for (let i = 1; i <= doc.numPages; i++) {
         if (pdfPics[url] !== e) return e; // (closed meanwhile)
         const pg = await doc.getPage(i), one = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: 2.5 }); // (180 dpi: sharp on paper)
