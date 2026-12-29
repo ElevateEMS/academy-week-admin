@@ -5125,7 +5125,7 @@ const enrollOverdue = s => !!(overdueCells(s).paper || overdueOf(emPerson(s)));
 const CLIPBOARD_ICON = '<svg viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 4.5V3.5h6v1"/><path d="M8.5 10h7M8.5 13.5h7M8.5 17h4.5"/></svg>';
 function enrollToggle() {
   const open = enrollOpen(), late = students().filter(s => !s.out).some(enrollOverdue);
-  const tip = `${open ? 'Hide' : 'Show'} email, textbook, payments, orientation, Getting Started and first class paperwork${late ? ' · something in it is overdue' : ''}`;
+  const tip = `${open ? 'Hide' : 'Show'} textbook, payments, Getting Started, orientation and first class paperwork${late ? ' · something in it is overdue' : ''}`;
   return `<button class="chip enroll-chip off-phone ${open ? 'on' : ''}" data-act="enrollToggle" title="${tip}">Enrollment ${open ? '▾' : '▸'}${late ? '<span class="late-dot" aria-label="overdue"></span>' : ''}</button>`
     + `<button class="eye enroll-ic on-phone-flex ${open ? 'on' : ''}" data-act="enrollToggle" title="${tip}" aria-label="Enrollment" aria-pressed="${open}">${CLIPBOARD_ICON}${late ? '<span class="late-dot" aria-label="overdue"></span>' : ''}</button>`;
 }
@@ -5218,19 +5218,20 @@ function nameMarks(s) {
 function rosterStudentsView() {
   const everyone = students(), q = S.search.trim().toLowerCase();
   const all = everyone.filter(s => !s.out), shown = [...all, ...everyone.filter(s => s.out)].filter(s => (!q || s.name.toLowerCase().includes(q)));
-  const open = enrollOpen(), ec = open ? ENROLL_COLS : [], ROSTER_COLS = rosterCols();
-  // Folded: % widths that fill the box. Open: px widths, wider than the box (scroll sideways; # and Student stay put).
-  const cols = open ? `<col style="width:44px"><col style="width:240px">${ec.map(([, , w]) => `<col style="width:${w}px">`).join('')}${ROSTER_COLS.map(() => '<col style="width:112px">').join('')}`
-    : `<col style="width:3%"><col style="width:17%">${ROSTER_COLS.map(() => `<col style="width:${80 / ROSTER_COLS.length}%">`).join('')}`;
+  // (Dec 29) Email shows with Enrollment folded too. Folded: Email takes whatever room is left and the other columns are
+  // 100px each; open: px widths, wider than the box (scroll sideways; # and Student stay put).
+  const open = enrollOpen(), ec = open ? ENROLL_COLS : ENROLL_COLS.filter(([k]) => k === 'email'), ROSTER_COLS = rosterCols();
+  const cols = open ? `<col style="width:44px"><col style="width:240px">${ec.map(([, , w]) => `<col style="width:${w}px">`).join('')}${ROSTER_COLS.map(() => '<col style="width:100px">').join('')}`
+    : `<col style="width:44px"><col style="width:240px"><col class="c-email">${ROSTER_COLS.map(() => '<col style="width:100px">').join('')}`;
   const pk = phoneCol('roster', [...ec, ...ROSTER_COLS]), on = k => k === pk ? ' pc-on' : '';
   return `<section class="box table-box roster-box" data-keep-scroll="rosterTable">
     <table class="roster roster-main phone-cols ${open ? 'enroll-open' : ''}">
       <colgroup>${cols}</colgroup>
-      <thead><tr><th>#</th><th>Student</th>${ec.map(([k, l]) => `<th class="${k === 'email' ? '' : 'c'} col-${k} enroll-col${on(k)}" data-k="${k}"${ROSTER_TIPS[k] ? ` title="${esc(ROSTER_TIPS[k])}"` : ''}>${l}</th>`).join('')}${ROSTER_COLS.map(([k, l]) => `<th class="c col-${k}${on(k)}" data-k="${k}" title="${esc(ROSTER_TIPS[k] || '')}">${l}</th>`).join('')}</tr></thead>
+      <thead><tr><th>#</th><th>Student</th>${ec.map(([k, l]) => `<th class="${k === 'email' ? '' : 'c'} col-${k}${open ? ' enroll-col' : ''}${on(k)}" data-k="${k}"${ROSTER_TIPS[k] ? ` title="${esc(ROSTER_TIPS[k])}"` : ''}>${l}</th>`).join('')}${ROSTER_COLS.map(([k, l]) => `<th class="c col-${k}${on(k)}" data-k="${k}" title="${esc(ROSTER_TIPS[k] || '')}">${l}</th>`).join('')}</tr></thead>
       <tbody>${shown.map(s => `<tr class="${s.out ? 'out' : ''}">
         <td class="muted">${s.out ? '' : all.indexOf(s) + 1}</td>
         <td class="r-name">${nameCell(s)}${minorTag(s)}${s.out ? ` <span class="tag">${outLabel(s)}</span>` : nameMarks(s)}${!s.out && enrollOverdue(s) ? '<span class="ph-dot on-phone" title="Something in Enrollment is overdue"></span>' : ''}</td>
-        ${ec.map(([k]) => `<td class="${k === 'email' ? '' : 'c'} col-${k} enroll-col${on(k)}" data-k="${k}">${enrollCell(s, k)}</td>`).join('')}
+        ${ec.map(([k]) => `<td class="${k === 'email' ? '' : 'c'} col-${k}${open ? ' enroll-col' : ''}${on(k)}" data-k="${k}">${enrollCell(s, k)}</td>`).join('')}
         ${ROSTER_COLS.map(([k]) => `<td class="c col-${k}${on(k)}" data-k="${k}">${rosterCell(s, k)}</td>`).join('')}
       </tr>`).join('') || `<tr><td colspan="${ROSTER_COLS.length + ec.length + 2}" class="empty">No students match.</td></tr>`}</tbody>
     </table>
