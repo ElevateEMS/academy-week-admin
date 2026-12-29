@@ -4617,27 +4617,22 @@ const clearItems = () => [...(svPortalClass() ? [['mods12', 'Modules 1–2', 'st
   [RC.vitals, 'Vital Signs Practice'], ...(reviewReq() ? [[RC.review, 'Patient Assessment Demonstration']] : []), [RC.clear, 'Clinical Readiness attestation']];
 const clearDone = s => clearItems().filter(([L]) => assignDone(s, L)).length;
 const isCleared = s => clearDone(s) === clearItems().length;
-const RA_HOWS = ['Requested', 'Self Scheduled'];
 const PW_REVIEWS = [['approved', 'Approved'], ['revisions', 'Needs revisions'], ['rejected', 'Rejected']];
 const meName = () => amHelper() ? hpFirst(S.helper && S.helper.name) || 'Helper' : /^nbrown@/i.test((S.user && S.user.email) || '') ? 'Nick' : 'Bella';
 const shortWhen = v => { if (!v) return ''; const d = typeof v === 'number' ? new Date(v) : isIsoDate(v) ? parseIso(v) : new Date(v); return isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
 // Where they're doing their clinical shifts: Elevate EMS (a Clinical Request; the site once you know it) or their own agency.
-function siteText(s) {
+function siteText(s, noDate) {
   const r = (S.studentsDoc[s.sid] || {}).rideAlongs || { how: cellsOf(s)[RC.sched] || '' }; // (column P when the app has nothing)
   if (!r.how) return '<span class="muted">Not scheduled yet</span>';
   const where = r.how === 'Requested' ? 'Elevate EMS' + (r.agency ? ' · ' + esc(r.agency) : '') : (r.agency ? esc(r.agency) : 'Self-scheduled');
-  return where + (r.date ? ` <span class="muted small">· ${esc(shortWhen(r.date))}</span>` : '');
+  return where + (r.date && !noDate ? ` <span class="muted small">· ${esc(shortWhen(r.date))}</span>` : '');
 }
-// Change how their clinical shifts are scheduled (in the Clinical Clearance pop-up and the Ride alongs pop-up).
-function raEditor(s) {
-  const r = (S.studentsDoc[s.sid] || {}).rideAlongs || {}, dk = x => 'ce-ra' + x + '-' + s.sid;
-  const how = S.drafts[dk('h')] ?? r.how ?? cellsOf(s)[RC.sched] ?? '', agency = S.drafts[dk('a')] ?? r.agency ?? '';
-  const howLabel = { Requested: 'Elevate EMS (Clinical Request)', 'Self Scheduled': 'Their own agency (self-scheduled)' };
-  return `<div class="ra-ed"><p class="mini-head">Clinical site</p>
-    <label class="ce-row"><span>Through</span><select id="${dk('h')}" data-draft="${dk('h')}"><option value="">Not scheduled yet</option>${RA_HOWS.map(h => `<option value="${h}" ${h === how ? 'selected' : ''}>${howLabel[h]}</option>`).join('')}</select></label>
-    <label class="ce-row"><span>Agency / site</span><input id="${dk('a')}" data-draft="${dk('a')}" class="ra-agency" value="${esc(agency)}" placeholder="${how === 'Requested' ? 'e.g. LifeCare or ESS' : 'e.g. Henrico Fire / EMS'}" autocomplete="off"></label>
-    ${r.date ? `<p class="muted small">${r.by ? 'Last changed by ' + esc(r.by) : 'From their portal'} · ${esc(shortWhen(r.date))}</p>` : ''}
-    <div class="ce-save"><button class="btn small primary" data-act="raSave" data-sid="${s.sid}">Save</button></div></div>`;
+// (Dec 29) Their clinical site, read-only: it comes from their portal (a Clinical Request: LifeCare / Out-of-State / ESS,
+// or self-scheduled with their agency), so nothing typed here can override it.
+function raView(s) {
+  const r = (S.studentsDoc[s.sid] || {}).rideAlongs || {};
+  return `<div class="ra-ed"><p class="mini-head">Clinical site</p><p class="ra-view">${siteText(s, true)}</p>
+    ${r.date ? `<p class="muted small">${r.by ? 'Last changed by ' + esc(r.by) : 'From their portal'} · ${esc(shortWhen(r.date))}</p>` : ''}</div>`;
 }
 // Their submitted contact sheets + Clinical Training Record, and your review (Review contacts: pwrModal).
 function pwBlock(s) {
@@ -4676,7 +4671,7 @@ function pcTab(s) {
   return `${pcBtns(s)}<div class="sp-cards">
     <section class="sp-card sp-clin"><h3>Clinical overview</h3><dl class="sp-kv"><!-- (Dec 29: the same lines as Coursework's Clinical overview; Clinical site and Contacts editable here) -->
       <dt>Clearance</dt><dd><button class="clr-pill ${isCleared(s) ? 'on' : ''}" data-act="cellEd" data-sid="${s.sid}" data-k="ride" title="What's done and what's missing">${isCleared(s) ? '✓ Cleared' : `Not cleared · ${clearDone(s)} of ${clearItems().length}`}</button></dd>
-      <dt>Clinical site</dt><dd><button class="cell-link" data-act="cellEd" data-sid="${s.sid}" data-k="raSched" title="Where they're doing their clinical shifts (change it if they need help)">${siteText(s)}</button></dd>
+      <dt>Clinical site</dt><dd>${siteText(s)}</dd>
       <dt>Contacts</dt><dd>${count}</dd>
       ${pwBlock(s)}</dl></section>
     <section class="sp-card pct-notes"><h3>Review notes</h3>${notes(rv) || '<p class="muted small">No review yet.</p>'}${notes(rv.prev, true)}</section>
@@ -5322,7 +5317,6 @@ const CELL_EDITS = {
   cpr: ['CPR', [[RC.cpr, 'CPR card uploaded']]],
   fp: ['Fingerprinting', [[RC.fp, 'FieldPrint scheduled']]],
   ride: ['Clinical Clearance', [[RC.cpr, 'CPR card uploaded'], [RC.fp, 'Background check (FieldPrint)'], [RC.agree, 'Clinical Agreement'], [RC.vitals, 'Vital Signs Practice'], [RC.clear, 'Clinical Readiness (attestation)']]],
-  raSched: ['Clinical site', []],
   get assign() { return ['Assignments', assignList()]; }, // (the portal's list)
   comp: ['Academy Week Attestation', [[RC.comp, 'Academy Week Attestation']]],
   review: ['Patient Assessment Demonstration', []], // (its own pop-up: demoEdBody)
@@ -5410,7 +5404,7 @@ function studentPageTop(s) {
       <section class="sp-card sp-clin"><h3>Clinical overview</h3>
         <dl class="sp-kv">
           <dt>Clearance</dt><dd><button class="clr-pill ${isCleared(s) ? 'on' : ''}" data-act="cellEd" data-sid="${s.sid}" data-k="ride" title="What's done and what's missing">${isCleared(s) ? '✓ Cleared' : `Not cleared · ${clearDone(s)} of ${clearItems().length}`}</button></dd>
-          <dt>Clinical site</dt><dd><button class="cell-link" data-act="cellEd" data-sid="${s.sid}" data-k="raSched" title="Where they're doing their clinical shifts (change it if they need help)">${siteText(s)}</button></dd>
+          <dt>Clinical site</dt><dd>${siteText(s)}</dd>
           <dt>Contacts</dt><dd>${s.contacts || 0} of ${CONTACTS_DONE}</dd>
           <dt>Paperwork</dt><dd>${pwLine(s)}</dd>
           <dt>Review</dt><dd>${pwRevLine(s)}</dd>
@@ -5457,8 +5451,7 @@ function cellEdModal() {
   const [title, rows] = CELL_EDITS[ed.k], c = cellsOf(s), dk = x => 'ce-' + x + '-' + s.sid;
   let body = rows.map(r => ceLine(s, r)).join('');
   if (ed.k === 'ride') body = clearItems().map(([L, l, kind]) => ceLine(s, [L, { [RC.cpr]: 'CPR card uploaded', [RC.fp]: 'Background check (FieldPrint)', [RC.clear]: 'Clinical Readiness (attestation)', [RC.review]: 'Patient Assessment Demonstration' }[L] || l, kind])).join('');
-  if (ed.k === 'ride') body = `<p class="clr-sum ${isCleared(s) ? 'on' : ''}">${isCleared(s) ? '✓ Cleared for clinicals' : `${clearDone(s)} of ${clearItems().length} done · not cleared yet`}</p>` + body + raEditor(s);
-  if (ed.k === 'raSched') body = raEditor(s);
+  if (ed.k === 'ride') body = `<p class="clr-sum ${isCleared(s) ? 'on' : ''}">${isCleared(s) ? '✓ Cleared for clinicals' : `${clearDone(s)} of ${clearItems().length} done · not cleared yet`}</p>` + body + raView(s);
   if (ed.k === 'paper' && svPortalClass()) body = sylRow(s) + body; // (Dec 21: the Syllabus Quiz first)
   if (ed.k === 'pay') body += `<button class="link ce-more" data-act="emExtOpen" data-sid="${s.sid}">Due dates and discount…</button>`;
   if (ed.k === 'book') { // their code (to copy) and when it was given out, above the tick
@@ -6579,14 +6572,6 @@ async function act(a, el = {}, e) {
         const key = 'ce-' + d.l + '-' + d.sid, s = studentBySid(d.sid);
         if (s && S.drafts[key] !== undefined) await setCells(d.sid, { [d.l]: String(S.drafts[key]).trim() });
         delete S.drafts[key]; render(); toast('Saved.'); break;
-      }
-      case 'raSave': {
-        const s = studentBySid(d.sid); if (!s) break;
-        const dk = x => 'ce-ra' + x + '-' + s.sid, r = (S.studentsDoc[s.sid] || {}).rideAlongs || {};
-        const how = S.drafts[dk('h')] ?? r.how ?? cellsOf(s)[RC.sched] ?? '', agency = String(S.drafts[dk('a')] ?? r.agency ?? '').trim();
-        await Store.set(P('students/' + s.sid), { rideAlongs: how ? { how, agency, date: todayIso(), by: meName() } : null });
-        if ((cellsOf(s)[RC.sched] || '') !== how) await setCells(s.sid, { [RC.sched]: how }); // (column P says the same: Requested / Self Scheduled / blank)
-        delete S.drafts[dk('h')]; delete S.drafts[dk('a')]; cellEdClose(); toast('Saved.'); break;
       }
       case 'gradeSave': {
         const s = studentBySid(d.sid); if (!s) break;

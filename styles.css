@@ -3369,7 +3369,7 @@ table.roster thead [data-tip]:hover::after { content: attr(data-tip); position: 
 .pw-note { width: 100%; margin-top: 6px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 13px; background: var(--paper); box-sizing: border-box; }
 .pw-save { display: flex; gap: 10px; align-items: center; margin-top: 6px; }
 .pw-who { display: block; margin-top: 4px; }
-.ra-ed .ra-agency { width: 100% !important; max-width: 260px; }
+.ra-ed .ra-view { margin: 2px 0 4px; font-size: 14px; } /* (Dec 29: read-only Clinical site) */
 .cell-ed .ra-ed { border-top: 1px solid var(--line-soft, var(--line)); margin-top: 8px; padding-top: 4px; }
 .cell-ed .modal-body > .ra-ed:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
 .cell-ed .modal-body > .ra-ed:first-child .mini-head { display: none; }
