@@ -5114,7 +5114,7 @@ const finalsIn = () => students().some(s => { const g = gradeOf(s); return g.fin
 // (Review Session: only classes that require the review session assessment, Dec 21. The Academy Week Attestation is an assignment now.)
 const rosterCols = () => { const fin = finalsIn(); return ROSTER_COLS.filter(([k]) => k !== 'review' || reviewReq()).map(([k, l]) => [k, k === 'grade' && !fin ? 'Current<br>Grade' : l]); };
 // Enrollment (folds open right after Student; the rest slides off to the right): px widths while it's open.
-const ENROLL_COLS = [['email', 'Email', 250], ['book', 'Textbook', 84], ['pay', 'Payments', 170], ['orient', 'Orientation', 110], ['gs', 'Getting<br>Started', 96], ['paper', 'First Class<br>Assignments', 104]];
+const ENROLL_COLS = [['email', 'Email', 250], ['book', 'Textbook', 84], ['pay', 'Payments', 170], ['gs', 'Getting<br>Started', 96], ['orient', 'Orientation', 96], ['paper', 'First Class<br>Assignments', 104]];
 // Enrollment columns, per cohort: open until the standard final payment date (orientation + 29 days, emails.js usualDue),
 // closed after; open while there's no orientation date. A tap on Enrollment sets that cohort's own choice (pref enrollOpen-{cohort}).
 const enrollOpen = () => { const v = pref('enrollOpen-' + S.cohortKey); if (v === '1' || v === '0') return v === '1';
@@ -5129,15 +5129,13 @@ function enrollToggle() {
   return `<button class="chip enroll-chip off-phone ${open ? 'on' : ''}" data-act="enrollToggle" title="${tip}">Enrollment ${open ? '▾' : '▸'}${late ? '<span class="late-dot" aria-label="overdue"></span>' : ''}</button>`
     + `<button class="eye enroll-ic on-phone-flex ${open ? 'on' : ''}" data-act="enrollToggle" title="${tip}" aria-label="Enrollment" aria-pressed="${open}">${CLIPBOARD_ICON}${late ? '<span class="late-dot" aria-label="overdue"></span>' : ''}</button>`;
 }
-// Phones: the Orientation cell short enough for one line, "9/19 · 6:30p" (the Mac: "Sep 19 · 6:30 PM").
-const phoneOrient = p => { const [, m, d] = p.orient.split('-').map(Number);
-  return m + '/' + d + (p.late ? ' · ' + String(p.time || 'time?').replace(/\s*([ap])\.?m\.?$/i, (_, x) => x.toLowerCase()) : ''); };
 function enrollCell(s, k) {
   const p = emPerson(s), no = '<span class="r-no">–</span>';
   if (k === 'email') return validEmail(p.email) ? copyLine(p.email, 'Email') : '<span class="tbd">no email</span>';
   if (k === 'book') return p.textbook || p.bookCode ? bookMark(s, p) : no;
   if (k === 'pay') return payChips(p, { amt: false }); // (a discount shows in the Payments pop-up)
-  if (k === 'orient') return `<button class="cell-link" data-act="emLateOpen" data-sid="${p.sid}" title="Late enrollee: their own orientation">${p.orient ? `<span class="off-phone">${monthDay(p.orient) + (p.late ? ' · ' + esc(p.time || 'time?') : '')}</span><span class="on-phone">${esc(phoneOrient(p))}</span>` : 'TBD'}</button>`;
+  // (Dec 29) The date only; a late enrollee's own orientation in orange, its time on hover and in the pop-up (tap).
+  if (k === 'orient') return `<button class="cell-link${p.late ? ' orient-late' : ''}" data-act="emLateOpen" data-sid="${p.sid}" title="${p.late ? 'Late enrollee · ' + esc(p.time || 'time not set') : 'Orientation · tap to set a late enrollee’s own date'}">${p.orient ? monthDay(p.orient) : 'TBD'}</button>`;
   if (k === 'gs') { const gs = (S.studentsDoc[s.sid] || {}).gs; // (the Student Portal's Getting Started page: visited before orientation)
     return gs && gs.first ? `<button class="r-cell" data-act="gsOpen" data-sid="${s.sid}" title="Visited Getting Started · ${esc(gsWhen(gs.first))}"><span class="em-yes">✓</span></button>` : no; }
   if (k === 'paper') return rosterCell(s, 'paper');

@@ -4354,6 +4354,7 @@ button.ce-row.ce-syl:hover > span { text-decoration: underline; }
 
 /* Getting Started pop-up (the roster's Enrollment column; app.js gsModal) */
 .gs-pop { max-width: 440px; }
+.cell-link.orient-late { color: #c2611a; font-weight: 700; } /* (roster Orientation: a late enrollee's own date, Dec 29) */
 .gs-pop .modal-body { padding-top: 12px; }
 .gs-pop .gs-visits { display: flex; align-items: baseline; gap: 10px; margin: 0 0 6px; }
 .gs-pop .gs-visits > span:first-child { width: 84px; font-size: 12px; font-weight: 700; color: var(--muted, #6b7785); text-transform: uppercase; letter-spacing: .04em; }
