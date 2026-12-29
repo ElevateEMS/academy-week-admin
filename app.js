@@ -5162,6 +5162,7 @@ function gsModal() {
         ${line(paid, 'Tuition', p.paidNext && p.paidFinal ? 'paid in full' : paid ? 'next installment paid' : 'not paid yet')}
         ${line(!!book, 'Textbook', p.textbook ? 'bought through Elevate EMS' : a.pub ? 'bought elsewhere (13th edition, unredeemed Advantage Access)' : 'not yet')}
         ${line(a.vaoems === 'no' || (a.vaoems === 'yes' && a.vaoemsOk), 'VAOEMS', va || 'not answered yet')}
+        ${line(!!a.home, 'Home screen (optional)', a.home ? 'added the portal to their home screen' : 'not checked')}
       </ul>
     </div>
     <div class="modal-foot"><button class="btn primary" data-act="gsLogs" data-sid="${s.sid}">Open their logs</button></div>
