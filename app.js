@@ -5302,6 +5302,15 @@ function studentsView() {
   ${mode === 'roster' ? rosterStudentsView() : awStudentsView()}`;
 }
 
+// A roster tick's name (CELL_EDITS' label for that column letter), for the "Uncheck …?" question.
+function cellTickLabel(L) {
+  for (const k of Object.keys(CELL_EDITS)) {
+    let list = []; try { list = CELL_EDITS[k][1] || []; } catch (e) { continue; }
+    const hit = list.find(x => x[0] === L);
+    if (hit) return hit[1];
+  }
+  return 'this';
+}
 // The pop-up for one roster cell (S.cellEd = { sid, k }). Ticks and dropdowns save as you change them.
 const CELL_EDITS = {
   pay: ['Payments', [[RC.next, 'Next installment paid'], [RC.final, 'Final installment paid']]],
@@ -6549,7 +6558,11 @@ async function act(a, el = {}, e) {
       }
       case 'spTab': S.spTab = d.id; render(); { const b = document.querySelector('.drawer-body'); if (b) b.scrollTop = 0; } break;
       case 'spNoteSave': { const key = 'sp-AC-' + d.sid; await setCells(d.sid, { [RC.notes]: String(S.drafts[key] ?? '').trim() }); delete S.drafts[key]; render(); toast('Note saved.'); break; }
-      case 'cellTick': { const s = studentBySid(d.sid); if (s) await setCells(d.sid, { [d.l]: !cellsOf(s)[d.l] }); break; }
+      case 'cellTick': { const s = studentBySid(d.sid); if (!s) break;
+        const on = !!cellsOf(s)[d.l];
+        // (Dec 28) Unticking asks first: it shows as not done in their Student Portal too. Ticking stays one tap.
+        if (on && !confirm(`Uncheck ${cellTickLabel(d.l)} for ${shortName(s.name)}? It will show as not done in their Student Portal.`)) break;
+        await setCells(d.sid, { [d.l]: !on }); break; }
       case 'pcPaperOpen': { const st = studentBySid(d.sid), n = Math.min(10, (st && st.contacts || 0) + 1); S.pcPaper = { sid: d.sid, files: [], from: n, to: Math.max(n, 10) }; render(); break; }
       case 'pcPaperClose': if (S.pcPaper && !S.pcPaper.busy) { S.pcPaper = null; render(); } break;
       case 'pcPaperSave': await pcPaperSave(); break;
