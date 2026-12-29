@@ -2135,11 +2135,12 @@ function logsModal() {
   const F = Fd && Fd.key === S.cohortKey && Fd.q === q && Fd.assign ? Fd : null; // (the search's whole-course rows, once they're in)
   const D = F || (S.logsData || {})[S.cohortKey] || {};
   const tab = (id, label, n) => `<button class="${L.tab === id ? 'on' : ''}" data-act="logsTab" data-tab="${id}">${label}${n != null ? ` <span class="muted small">${n}</span>` : ''}</button>`;
+  S.drafts.logsFrom = L.from || ''; S.drafts.logsTo = L.to || ''; // (Dec 29: the app's own date picker, not the browser's)
   const filters = `<div class="lg-filters">
       <input id="logsQ" data-draft="logsQ" type="search" placeholder="Search a student" value="${esc(L.q || '')}" autocomplete="off">
       ${L.tab === 'activity' ? logsTypeSel(L.type || '', 'logsType') : ''}
-      <label>From <input id="logsFrom" data-draft="logsFrom" type="date" value="${esc(L.from || '')}"></label>
-      <label>To <input id="logsTo" data-draft="logsTo" type="date" value="${esc(L.to || '')}"></label>
+      <span class="lg-dp">From ${datePicker('logsFrom', { optional: true, empty: 'Any date', title: 'From' })}</span>
+      <span class="lg-dp">To ${datePicker('logsTo', { optional: true, empty: 'Any date', title: 'To' })}</span>
       ${L.q || L.from || L.to || L.type ? '<button class="link" data-act="logsClear">Clear</button>' : ''}</div>`;
   let body;
   if (!D.assign) body = D.err ? `<p class="muted">Couldn’t read the logs: ${esc(D.err)} <button class="link" data-act="logsReload">Try again</button></p>` : '<p class="muted">Reading the logs…</p>';
@@ -7030,11 +7031,13 @@ async function act(a, el = {}, e) {
         const m = d.k.match(/^(ie-|nc-)rev-new$/); // a review session date: added to the list
         if (m) { const f = courseForm(m[1]); if (f && !f.reviews.includes(d.iso)) f.reviews = [...f.reviews, d.iso].sort(); }
         else S.drafts[d.k] = d.iso;
+        if (S.logs && (d.k === 'logsFrom' || d.k === 'logsTo')) S.logs[d.k === 'logsFrom' ? 'from' : 'to'] = d.iso; // (Logs filters)
         if (/^qzd-d-/.test(d.k)) qzdDate(d.k.slice(6), d.iso);
         if (/^cand-td-/.test(d.k)) { const r = candRow(d.k.slice(8)); if (r) await Store.set(candPath(r), { testDate: d.iso }); }
         render(); break;
       }
       case 'dpClear': { delete S.drafts[d.k]; S.datePick = null; if (/^qzd-d-/.test(d.k)) qzdDate(d.k.slice(6), '');
+        if (S.logs && (d.k === 'logsFrom' || d.k === 'logsTo')) S.logs[d.k === 'logsFrom' ? 'from' : 'to'] = '';
         if (/^cand-td-/.test(d.k)) { const r = candRow(d.k.slice(8)); if (r) await Store.set(candPath(r), { testDate: '' }); }
         render(); break; }
       case 'revDel': { const f = courseForm(d.f); if (f) f.reviews = f.reviews.filter(x => x !== d.iso); render(); break; }
