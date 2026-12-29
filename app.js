@@ -5160,11 +5160,9 @@ function gsModal() {
       <h3 class="gs-h">Their checklist</h3>
       <ul class="gs-list">
         ${line(paid, 'Tuition', p.paidNext && p.paidFinal ? 'paid in full' : paid ? 'next installment paid' : 'not paid yet')}
-        ${line(!!book, 'Textbook', book ? 'bought ' + book : 'not yet')}
+        ${line(!!book, 'Textbook', p.textbook ? 'bought through Elevate EMS' : a.pub ? 'bought elsewhere (13th edition, unredeemed Advantage Access)' : 'not yet')}
         ${line(a.vaoems === 'no' || (a.vaoems === 'yes' && a.vaoemsOk), 'VAOEMS', va || 'not answered yet')}
       </ul>
-      <h3 class="gs-h">Also helpful <span class="muted small">(optional)</span></h3>
-      <ul class="gs-list">${line(a.faq, 'Read the FAQs')}${line(a.camera, 'Camera ready for orientation')}${line(a.cal, 'Added orientation to their calendar')}</ul>
     </div>
     <div class="modal-foot"><button class="btn primary" data-act="gsLogs" data-sid="${s.sid}">Open their logs</button></div>
   </div></div>`;
