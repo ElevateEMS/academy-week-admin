@@ -1156,7 +1156,7 @@ function navPanel() {
       ${staff ? `<p class="nav-label">Staff links</p>${staff}` : ''}
       ${amHelper() && hOn('timesheets') ? row('hpTimeOpen', 'Timesheets', HP_ICONS.clock) : ''}
       <p class="nav-label">More</p>
-      ${row('view', 'Settings', ICONS.settings, 'data-v="settings"', S.view === 'settings')}${row('refresh', S.loading ? 'Loading…' : 'Refresh from the Google Sheet', '')}${row('signout', `Sign out <span class="muted small">${esc(S.user.email)}</span>`, '')}
+      ${row('view', 'Settings', ICONS.settings, 'data-v="settings"', S.view === 'settings')}${row('refresh', S.loading ? 'Loading…' : 'Refresh from the Google Sheet', '')}${amHelper() ? '' : row('portalRefresh', S.portalRefreshing ? 'Refreshing…' : 'Refresh Student Portal now', '')}${row('signout', `Sign out <span class="muted small">${esc(S.user.email)}</span>`, '')}
     </div></aside></div>`;
 }
 // Phones: the Admin page's Links button → Quick Log and the quick links (the icons along the top of the Admin page on a Mac).
@@ -1181,6 +1181,7 @@ function menu() {
   return `<div class="menu" data-stop>
     ${field}
     ${amHelper() && !S.cohortKey ? '' : `<button class="menu-item" data-act="refresh">${S.loading ? 'Loading…' : 'Refresh from the Google Sheet'}</button>`}
+    ${amHelper() ? '' : `<button class="menu-item" data-act="portalRefresh" title="Students see date and status changes on their next refresh, instead of in up to 15 minutes">${S.portalRefreshing ? 'Refreshing…' : 'Refresh Student Portal now'}</button>`}
     <button class="menu-item" data-act="view" data-v="settings">Settings</button>
     <button class="menu-item" data-act="signout">Sign out <span class="muted small">${esc(S.user.email)}</span></button>
   </div>`;
@@ -6429,6 +6430,13 @@ async function act(a, el = {}, e) {
       case 'toggleOld': S.showOld = !S.showOld; render(); break;
       case 'schMenu': S.schMenu = !S.schMenu; render(); break;
       case 'refresh': S.menuOpen = false; await loadSheet(); break;
+      case 'portalRefresh': { // (Dec 29) The Student Portal forgets its remembered class dates / statuses now (not in up to 15 minutes)
+        if (S.portalRefreshing) break;
+        S.portalRefreshing = true; render();
+        try { await Sheets.refreshPortal(); toast('Done. Students will see the change on their next refresh.'); }
+        catch (e) { toast(e.message || 'Couldn’t refresh the Student Portal. Try again in a moment.'); }
+        S.portalRefreshing = false; S.menuOpen = false; render(); break;
+      }
       case 'view': {
         // The lit Students / Staff button again: back to the page you came from (Course or Academy Week; Admin).
         let v = d.v;

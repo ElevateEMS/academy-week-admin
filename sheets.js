@@ -69,7 +69,7 @@ const Sheets = (() => {
   const offlineErr = () => Object.assign(new Error('You’re offline.'), { offline: true });
   // Calls that only read (everything else changes something in Google, so ⌘Z can't undo that step: store.js Undo).
   const AUTO = /^(saveRosterList)$/; // (the app saves roster lists on its own)
-  const READS = /^(cohortDates|contactFile|contactFiles|docPdf|evalLinks|financeInfo|listCohorts|listInquiries|listScenarios|listShares|loadCohort|moduleReviews|rosterPdfFile|rosterSigs|shirtSheet|signLinks)$/;
+  const READS = /^(refreshPortal|cohortDates|contactFile|contactFiles|docPdf|evalLinks|financeInfo|listCohorts|listInquiries|listScenarios|listShares|loadCohort|moduleReviews|rosterPdfFile|rosterSigs|shirtSheet|signLinks)$/;
   async function call(action, params = {}) {
     if (!READS.test(action) && !AUTO.test(action) && !flushing && typeof Undo !== 'undefined') Undo.sheet(action);
     if (navigator.onLine === false) throw offlineErr();
@@ -179,6 +179,7 @@ const Sheets = (() => {
 
   return {
     listCohorts: () => call('listCohorts').then(o => o.cohorts),
+    refreshPortal: () => call('refreshPortal'), // (Dec 29: Settings → Refresh Student Portal now)
     loadCohort: key => call('loadCohort', { cohort: key }),
     changeContacts: (key, student, by) =>
       call('changeContacts', { cohort: key, row: student.row, name: student.name, by }).then(o => o.count),
