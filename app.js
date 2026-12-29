@@ -5227,11 +5227,11 @@ function rosterStudentsView() {
   return `<section class="box table-box roster-box" data-keep-scroll="rosterTable">
     <table class="roster roster-main phone-cols ${open ? 'enroll-open' : ''}">
       <colgroup>${cols}</colgroup>
-      <thead><tr><th>#</th><th>Student</th>${ec.map(([k, l]) => `<th class="${k === 'email' ? '' : 'c'} col-${k}${open ? ' enroll-col' : ''}${on(k)}" data-k="${k}"${ROSTER_TIPS[k] ? ` title="${esc(ROSTER_TIPS[k])}"` : ''}>${l}</th>`).join('')}${ROSTER_COLS.map(([k, l]) => `<th class="c col-${k}${on(k)}" data-k="${k}" title="${esc(ROSTER_TIPS[k] || '')}">${l}</th>`).join('')}</tr></thead>
+      <thead><tr><th>#</th><th>Student</th>${ec.map(([k, l]) => `<th class="${k === 'email' ? '' : 'c'} col-${k}${open && k !== 'email' ? ' enroll-col' : ''}${on(k)}" data-k="${k}"${ROSTER_TIPS[k] ? ` title="${esc(ROSTER_TIPS[k])}"` : ''}>${l}</th>`).join('')}${ROSTER_COLS.map(([k, l]) => `<th class="c col-${k}${on(k)}" data-k="${k}" title="${esc(ROSTER_TIPS[k] || '')}">${l}</th>`).join('')}</tr></thead>
       <tbody>${shown.map(s => `<tr class="${s.out ? 'out' : ''}">
         <td class="muted">${s.out ? '' : all.indexOf(s) + 1}</td>
         <td class="r-name">${nameCell(s)}${minorTag(s)}${s.out ? ` <span class="tag">${outLabel(s)}</span>` : nameMarks(s)}${!s.out && enrollOverdue(s) ? '<span class="ph-dot on-phone" title="Something in Enrollment is overdue"></span>' : ''}</td>
-        ${ec.map(([k]) => `<td class="${k === 'email' ? '' : 'c'} col-${k}${open ? ' enroll-col' : ''}${on(k)}" data-k="${k}">${enrollCell(s, k)}</td>`).join('')}
+        ${ec.map(([k]) => `<td class="${k === 'email' ? '' : 'c'} col-${k}${open && k !== 'email' ? ' enroll-col' : ''}${on(k)}" data-k="${k}">${enrollCell(s, k)}</td>`).join('')}
         ${ROSTER_COLS.map(([k]) => `<td class="c col-${k}${on(k)}" data-k="${k}">${rosterCell(s, k)}</td>`).join('')}
       </tr>`).join('') || `<tr><td colspan="${ROSTER_COLS.length + ec.length + 2}" class="empty">No students match.</td></tr>`}</tbody>
     </table>
