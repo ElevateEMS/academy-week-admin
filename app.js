@@ -2167,7 +2167,7 @@ function logsAct(a, d) {
     case 'logsTab': S.logs.tab = d.tab; render(); return true;
     case 'logsReload': logsLoad(true); S.logsWho = {}; S.logsFind = null; logsFindSoon(); render(); return true;
     case 'logsClear': Object.assign(S.logs, { q: '', from: '', to: '', type: '' }); S.logsFind = null; render(); return true;
-    case 'logsSec': pref('lgSec', d.k); render(); return true;
+    case 'logsSec': S.lgSecOnce = null; pref('lgSec', d.k); render(); return true;
   }
   return false;
 }
@@ -2196,7 +2196,8 @@ function logsStudent(s) {
   const L = logsOf(s);
   if (!L.ready) return `<section class="sp-card sp-wide"><p class="muted">${L.err ? 'Couldn’t read the logs: ' + esc(L.err) : 'Reading their logs…'}</p></section>`;
   const a = L.assign, act = L.act, l = L.logins;
-  const sec = ['up', 'act', 'lc', 'sv', 'in'].includes(pref('lgSec')) ? pref('lgSec') : 'up';
+  if (S.lgSecOnce && S.lgSecOnce.sid !== s.sid) S.lgSecOnce = null;
+  const sec = S.lgSecOnce ? S.lgSecOnce.k : ['up', 'act', 'lc', 'sv', 'in'].includes(pref('lgSec')) ? pref('lgSec') : 'up';
   const svOn = svPortalClass(), svD = svOn ? svLoad(s.sid) : null, svV = (svD && svD.v) || {}, svDone = SKILL_VIDEOS.filter(([id]) => svV[id] && svV[id].done).length;
   const lcDone = LECTURE_VIDEOS.filter(([id]) => svV[id] && svV[id].done).length;
   const btn = (k, label, cnt) => `<button class="${sec === k ? 'on' : ''}" data-act="logsSec" data-k="${k}">${label} <span class="muted small">${cnt}</span></button>`;
@@ -5160,12 +5161,12 @@ function gsModal() {
       <h3 class="gs-h">Their checklist</h3>
       <ul class="gs-list">
         ${line(paid, 'Tuition', p.paidNext && p.paidFinal ? 'paid in full' : paid ? 'next installment paid' : 'not paid yet')}
-        ${line(!!book, 'Textbook', p.textbook ? 'bought through Elevate EMS' : a.pub ? 'bought elsewhere (13th edition, unredeemed Advantage Access)' : 'not yet')}
+        ${line(!!book, 'Textbook', p.textbook ? 'bought through Elevate EMS' : a.pub ? 'bought elsewhere' : 'not yet')}
         ${line(a.vaoems === 'no' || (a.vaoems === 'yes' && a.vaoemsOk), 'VAOEMS', va || 'not answered yet')}
         ${line(!!a.home, 'Home screen (optional)', a.home ? 'added the portal to their home screen' : 'not checked')}
       </ul>
     </div>
-    <div class="modal-foot"><button class="btn primary" data-act="gsLogs" data-sid="${s.sid}">Open their logs</button></div>
+    <div class="modal-foot"><button class="btn primary" data-act="gsLogs" data-sid="${s.sid}">Open their sign-ins</button></div>
   </div></div>`;
 }
 // What each heading is for (shown when you point at it).
@@ -6450,7 +6451,7 @@ async function act(a, el = {}, e) {
       case 'enrollToggle': setEnrollOpen(!enrollOpen()); render(); break;
       case 'gsOpen': S.gsPop = d.sid; render(); break;
       case 'gsClose': S.gsPop = null; render(); break;
-      case 'gsLogs': S.gsPop = null; S.open = d.sid; S.openPart = null; S.spTab = 'logs'; render(); break;
+      case 'gsLogs': S.gsPop = null; S.open = d.sid; S.openPart = null; S.spTab = 'logs'; S.lgSecOnce = { sid: d.sid, k: 'in' }; render(); break; // (Sign-ins this once; the remembered section stays as it was)
       case 'droppedToggle': if (e) e.preventDefault(); S.droppedOpen = !S.droppedOpen; render(); break;
       case 'cellEd': S.cellEd = { sid: d.sid, k: d.k }; render();
         if (d.k === 'final') { // the cursor in Final exam, or in Retake once there's a final
@@ -6985,7 +6986,7 @@ async function act(a, el = {}, e) {
       case 'openStudent': {
         // Clicking Skills / the contact number / To fix / Attendance opens just that part.
         const cell = e && e.target.closest && e.target.closest('[data-part]');
-        S.open = d.sid; S.openPart = d.part || (cell && cell.dataset.part) || null; S.spTab = 'overview';
+        S.open = d.sid; S.openPart = d.part || (cell && cell.dataset.part) || null; S.spTab = 'overview'; S.lgSecOnce = null;
         if (S.openPart === 'contacts' || S.openPart === 'fix') { S.openPart = null; S.spTab = 'contacts'; } // (their Patient Contacts tab)
         render(); break;
       }
