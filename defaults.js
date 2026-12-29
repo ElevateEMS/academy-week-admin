@@ -186,10 +186,10 @@ Thank you for enrolling in the {cohort} Hybrid EMT course. **Please read this em
 
 **Please reply to this email to confirm that you have received it.** We just want to ensure our communications are reaching your inbox. If we don't hear from you, we will reach out via phone to verify your contact information before the course begins.
 
-At this time, your access is limited to the **Student Resources Page** of our website, which includes {if owes tuition and needs book}a checklist of what to do before the course starts, links to important materials, and where you can make your remaining tuition payments, as well as buy your book.{end}{if owes tuition and has book}a checklist of what to do before the course starts, links to important materials, and where you can make your remaining tuition payments.{end}{if paid in full and needs book}a checklist of what to do before the course starts, links to important materials, and where you can buy your book.{end}{if paid in full and has book}a checklist of what to do before the course starts and links to important materials.{end}
+At this time, your access is limited to the **Getting Started** page of our Student Portal, which includes {if owes tuition and needs book}a checklist of what to do before the course starts, answers to common questions, and where you can make your remaining tuition payments and buy your book.{end}{if owes tuition and has book}a checklist of what to do before the course starts, answers to common questions, and where you can make your remaining tuition payments.{end}{if paid in full and needs book}a checklist of what to do before the course starts, answers to common questions, and where you can buy your book.{end}{if paid in full and has book}a checklist of what to do before the course starts and answers to common questions.{end}
 
-https://elevateemsacademy.com/student-resources
-**Access Code:** ElevateEMSaccess!
+https://student.elevateemsacademy.com
+Please be sure to sign in using the email address you enrolled with. Your full Student Portal access opens at the start of orientation.
 
 {if needs book}Please be sure to purchase your book before orientation, as you will not be able to begin any coursework until you've done so. Make sure you are buying the [13th Edition with Advantage Access](https://tally.so/r/gDQJQJ), since that is what gives you access to the course materials.
 
@@ -199,7 +199,7 @@ https://elevateemsacademy.com/student-resources
 {if owes next}- **Next Installment ($500):** due {next due} at 11:59pm
 {end}{if owes final}- **Final Installment (remaining $500):** due {final due} at 11:59pm
 {end}
-Payments can be made on the Student Resources page linked above.
+Payments can be made in the Student Portal linked above.
 
 {end}**Orientation**
 
@@ -275,7 +275,7 @@ Just a reminder that your first class {if one missing}assignment{else}assignment
 
 {if group}If you are receiving this email, you have not made your next tuition payment yet. {end}This is a reminder that your next tuition installment of $500 for the EMT course is due by **{next due} at 11:59pm**. To remain enrolled and in good standing, payment must be submitted by the deadline.
 
-The payment link can be found on the Student Resources page, but here is a direct link as well: [Student Payment Portal](https://tally.so/r/RGZ8A9).
+The payment link can be found in the Student Portal, but here is a direct link as well: [Student Payment Portal](https://tally.so/r/RGZ8A9).
 
 If you have any questions or experience issues submitting payment, please contact us as soon as possible.` },
 
@@ -295,7 +295,7 @@ Direct link to the payment portal can be found here: [Payment Portal](https://ta
 
 {if group}If you are receiving this email, you have not made your final tuition payment yet. {end}This is a reminder that the final tuition payment of $500 for the EMT course is due by **{final due} at 11:59pm**. To remain enrolled and in good standing, payment must be submitted by the deadline.
 
-The payment link can be found on the Student Resources page, but here is a direct link as well: [Student Payment Portal](https://tally.so/r/RGZ8A9).
+The payment link can be found in the Student Portal, but here is a direct link as well: [Student Payment Portal](https://tally.so/r/RGZ8A9).
 
 If you have any questions or experience issues submitting payment, please contact us as soon as possible.` },
 
