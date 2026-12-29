@@ -1553,7 +1553,7 @@ const nextCohort = (key = S.cohortKey) => {
   return S.cohorts.map(c => ({ ...c, r: cohortRank(c.key) })).filter(c => c.r != null && c.r > me).sort((a, b) => a.r - b.r)[0] || null;
 };
 // Course Details: the status pill on the left of the header; clicking it opens a menu to change it.
-const STATUS_HELP = { Upcoming: 'Not started. Students can’t log in yet.', Active: 'Students can log in to the Student Portal.',
+const STATUS_HELP = { Upcoming: 'Not started. Students can sign in to Getting Started until their orientation.', Active: 'Students can sign in to the Student Portal (Getting Started until their orientation starts).',
   Former: 'Only the Resources tab in the Student Portal; its folder moves to Former/Test Cohorts.' };
 function statusMenu() {
   const st = S.sheet.status || '';
@@ -1575,11 +1575,11 @@ function statusAskModal() {
     'The Morning Email stops listing its emails and to-dos.',
     'Its Academy Week comes off the Staff Portal and the Staff page’s pay estimates. Anyone still unpaid shows under <b>Also owed</b>.',
   ] : status === 'Active' ? [
-    'Students on its roster can <b>log in to the Student Portal</b>.',
+    'Students on its roster can <b>sign in to the Student Portal</b>: Getting Started until their orientation starts, then the full portal.',
     'Its emails, Morning Email, automatic checks and staff schedule keep running, as they did while Upcoming.',
     ...(/former/i.test(was) ? ['Its folder moves back out of Former/Test Cohorts, and the automatic checks start again.'] : []),
   ] : [
-    'Students can’t log in to the Student Portal yet.',
+    'Students on its roster can sign in to <b>Getting Started</b> until their orientation starts.',
     'Its emails, Morning Email, automatic checks and staff schedule run as usual.',
     ...(/former/i.test(was) ? ['Its folder moves back out of Former/Test Cohorts.'] : []),
   ];
@@ -3789,7 +3789,7 @@ function newCohortModal() {
       <label class="field">Type it the way you would in the config sheet
         <input id="newCohortIn" data-draft="newCohort" data-add="newcohort" placeholder="e.g. Spring 2026" value="${esc(S.drafts.newCohort || '')}" ${nc.busy ? 'disabled' : ''} autocomplete="off"></label>
       ${nc.info ? `<div class="cf-info-pop">
-        <p>This adds it to the config sheet and makes its folder, Clinical Agreements, Clinical Tracking and Student Roster sheets. It starts as <b>Upcoming</b>, so students can’t log in until you make it Active.</p>
+        <p>This adds it to the config sheet and makes its folder, Clinical Agreements, Clinical Tracking and Student Roster sheets. It starts as <b>Upcoming</b>: students on its roster can sign in to Getting Started, and the full Student Portal opens at the start of their orientation.</p>
         <p>Course details are optional. They go into the new cohort’s sheet, and you can fill them in later on the Course page.</p></div>` : ''}
       <p class="muted small cf-note">Season and Year set the pricing, the late-enrollment wording and the order. The display name is what students and partners see (you can change it later).</p>
       ${nameFields('nc-', nc)}

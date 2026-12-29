@@ -142,7 +142,7 @@ const FAQ = [
     ['What happens when a cohort becomes Former?',
       'Its students only see the Resources tab in the Student Portal, and its folder moves to Former/Test Cohorts. Roster signatures and roster lists come out of the app’s database (can’t be undone; the finished roster PDFs stay in Drive). The automatic checks stop for it (Clinical Requests, overdue payments, Tally sign-ups, 7 PM feedback PDFs), the Morning Email stops listing it, and its Academy Week comes off the Staff Portal and pay estimates (anyone unpaid shows under Also owed). A pop-up lists all of this before you confirm. You can flip it from <b>Finalize → Final Steps → Flip cohort to Former</b>, too.'],
     ['What happens when a cohort becomes Active?',
-      'Students on its roster can log in to the Student Portal. Its emails, Morning Email, automatic checks and staff schedule keep running as they did while Upcoming. Making a Former cohort Active again moves its folder back and restarts the checks.'],
+      'Students on its roster can sign in to the Student Portal (Getting Started until their orientation starts, then the full portal; an Upcoming cohort’s students see Getting Started too). Its emails, Morning Email, automatic checks and staff schedule keep running as they did while Upcoming. Making a Former cohort Active again moves its folder back and restarts the checks.'],
     ['When does orientation roster signing go live for real cohorts?',
       'In December, once the Student Portal has its card. Until then it only works on Test cohorts.'],
   ]],
