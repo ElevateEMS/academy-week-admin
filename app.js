@@ -5114,7 +5114,7 @@ const finalsIn = () => students().some(s => { const g = gradeOf(s); return g.fin
 // (Review Session: only classes that require the review session assessment, Dec 21. The Academy Week Attestation is an assignment now.)
 const rosterCols = () => { const fin = finalsIn(); return ROSTER_COLS.filter(([k]) => k !== 'review' || reviewReq()).map(([k, l]) => [k, k === 'grade' && !fin ? 'Current<br>Grade' : l]); };
 // Enrollment (folds open right after Student; the rest slides off to the right): px widths while it's open.
-const ENROLL_COLS = [['email', 'Email', 250], ['book', 'Textbook', 84], ['pay', 'Payments', 170], ['orient', 'Orientation', 140], ['gs', 'Getting<br>Started', 84], ['paper', 'First Class<br>Assignments', 104]];
+const ENROLL_COLS = [['email', 'Email', 250], ['book', 'Textbook', 84], ['pay', 'Payments', 170], ['orient', 'Orientation', 110], ['gs', 'Getting<br>Started', 96], ['paper', 'First Class<br>Assignments', 104]];
 // Enrollment columns, per cohort: open until the standard final payment date (orientation + 29 days, emails.js usualDue),
 // closed after; open while there's no orientation date. A tap on Enrollment sets that cohort's own choice (pref enrollOpen-{cohort}).
 const enrollOpen = () => { const v = pref('enrollOpen-' + S.cohortKey); if (v === '1' || v === '0') return v === '1';
