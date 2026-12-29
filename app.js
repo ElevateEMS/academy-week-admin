@@ -4635,7 +4635,7 @@ function raEditor(s) {
   const howLabel = { Requested: 'Elevate EMS (Clinical Request)', 'Self Scheduled': 'Their own agency (self-scheduled)' };
   return `<div class="ra-ed"><p class="mini-head">Clinical site</p>
     <label class="ce-row"><span>Through</span><select id="${dk('h')}" data-draft="${dk('h')}"><option value="">Not scheduled yet</option>${RA_HOWS.map(h => `<option value="${h}" ${h === how ? 'selected' : ''}>${howLabel[h]}</option>`).join('')}</select></label>
-    <label class="ce-row"><span>Agency / site</span><input id="${dk('a')}" data-draft="${dk('a')}" class="ra-agency" value="${esc(agency)}" placeholder="${how === 'Requested' ? 'Lifecare, once confirmed' : 'e.g. Henrico Fire / EMS'}" autocomplete="off"></label>
+    <label class="ce-row"><span>Agency / site</span><input id="${dk('a')}" data-draft="${dk('a')}" class="ra-agency" value="${esc(agency)}" placeholder="${how === 'Requested' ? 'e.g. LifeCare or ESS' : 'e.g. Henrico Fire / EMS'}" autocomplete="off"></label>
     ${r.date ? `<p class="muted small">${r.by ? 'Last changed by ' + esc(r.by) : 'From their portal'} · ${esc(shortWhen(r.date))}</p>` : ''}
     <div class="ce-save"><button class="btn small primary" data-act="raSave" data-sid="${s.sid}">Save</button></div></div>`;
 }
