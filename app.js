@@ -4674,9 +4674,10 @@ function pcTab(s) {
       ${items.map(([k, v]) => `<p><b>${esc(pwrLabel(k))}${(x.good || {})[k] ? ' <span class="pw-st approved">(looks good)</span>' : ''}${v ? ':' : ''}</b> ${esc(v)}</p>`).join('')}</div>`;
   };
   return `${pcBtns(s)}<div class="sp-cards">
-    <section class="sp-card"><h3>Patient contacts</h3><dl class="sp-kv">
+    <section class="sp-card sp-clin"><h3>Clinical overview</h3><dl class="sp-kv"><!-- (Dec 29: the same lines as Coursework's Clinical overview; Clinical site and Contacts editable here) -->
+      <dt>Clearance</dt><dd><button class="clr-pill ${isCleared(s) ? 'on' : ''}" data-act="cellEd" data-sid="${s.sid}" data-k="ride" title="What's done and what's missing">${isCleared(s) ? '✓ Cleared' : `Not cleared · ${clearDone(s)} of ${clearItems().length}`}</button></dd>
+      <dt>Clinical site</dt><dd><button class="cell-link" data-act="cellEd" data-sid="${s.sid}" data-k="raSched" title="Where they're doing their clinical shifts (change it if they need help)">${siteText(s)}</button></dd>
       <dt>Contacts</dt><dd>${count}</dd>
-      <dt>Clinical site</dt><dd><button class="cell-link" data-act="cellEd" data-sid="${s.sid}" data-k="raSched" title="Where they're doing their clinical shifts">${siteText(s)}</button></dd>
       ${pwBlock(s)}</dl></section>
     <section class="sp-card pct-notes"><h3>Review notes</h3>${notes(rv) || '<p class="muted small">No review yet.</p>'}${notes(rv.prev, true)}</section>
   </div>`;
