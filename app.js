@@ -1086,6 +1086,7 @@ function shell() {
   ${staffModals()}
   ${twModals()}
   ${S.packet ? packetModal() : ''}
+  ${S.gsPop ? gsModal() : ''}
   ${S.cert ? certModal() : ''}
   ${S.paper ? paperModal() : ''}
   ${S.trf ? trfModal() : ''}
@@ -2121,7 +2122,7 @@ const logsTypeOk = (x, t) => !t || x.type === t || (t === 'Quiz' && x.type === '
 const logsTypeSel = (cur, which) => `<select class="lg-type" data-lgt="${which}" aria-label="Type"><option value="">All types</option>${LOGS_TYPES.map(([v, l]) => `<option value="${esc(v)}" ${cur === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
 const logsLoginRows = (list, who = true) => `<table class="lg-t"><colgroup><col style="width:170px">${who ? '<col>' : ''}<col style="width:110px"><col${who ? ' style="width:22%"' : ''}><col style="width:110px"></colgroup>
   <thead><tr><th>When</th>${who ? '<th>Student</th>' : ''}<th>Type</th><th>Device</th><th>Stayed</th></tr></thead><tbody>${list.map(x => `<tr><td class="lg-when">${esc(logsWhen(x.at))}</td>${who ? `<td>${esc(x.name)}</td>` : ''}
-  <td>${x.reopen ? '<span class="muted">Reopened</span>' : 'Signed in'}</td><td>${esc(x.device || '–')}</td><td>${logsMins(x.mins)}</td></tr>`).join('')}</tbody></table>`;
+  <td>${x.reopen ? '<span class="muted">Reopened</span>' : x.gs ? '<span class="tag-soft">Getting Started</span>' : 'Signed in'}</td><td>${esc(x.device || '–')}</td><td>${logsMins(x.mins)}</td></tr>`).join('')}</tbody></table>`;
 const logsActRows = (list, who) => `<table class="lg-t"><colgroup><col style="width:150px">${who ? '<col style="width:20%">' : ''}<col style="width:130px"><col><col style="width:20%"></colgroup>
   <thead><tr><th>When</th>${who ? '<th>Student</th>' : ''}<th>Type</th><th>What</th><th>Device</th></tr></thead><tbody>${list.map(x => `<tr><td class="lg-when">${esc(logsWhen(x.at))}</td>${who ? `<td>${esc(x.name)}</td>` : ''}
   <td>${esc((LOGS_TYPES.find(([v]) => v === x.type) || [0, x.type])[1].replace(/s$/, '').replace('Quizzes & exam', x.type))}</td><td>${esc(x.detail)}</td><td class="muted">${esc(x.device || '')}</td></tr>`).join('')}</tbody></table>`;
@@ -5112,7 +5113,7 @@ const finalsIn = () => students().some(s => { const g = gradeOf(s); return g.fin
 // (Review Session: only classes that require the review session assessment, Dec 21. The Academy Week Attestation is an assignment now.)
 const rosterCols = () => { const fin = finalsIn(); return ROSTER_COLS.filter(([k]) => k !== 'review' || reviewReq()).map(([k, l]) => [k, k === 'grade' && !fin ? 'Current<br>Grade' : l]); };
 // Enrollment (folds open right after Student; the rest slides off to the right): px widths while it's open.
-const ENROLL_COLS = [['email', 'Email', 250], ['book', 'Textbook', 84], ['pay', 'Payments', 170], ['orient', 'Orientation', 140], ['paper', 'First Class<br>Assignments', 104]];
+const ENROLL_COLS = [['email', 'Email', 250], ['book', 'Textbook', 84], ['pay', 'Payments', 170], ['orient', 'Orientation', 140], ['gs', 'Getting<br>Started', 84], ['paper', 'First Class<br>Assignments', 104]];
 // Enrollment columns, per cohort: open until the standard final payment date (orientation + 29 days, emails.js usualDue),
 // closed after; open while there's no orientation date. A tap on Enrollment sets that cohort's own choice (pref enrollOpen-{cohort}).
 const enrollOpen = () => { const v = pref('enrollOpen-' + S.cohortKey); if (v === '1' || v === '0') return v === '1';
@@ -5123,7 +5124,7 @@ const enrollOverdue = s => !!(overdueCells(s).paper || overdueOf(emPerson(s)));
 const CLIPBOARD_ICON = '<svg viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 4.5V3.5h6v1"/><path d="M8.5 10h7M8.5 13.5h7M8.5 17h4.5"/></svg>';
 function enrollToggle() {
   const open = enrollOpen(), late = students().filter(s => !s.out).some(enrollOverdue);
-  const tip = `${open ? 'Hide' : 'Show'} email, textbook, payments, orientation and first class paperwork${late ? ' · something in it is overdue' : ''}`;
+  const tip = `${open ? 'Hide' : 'Show'} email, textbook, payments, orientation, Getting Started and first class paperwork${late ? ' · something in it is overdue' : ''}`;
   return `<button class="chip enroll-chip off-phone ${open ? 'on' : ''}" data-act="enrollToggle" title="${tip}">Enrollment ${open ? '▾' : '▸'}${late ? '<span class="late-dot" aria-label="overdue"></span>' : ''}</button>`
     + `<button class="eye enroll-ic on-phone-flex ${open ? 'on' : ''}" data-act="enrollToggle" title="${tip}" aria-label="Enrollment" aria-pressed="${open}">${CLIPBOARD_ICON}${late ? '<span class="late-dot" aria-label="overdue"></span>' : ''}</button>`;
 }
@@ -5136,11 +5137,41 @@ function enrollCell(s, k) {
   if (k === 'book') return p.textbook || p.bookCode ? bookMark(s, p) : no;
   if (k === 'pay') return payChips(p, { amt: false }); // (a discount shows in the Payments pop-up)
   if (k === 'orient') return `<button class="cell-link" data-act="emLateOpen" data-sid="${p.sid}" title="Late enrollee: their own orientation">${p.orient ? `<span class="off-phone">${monthDay(p.orient) + (p.late ? ' · ' + esc(p.time || 'time?') : '')}</span><span class="on-phone">${esc(phoneOrient(p))}</span>` : 'TBD'}</button>`;
+  if (k === 'gs') { const gs = (S.studentsDoc[s.sid] || {}).gs; // (the Student Portal's Getting Started page: visited before orientation)
+    return gs && gs.first ? `<button class="r-cell" data-act="gsOpen" data-sid="${s.sid}" title="Visited Getting Started · ${esc(gsWhen(gs.first))}"><span class="em-yes">✓</span></button>` : no; }
   if (k === 'paper') return rosterCell(s, 'paper');
   return '';
 }
+/* Getting Started (Dec 28 2026): the Student Portal's page before a student's orientation. The portal's script saves their
+   visits and checklist on their record: students/{sid}.gs { first, last, n, answers: { pub, vaoems 'yes'|'no', vaoemsOk,
+   faq, camera, cal, at } }. Tuition and textbook (bought through us) come from the roster, as on the portal. */
+const gsWhen = ms => new Date(ms).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).replace(',', ' ·').replace(/,(?=[^,]*$)/, ' ·');
+function gsModal() {
+  const s = students().find(x => x.sid === S.gsPop); if (!s) return '';
+  const gs = (S.studentsDoc[s.sid] || {}).gs || {}, a = gs.answers || {}, p = emPerson(s);
+  const line = (done, label, note) => `<li class="gs-row ${done ? 'done' : ''}"><span class="gs-mark">${done ? '✓' : '–'}</span><span><b>${label}</b>${note ? `<span class="muted small"> · ${note}</span>` : ''}</span></li>`;
+  const paid = p.paidNext || p.paidFinal, book = p.textbook ? 'through Elevate EMS' : a.pub ? 'from the publisher' : '';
+  const va = a.vaoems === 'yes' ? (a.vaoemsOk ? 'has an account · confirmed their login' : 'has an account · not confirmed yet') : a.vaoems === 'no' ? 'never had an account' : '';
+  return `<div class="overlay" data-act="gsClose"><div class="modal gs-pop" data-stop>
+    <div class="modal-head"><h2>Getting Started <span class="muted small">${esc(s.name)}</span></h2><button class="x big" data-act="gsClose" aria-label="Close">×</button></div>
+    <div class="modal-body">
+      <p class="gs-visits"><span>First visit</span><b>${gs.first ? esc(gsWhen(gs.first)) : '–'}</b></p>
+      ${gs.last && gs.last !== gs.first ? `<p class="gs-visits"><span>Last visit</span><b>${esc(gsWhen(gs.last))}</b>${gs.n > 1 ? `<span class="muted small">${gs.n} visits</span>` : ''}</p>` : ''}
+      <h3 class="gs-h">Their checklist</h3>
+      <ul class="gs-list">
+        ${line(paid, 'Tuition', p.paidNext && p.paidFinal ? 'paid in full' : paid ? 'next installment paid' : 'not paid yet')}
+        ${line(!!book, 'Textbook', book ? 'bought ' + book : 'not yet')}
+        ${line(a.vaoems === 'no' || (a.vaoems === 'yes' && a.vaoemsOk), 'VAOEMS', va || 'not answered yet')}
+      </ul>
+      <h3 class="gs-h">Also helpful <span class="muted small">(optional)</span></h3>
+      <ul class="gs-list">${line(a.faq, 'Read the FAQs')}${line(a.camera, 'Camera ready for orientation')}${line(a.cal, 'Added orientation to their calendar')}</ul>
+    </div>
+    <div class="modal-foot"><button class="btn primary" data-act="gsLogs" data-sid="${s.sid}">Open their logs</button></div>
+  </div></div>`;
+}
 // What each heading is for (shown when you point at it).
 const ROSTER_TIPS = {
+  gs: 'Signed in to the Student Portal’s Getting Started page before their orientation. Click a ✓ for the dates and what they checked off.',
   paper: 'Syllabus Quiz (2027+ classes), First Class Paperwork, Orientation Roster and Clinical Agreement',
   review: 'Patient Assessment Demonstration: the review session each student picked to demonstrate a patient assessment. Gray date = signed up, ✓ = attended (confirmed). Click a cell to confirm.',
   cpr: 'CPR card uploaded, or their CPR class sign-up', fp: 'Background check: FieldPrint fingerprinting scheduled', pc: 'Patient contacts: 10 to finish, 5 to attend Academy Week',
@@ -5197,7 +5228,7 @@ function rosterStudentsView() {
   return `<section class="box table-box roster-box" data-keep-scroll="rosterTable">
     <table class="roster roster-main phone-cols ${open ? 'enroll-open' : ''}">
       <colgroup>${cols}</colgroup>
-      <thead><tr><th>#</th><th>Student</th>${ec.map(([k, l]) => `<th class="${k === 'email' ? '' : 'c'} col-${k} enroll-col${on(k)}" data-k="${k}">${l}</th>`).join('')}${ROSTER_COLS.map(([k, l]) => `<th class="c col-${k}${on(k)}" data-k="${k}" title="${esc(ROSTER_TIPS[k] || '')}">${l}</th>`).join('')}</tr></thead>
+      <thead><tr><th>#</th><th>Student</th>${ec.map(([k, l]) => `<th class="${k === 'email' ? '' : 'c'} col-${k} enroll-col${on(k)}" data-k="${k}"${ROSTER_TIPS[k] ? ` title="${esc(ROSTER_TIPS[k])}"` : ''}>${l}</th>`).join('')}${ROSTER_COLS.map(([k, l]) => `<th class="c col-${k}${on(k)}" data-k="${k}" title="${esc(ROSTER_TIPS[k] || '')}">${l}</th>`).join('')}</tr></thead>
       <tbody>${shown.map(s => `<tr class="${s.out ? 'out' : ''}">
         <td class="muted">${s.out ? '' : all.indexOf(s) + 1}</td>
         <td class="r-name">${nameCell(s)}${minorTag(s)}${s.out ? ` <span class="tag">${outLabel(s)}</span>` : nameMarks(s)}${!s.out && enrollOverdue(s) ? '<span class="ph-dot on-phone" title="Something in Enrollment is overdue"></span>' : ''}</td>
@@ -6324,6 +6355,7 @@ document.addEventListener('keydown', e => {
     else if (emailEscape()) { /* closed an email pop-up */ }
     else if (staffEscape()) { /* closed the Pay window or the staff person window */ }
     else if (adminEscape()) { /* closed an Admin page pop-up */ }
+    else if (S.gsPop) S.gsPop = null;
     else if (S.packet) { if (S.packet.busy) return; packetClose(); }
     else if (S.roster) { if (S.roster.busy) return; if (S.roster.redo || S.roster.redoInst || S.roster.saveAsk) { S.roster.redo = null; S.roster.redoInst = null; S.roster.saveAsk = false; } else { if (S.roster.url) URL.revokeObjectURL(S.roster.url); S.roster = null; } }
     else if (S.ship) S.ship = null;
@@ -6408,6 +6440,9 @@ async function act(a, el = {}, e) {
       case 'cohortStep': selectCohort(d.k); window.scrollTo(0, 0); break; // (on a cohort page: opens on Students → Roster)
       case 'stuMode': S.stuMode = d.v; render(); break;
       case 'enrollToggle': setEnrollOpen(!enrollOpen()); render(); break;
+      case 'gsOpen': S.gsPop = d.sid; render(); break;
+      case 'gsClose': S.gsPop = null; render(); break;
+      case 'gsLogs': S.gsPop = null; S.open = d.sid; S.openPart = null; S.spTab = 'logs'; render(); break;
       case 'droppedToggle': if (e) e.preventDefault(); S.droppedOpen = !S.droppedOpen; render(); break;
       case 'cellEd': S.cellEd = { sid: d.sid, k: d.k }; render();
         if (d.k === 'final') { // the cursor in Final exam, or in Retake once there's a final

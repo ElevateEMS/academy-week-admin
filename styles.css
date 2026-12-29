@@ -4351,3 +4351,15 @@ button.ce-row.ce-syl:hover > span { text-decoration: underline; }
 .rp-meta { margin: 0; }
 .rp-list li.done b { font-weight: 600; color: var(--muted); }
 .rp-card .rv-fold { display: block; margin: 2px 0 4px; }
+
+/* Getting Started pop-up (the roster's Enrollment column; app.js gsModal) */
+.gs-pop { max-width: 440px; }
+.gs-pop .gs-visits { display: flex; align-items: baseline; gap: 10px; margin: 0 0 6px; }
+.gs-pop .gs-visits > span:first-child { width: 84px; font-size: 12px; font-weight: 700; color: var(--muted, #6b7785); text-transform: uppercase; letter-spacing: .04em; }
+.gs-pop .gs-h { margin: 16px 0 6px; font-size: 14px; }
+.gs-pop .gs-list { list-style: none; margin: 0; padding: 0; }
+.gs-pop .gs-row { display: flex; gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line, #e6e2da); }
+.gs-pop .gs-row:last-child { border-bottom: 0; }
+.gs-pop .gs-mark { width: 16px; text-align: center; color: var(--muted, #9aa3ad); font-weight: 700; }
+.gs-pop .gs-row.done .gs-mark { color: var(--green, #2f855a); }
+
