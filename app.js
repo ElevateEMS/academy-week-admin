@@ -4631,10 +4631,22 @@ function siteText(s, noDate) {
 // (Dec 29) Their clinical site, read-only: it comes from their portal (a Clinical Request: LifeCare / Out-of-State / ESS,
 // or self-scheduled with their agency), so nothing typed here can override it.
 function raView(s) {
-  const r = (S.studentsDoc[s.sid] || {}).rideAlongs || {};
+  const r = (S.studentsDoc[s.sid] || {}).rideAlongs || {}, q = raReq(s);
   return `<div class="ra-ed"><p class="mini-head">Clinical site</p><p class="ra-view">${siteText(s, true)}</p>
-    ${r.date ? `<p class="muted small">${r.by ? 'Last changed by ' + esc(r.by) : 'From their portal'} · ${esc(shortWhen(r.date))}</p>` : ''}</div>`;
+    ${r.date ? `<p class="muted small">${r.by ? 'Last changed by ' + esc(r.by) : 'From their portal'} · ${esc(shortWhen(r.date))}</p>` : ''}
+    ${q ? `<p class="ra-view"><b>Shifts requested (submitted ${esc(q.when)}):</b> ${q.count}</p>${q.list}` : ''}</div>`;
 }
+// (Dec 29) What they asked for in their portal: how many shifts and their dates (LifeCare / Out-of-State: what they typed;
+// ESS: their shift lines as written in the portal; the email they actually sent can differ).
+function raReq(s) {
+  const r = (S.studentsDoc[s.sid] || {}).rideAlongs || {}, n = Number(r.shifts) || 0, avail = String(r.avail || '').trim();
+  if (r.how !== 'Requested' || (!n && !avail)) return null;
+  const lines = avail.split('\n').map(x => x.trim()).filter(Boolean), ess = /^ESS/.test(r.agency || '');
+  return { when: shortWhen(r.date) || '–', count: n ? n + ' shift' + (n === 1 ? '' : 's') : 'number not given',
+    list: lines.length > 1 || ess ? `<ul class="ra-req">${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>${ess ? '<p class="muted small">As written in the portal; their email to ESS may differ.</p>' : ''}`
+      : lines.length ? `<p class="ra-req-d">Dates: ${esc(lines[0])}</p>` : '' };
+}
+const raReqDd = s => { const q = raReq(s); return q ? `<dt>Shifts requested</dt><dd>${q.count} <span class="muted small">(submitted ${esc(q.when)})</span>${q.list}</dd>` : ''; };
 // Their submitted contact sheets + Clinical Training Record, and your review (Review contacts: pwrModal).
 function pwBlock(s) {
   const doc = S.studentsDoc[s.sid] || {}, pw = doc.paperwork || {}, rv = doc.pwReview || {};
@@ -4673,6 +4685,7 @@ function pcTab(s) {
     <section class="sp-card sp-clin"><h3>Clinical overview</h3><dl class="sp-kv"><!-- (Dec 29: the same lines as Coursework's Clinical overview; Clinical site and Contacts editable here) -->
       <dt>Clearance</dt><dd><button class="clr-pill ${isCleared(s) ? 'on' : ''}" data-act="cellEd" data-sid="${s.sid}" data-k="ride" title="What's done and what's missing">${isCleared(s) ? '✓ Cleared' : `Not cleared · ${clearDone(s)} of ${clearItems().length}`}</button></dd>
       <dt>Clinical site</dt><dd>${siteText(s)}</dd>
+      ${raReqDd(s)}
       <dt>Contacts</dt><dd>${count}</dd>
       ${pwBlock(s)}</dl></section>
     <section class="sp-card pct-notes"><h3>Review notes</h3>${notes(rv) || '<p class="muted small">No review yet.</p>'}${notes(rv.prev, true)}</section>
@@ -5406,6 +5419,7 @@ function studentPageTop(s) {
         <dl class="sp-kv">
           <dt>Clearance</dt><dd><button class="clr-pill ${isCleared(s) ? 'on' : ''}" data-act="cellEd" data-sid="${s.sid}" data-k="ride" title="What's done and what's missing">${isCleared(s) ? '✓ Cleared' : `Not cleared · ${clearDone(s)} of ${clearItems().length}`}</button></dd>
           <dt>Clinical site</dt><dd>${siteText(s)}</dd>
+          ${raReqDd(s)}
           <dt>Contacts</dt><dd>${s.contacts || 0} of ${CONTACTS_DONE}</dd>
           <dt>Paperwork</dt><dd>${pwLine(s)}</dd>
           <dt>Review</dt><dd>${pwRevLine(s)}</dd>
