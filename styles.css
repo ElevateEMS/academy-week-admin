@@ -4411,7 +4411,11 @@ button.ce-row.ce-syl:hover > span { text-decoration: underline; }
 .inv-name b { font-weight: 500; color: var(--ink); }
 .inv-name:hover b { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 .inv-note { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.inv-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; font-size: 12.5px; color: var(--muted); }
+.inv-sub { display: flex; flex-wrap: nowrap; align-items: center; min-width: 0; font-size: 12.5px; color: var(--muted); }
+.inv-sub .inv-each { flex: none; }
+.inv-sub .inv-note { min-width: 0; }
+.inv-nline { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.inv-ed-upd { margin-left: 4px; }
 .inv-dot { margin: 0 6px; opacity: .6; }
 .inv-each { color: var(--ink); }
 .inv-upd { font-size: 11.5px; opacity: .9; }

@@ -49,7 +49,7 @@ const invMoney = v => { const n = Math.round(Number(String(v ?? '').replace(/[^\
 const invRound = n => '$' + Math.round(n).toLocaleString('en-US');
 const invUrl = u => { u = String(u || '').trim(); return !u ? '' : /^https?:\/\//i.test(u) ? u : 'https://' + u; };
 const invStore = u => { try { return new URL(invUrl(u)).hostname.replace(/^(www|smile)\./, ''); } catch { return ''; } };
-const invBuyBtn = x => x.link && invStore(x.link) ? `<a class="inv-buy" href="${esc(invUrl(x.link))}" target="_blank" rel="noopener" title="Opens in a new tab">Buy · ${esc(invStore(x.link))}</a>` : '';
+const invBuyBtn = x => x.link && invStore(x.link) ? `<a class="inv-buy" href="${esc(invUrl(x.link))}" target="_blank" rel="noopener" data-chrome title="Opens in Chrome">Buy · ${esc(invStore(x.link))}</a>` : '';
 const invNum = v => { const n = Math.floor(Number(String(v ?? '').replace(/[^\d.]/g, ''))); return Number.isFinite(n) && n > 0 ? n : 0; };
 const invStamp = () => ({ updatedAt: Date.now(), updatedBy: meName() });
 const invFolded = () => new Set(String(pref('invFold') || '').split(',').filter(Boolean));
@@ -94,14 +94,13 @@ function invView() {
     ${invAll().length ? `<button class="inv-export" data-act="invExport" title="Export spreadsheet" aria-label="Export spreadsheet (everything on hand today, with values)">${INV_DL}</button>` : ''}
   </div>`;
 }
+// A row: the name (and any tags: condition, Donated), then cost · note on one line; Reorder at and "Updated … by …" are in its pop-up.
 function invRow(x) {
   const low = invLow(x), each = invEach(x), c = invCond(x);
-  const bits = [Number(x.min) > 0 ? `<span class="inv-min">Reorder at ${Number(x.min)}</span>` : '', x.donated ? '<span class="inv-don">Donated</span>' : '', each != null ? `<span class="inv-each">${money(each)} each</span>` : '',
-    c !== 'good' ? `<span class="inv-cond c-${c}">${INV_COND[c]}</span>` : '',
-    x.updatedAt ? `<span class="inv-upd">Updated ${invWhen(x.updatedAt)}${x.updatedBy ? ' by ' + esc(x.updatedBy) : ''}</span>` : ''].filter(Boolean);
+  const tags = [c !== 'good' ? `<span class="inv-cond c-${c}">${INV_COND[c]}</span>` : '', x.donated ? '<span class="inv-don">Donated</span>' : ''].join('');
+  const sub = [each != null ? `<span class="inv-each">${money(each)} each</span>` : '', x.note ? `<span class="inv-note">${esc(x.note)}</span>` : ''].filter(Boolean);
   return `<li class="inv-row ${low ? 'low' : ''}"><div class="inv-main">
-      <button class="inv-name" data-act="invEdit" data-id="${esc(x.id)}"><b>${esc(x.name || 'No name')}</b>${x.note ? `<span class="inv-note">${esc(x.note)}</span>` : ''}</button>
-      ${bits.length ? `<span class="inv-sub">${bits.join('<span class="inv-dot">·</span>')}</span>` : ''}</div>
+      <button class="inv-name" data-act="invEdit" data-id="${esc(x.id)}"><span class="inv-nline"><b>${esc(x.name || 'No name')}</b>${tags}</span>${sub.length ? `<span class="inv-sub">${sub.join('<span class="inv-dot">·</span>')}</span>` : ''}</button></div>
     ${x.link ? `<span class="inv-acts">${invBuyBtn(x)}</span>` : ''}
     <span class="inv-step"><button class="inv-pm" data-act="invStep" data-id="${esc(x.id)}" data-n="-1" aria-label="One less" ${Number(x.qty || 0) <= 0 ? 'disabled' : ''}>−</button>
       <input id="inv-qty-${esc(x.id)}" class="inv-qty" data-inv-qty="${esc(x.id)}" value="${Number(x.qty || 0)}" inputmode="numeric" aria-label="On hand">
@@ -122,7 +121,7 @@ function invModal() {
         <option value="__new" ${cat === '__new' ? 'selected' : ''}>+ New category…</option></select></label>
         <label class="field">On hand${inp('qty', '#', 'inputmode="numeric"')}</label><label class="field">Reorder at${inp('min', '#', 'inputmode="numeric"')}</label></div>
       ${cat === '__new' ? inp('newcat', 'New category name', 'class="inv-in"') : ''}
-      <div class="inv-row3"><label class="field inv-pricef">${don ? 'Value' : 'Price'}<span class="inv-dollar"><span aria-hidden="true">$</span><input id="inv-price" data-draft="inv-price" value="${dr('price')}" inputmode="decimal" autocomplete="off"></span></label>
+      <div class="inv-row3"><label class="field inv-pricef">${don ? 'Value' : 'Cost'}<span class="inv-dollar"><span aria-hidden="true">$</span><input id="inv-price" data-draft="inv-price" value="${dr('price')}" inputmode="decimal" autocomplete="off"></span></label>
         <label class="field inv-forf">For${per === 'other' ? inp('perother', '#', 'inputmode="numeric" data-inv-perother="1"')
           : `<select id="inv-per" data-draft="inv-per" data-inv-sel="per">${INV_PER.map(n => `<option value="${n}" ${per === String(n) ? 'selected' : ''}>${n}</option>`).join('')}<option value="other">Other…</option></select>`}</label>
         <label class="inv-don-box"><input type="checkbox" class="inv-cb" id="inv-don" data-act="invDon" ${don ? 'checked' : ''}><span>Donated</span></label></div>
@@ -132,7 +131,7 @@ function invModal() {
       ${inp('note', 'Notes', 'class="inv-in"')}
       ${e.err ? `<div class="alert">${esc(e.err)}</div>` : ''}
     </div>
-    <div class="modal-foot">${x ? `<button class="trash-btn foot-trash" data-act="invDelete" title="Delete" aria-label="Delete">${ICONS.trash}</button>` : '<span></span>'}
+    <div class="modal-foot">${x ? `<button class="trash-btn foot-trash" data-act="invDelete" title="Delete" aria-label="Delete">${ICONS.trash}</button>${x.updatedAt ? `<span class="muted small inv-ed-upd">Updated ${invWhen(x.updatedAt)}${x.updatedBy ? ' by ' + esc(x.updatedBy) : ''}</span>` : ''}` : '<span></span>'}
       <button class="btn primary" data-act="invSave" ${e.busy ? 'disabled' : ''}>${e.busy ? 'Saving…' : 'Save'}</button></div>
   </div></div>`;
 }
@@ -211,15 +210,16 @@ function invCopy() {
 // A spreadsheet (CSV) of everything on hand today: by category, with what one costs and the total value, and the grand total.
 function invExport() {
   const cell = v => { v = String(v ?? ''); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }; // (a leading = + - @ can't run as a formula)
-  const order = [...invCats().map(c => c.id), ''], rows = [['Category', 'Item', 'On hand', 'Price', 'For', 'Each', 'Total value', 'Donated', 'Condition', 'Reorder at', 'Link', 'Notes', 'Last updated']];
-  let sum = 0;
+  const order = [...invCats().map(c => c.id), ''], rows = [['Category', 'Item', 'On hand', 'Cost', 'For', 'Each', 'Total value', 'Donated', 'Condition', 'Reorder at', 'Link', 'Notes', 'Last updated']];
+  let sum = 0, given = 0;
   invAll().slice().sort((a, b) => order.indexOf(invCat(a)) - order.indexOf(invCat(b)) || String(a.name).localeCompare(String(b.name))).forEach(x => {
-    const each = invEach(x), qty = Number(x.qty || 0), val = each != null ? each * qty : null; if (val != null) sum += val;
+    const each = invEach(x), qty = Number(x.qty || 0), val = each != null ? each * qty : null; if (val != null) { sum += val; if (x.donated) given += val; }
     const price = Number(x.price) > 0 ? Number(x.price) : each, per = Number(x.price) > 0 && Number(x.per) > 1 ? Number(x.per) : 1;
     rows.push([invCatName(invCat(x)) || 'No category', x.name, qty, price != null ? price.toFixed(2) : '', price != null ? per : '', each != null ? each.toFixed(2) : '', val != null ? val.toFixed(2) : '', x.donated ? 'Yes' : '',
       INV_COND[invCond(x)], Number(x.min) > 0 ? Number(x.min) : '', x.link || '', x.note || '', x.updatedAt ? new Date(x.updatedAt).toLocaleDateString('en-US') + (x.updatedBy ? ' (' + x.updatedBy + ')' : '') : '']);
   });
-  rows.push([], ['', 'Total value', '', '', '', '', sum.toFixed(2)], ['', 'As of ' + new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })]);
+  rows.push([], ['', 'Total value', '', '', '', '', sum.toFixed(2)], ['', 'Purchased value', '', '', '', '', (sum - given).toFixed(2)],
+    ['', 'Donated value', '', '', '', '', given.toFixed(2)], ['', 'As of ' + new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })]);
   const blob = new Blob([rows.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' }), a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = `Elevate EMS Inventory ${todayIso()}.csv`;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
