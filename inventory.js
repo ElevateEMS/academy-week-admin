@@ -11,6 +11,7 @@
      inventoryMeta/categories  { list: [{ id, name }] }   (the order is the page's order; starts as the three in INV_START)
    Low = at or under its "Reorder at" number: orange, at the top of its group, counted on the header icon. */
 const INV_ICON = '<svg viewBox="0 0 24 24"><path d="M3.5 7.5L12 3.5l8.5 4v9L12 20.5l-8.5-4z"/><path d="M3.5 7.5L12 11.5l8.5-4M12 11.5v9"/></svg>';
+const INV_DL = '<svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5"/><path d="M4.5 15.5v3c0 .8.7 1.5 1.5 1.5h12c.8 0 1.5-.7 1.5-1.5v-3"/></svg>';
 const INV_COND = { good: 'Good', fair: 'Fair', poor: 'Poor', repair: 'Needs repair', replace: 'Needs replaced' };
 const invCond = x => x.cond === 'out' ? 'replace' : INV_COND[x.cond] ? x.cond : 'good'; // (Out of service, before Dec 31: Needs replaced)
 // The condition dropdown: one condition, or Needs attention (Poor, Needs repair, Needs replaced).
@@ -84,21 +85,14 @@ function invView() {
       <label class="inv-pick inv-cpick"><span class="sr-only">Condition</span><select id="inv-condpick" data-inv-sel="cond" aria-label="Condition">${[['', 'All conditions'], ['attn', 'Needs attention'], ...Object.entries(INV_COND)].map(([v, l]) =>
         `<option value="${v}" ${(S.invCondPick || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <input id="inv-q" class="inv-search" data-inv="q" value="${esc(S.drafts['inv-q'] || '')}" placeholder="Search" aria-label="Search" autocomplete="off">
-      <span class="inv-tools"><button class="btn small" data-act="invCatsOpen">Categories</button><button class="btn small" data-act="invExport" title="A spreadsheet of everything you have today, with values">Export</button>
+      <span class="inv-tools"><button class="btn small inv-cats-btn" data-act="invCatsOpen">${ICONS.pencil}Categories</button>
       <button class="btn primary small inv-add" data-act="invNew">+ Add</button></span>
     </div>
     ${low.length ? `<div class="inv-low-note"><span><b>${low.length} ${low.length === 1 ? 'item is' : 'items are'} low</b> · ${low.slice(0, 4).map(x => esc(x.name)).join(', ')}${low.length > 4 ? '…' : ''}</span>
       <button class="btn small" data-act="invCopy">Copy reorder list</button></div>` : ''}
-    ${invTotal()}
     ${invAll().length ? groups || `<p class="empty inv-none">Nothing ${S.invCondPick ? 'with that condition' : 'matches'}.</p>` : '<section class="box inv-group"><p class="empty">Nothing yet. Tap <b>+ Add</b> for gauze, BP cuffs, manikins…</p></section>'}
+    ${invAll().length ? `<button class="inv-export" data-act="invExport" title="Export spreadsheet" aria-label="Export spreadsheet (everything on hand today, with values)">${INV_DL}</button>` : ''}
   </div>`;
-}
-// "About $1,240 on hand" (and how many have no price yet).
-function invTotal() {
-  const items = invAll(), priced = items.filter(x => invEach(x) != null), none = items.length - priced.length;
-  if (!priced.length) return '';
-  const sum = priced.reduce((t, x) => t + invEach(x) * Number(x.qty || 0), 0);
-  return `<p class="inv-total">About <b>${invRound(sum)}</b> on hand${none ? ` <span class="muted">· ${none} without a price yet</span>` : ''}</p>`;
 }
 function invRow(x) {
   const low = invLow(x), each = invEach(x), c = invCond(x);

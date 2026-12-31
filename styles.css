@@ -4385,7 +4385,14 @@ button.ce-row.ce-syl:hover > span { text-decoration: underline; }
   color: #6b3a12; font-size: 14px; }
 .inv-low-note b { color: #b4520f; }
 .inv-low-note .btn { flex: none; }
-.inv-total { margin: -4px 4px 0; text-align: right; font-size: 13.5px; color: var(--ink); }
+.inv-cats-btn { display: inline-flex; align-items: center; gap: 5px; }
+.inv-cats-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+/* Export: a quiet round button in the bottom-right corner (rarely needed) */
+.inv-export { position: fixed; right: 22px; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); z-index: 5; width: 40px; height: 40px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--paper); border: 1px solid var(--line); color: var(--muted); box-shadow: var(--shadow); cursor: pointer; opacity: .75; transition: opacity .15s, color .15s; }
+.inv-export:hover { opacity: 1; color: var(--taupe-dark); }
+.inv-export svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.inv { padding-bottom: 56px; } /* (room so the last row isn't under the Export button) */
 .inv-none { text-align: center; }
 .inv > .box { flex: none; overflow: visible; } /* (not stretched to share the window's height like the Admin page's boxes) */
 .inv-group { padding: 4px 18px; }
