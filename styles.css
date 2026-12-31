@@ -4498,3 +4498,18 @@ button.ce-row.ce-syl:hover > span { text-decoration: underline; }
 .fu-msg { margin: 0 0 8px; font-size: 13.5px; white-space: pre-wrap; color: var(--ink); }
 .fu-msg:last-child { margin-bottom: 0; }
 .fu-note { margin: 12px 0 0; }
+.fu-modal .modal-head .fu-tabs { margin: 0 auto 0 14px; box-shadow: none; }
+.fu-line { display: flex; align-items: flex-start; gap: 10px; }
+.fu-line .fu-name { flex: 1; min-width: 0; }
+.fu-call-acts { flex: none; display: inline-flex; align-items: center; gap: 8px; }
+.fu-tel { display: inline-flex; align-items: center; gap: 5px; font-size: 13.5px; color: var(--taupe-dark); text-decoration: none; white-space: nowrap; }
+.fu-tel:hover { text-decoration: underline; }
+.fu-tel svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.fu-log { border-radius: 8px; padding: 3px 10px; white-space: nowrap; }
+.fu-head.toggle { cursor: pointer; }
+@media (max-width: 600px) {
+  .fu-line { flex-wrap: wrap; }
+  .fu-call-acts { flex-basis: 100%; justify-content: space-between; }
+  .fu-tel, .fu-log { min-height: 36px; }
+  .fu-tel { font-size: 15px; }
+}
