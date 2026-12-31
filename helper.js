@@ -2,7 +2,7 @@
    Bella turns things on for them from the Staff page (their row's key icon, or their edit window → Admin app access):
      Scenario Library (look and print), Binders (blank binder packets, no names), Timesheets (their own, the same as
      the Staff Portal: shown inside the app), and Current cohort (the active cohort, the same as Bella's: Course,
-     Students, Academy Week).
+     Students, Academy Week), and Inventory (the same page as Bella's, everything: inventory.js).
    Their home page: Bulletin (Bella's To Do List for them + their own sticky notes) · the tiles + Notes from Bella (both
    of them write there) · Personal Notes (only theirs).
 
@@ -35,6 +35,7 @@ const HP_ITEMS = [
   ['library', 'Scenario Library', 'look at and print the scenarios'],
   ['binders', 'Binders', 'print binder packets, without names'],
   ['forms', 'Forms', 'print the forms you picked'],
+  ['inventory', 'Inventory', 'see and change supplies and equipment (add, edit, delete)'],
   ['timesheets', 'Timesheets', 'their own, the same as the Staff Portal'],
   ['cohort', 'Current cohort', 'the active cohort, the same as yours'],
 ];
@@ -88,11 +89,13 @@ function helperWatch() {
 function hpAccess() {
   const h = S.helper || {}, on = h.on || {};
   const open = (h.cohorts || []).filter(hpHasCohort).sort();
-  const key = JSON.stringify([!!on.library, !!on.cohort, open]);
+  const key = JSON.stringify([!!on.library, !!on.cohort, !!on.inventory, open]);
   if (key === hpAccessKey) return;
   const first = !hpAccessKey; hpAccessKey = key;
   hpAccessUnwatch.forEach(u => u()); hpAccessUnwatch = [];
   const w = (path, fn) => hpAccessUnwatch.push(Store.watch(path, v => { fn(v); render(); }));
+  if (on.inventory) w('inventory', list => { S.inventory = list; }); // (inventory.js)
+  else S.inventory = null;
   if (on.library || open.length) w('scenarios', list => { S.scenDocs = Object.fromEntries(list.map(d => [d.id, d])); S.scenDocsAt = Date.now(); });
   if (on.cohort && open.length) {
     w('shopping', list => { S.shopping = list; });
@@ -122,7 +125,7 @@ function hpCohortsAgain() {
 // The views a helper can open: their home page (admin), Settings, and the cohort's pages while they have one.
 function hpGuardView() {
   if (!amHelper()) return;
-  const ok = S.view === 'admin' || S.view === 'settings' || (COHORT_VIEWS.includes(S.view) && S.cohortKey && hpHasCohort(S.cohortKey));
+  const ok = S.view === 'admin' || S.view === 'settings' || (S.view === 'inventory' && hOn('inventory')) || (COHORT_VIEWS.includes(S.view) && S.cohortKey && hpHasCohort(S.cohortKey));
   if (!ok) S.view = 'admin';
 }
 // Notes from Bella: theirs count as seen a few seconds after they're on the home page.
@@ -136,7 +139,7 @@ function hpSeenSoon() {
 
 /* ---------- Their home page ---------- */
 function helperHome() {
-  const tiles = [['library', 'Scenario Library', HP_ICONS.book, 'libOpen'], ['binders', 'Binders', HP_ICONS.printer, 'hpBinOpen'], ['forms', 'Forms', HP_ICONS.forms, 'hpFormsOpen']]
+  const tiles = [['library', 'Scenario Library', HP_ICONS.book, 'libOpen'], ['binders', 'Binders', HP_ICONS.printer, 'hpBinOpen'], ['forms', 'Forms', HP_ICONS.forms, 'hpFormsOpen'], ['inventory', 'Inventory', INV_ICON, 'invOpen']]
     .filter(([k]) => hOn(k));
   setTimeout(hpSeenSoon, 0);
   return `<div class="board admin-board helper-board">

@@ -50,7 +50,7 @@ function applyTheme(t = myTheme()) {
   if (meta) meta.content = t === 'navy' ? '#0c2a43' : getComputedStyle(root).getPropertyValue('--bg').trim();
 }
 
-const VIEWS = ['admin', 'staff', 'testbank', 'course', 'day', 'week', 'schedule', 'students', 'settings'];
+const VIEWS = ['admin', 'staff', 'testbank', 'inventory', 'course', 'day', 'week', 'schedule', 'students', 'settings'];
 const AW_VIEWS = ['day', 'week', 'schedule', 'students']; // the Academy Week side
 const S = {
   user: null, cohorts: [], cohortKey: pref('cohort'), sheet: null, sheetErr: null, loading: false,
@@ -674,6 +674,7 @@ Store.onUser(async user => {
     unwatchGlobal.push(Store.watch('privatePsych', list => { S.privPsych = Object.fromEntries(list.map(d => [d.id, d])); render(); })); // private psychomotor exams (Bulletin)
     unwatchGlobal.push(Store.watch('inquiryReplies', list => { S.inqTpls = Object.fromEntries(list.map(d => [d.id, d])); render(); }));
     unwatchGlobal.push(...adminWatch());
+    unwatchGlobal.push(invWatch()); // Inventory (inventory.js)
     unwatchGlobal.push(...twWatch()); // Time Worked (timeclock.js): running timers + your week
     unwatchGlobal.push(...hpStaffWatch()); // helpers (Dahlia): their access, to-dos and notes (helper.js)
   }
@@ -1023,11 +1024,12 @@ function shell() {
     <div class="page-title">${pageTitle()}</div>
     <nav class="icons">
       ${amHelper() ? (aw ? icon('schedule', 'Schedule') + icon('day', 'Day') + icon('week', 'The Week') : '') // (a helper: no Links, Time, Test Bank or Staff; Timesheets by the gear)
+        + invHeaderBtn() // (Inventory turned on: inventory.js)
         + (hOn('timesheets') ? `<button class="icon-btn named hp-time-btn ${S.hpTime ? 'on' : ''}" data-act="hpTimeOpen" title="Timesheets: your own, the same as the Staff Portal">${HP_ICONS.clock}<span>Timesheets</span></button>` : '')
-        : (S.view === 'admin' ? adminHeaderLinks() : S.view === 'staff' ? staffTabs() : (aw ? icon('schedule', 'Schedule') + icon('day', 'Day') + icon('week', 'The Week') : ''))
+        : (S.view === 'admin' || S.view === 'inventory' ? adminHeaderLinks() : S.view === 'staff' ? staffTabs() : (aw ? icon('schedule', 'Schedule') + icon('day', 'Day') + icon('week', 'The Week') : ''))
         // Admin, Staff and Test Bank pages: Time (timeclock.js), Test Bank and Staff. (A cohort's pages: Students is in the
         // middle switch; Time shows there only while your timer runs.)
-        + (['admin', 'staff', 'testbank'].includes(S.view) ? twButton() + named('testbank', 'Test Bank', 'Test Bank: quiz and exam questions, with the right answers') + named('staff', 'Staff', 'Staff: pay, timesheets, the staff list', hpAnyUnread())
+        + (['admin', 'staff', 'testbank', 'inventory'].includes(S.view) ? twButton() + named('testbank', 'Test Bank', 'Test Bank: quiz and exam questions, with the right answers') + named('staff', 'Staff', 'Staff: pay, timesheets, the staff list', hpAnyUnread())
           : twLive() ? twButton() : '')}
       <button class="icon-btn nav-burger" data-act="navOpen" aria-label="Menu">${ICONS.burger}</button>
       <div class="menu-wrap">
@@ -1041,7 +1043,7 @@ function shell() {
     ${offlineBar()}
     ${payBanner()}
     ${S.sheetErr ? `<div class="alert">Couldn’t read the Google Sheet: ${esc(S.sheetErr)} <button class="btn small" data-act="refresh">Try again</button></div>` : ''}
-    ${COHORT_VIEWS.includes(S.view) ? removedNote() : ''}${{ admin: amHelper() ? helperHome : adminView, staff: staffView, testbank: testBankView, course: courseView, day: dayView, week: weekView, schedule: scheduleView, students: studentsView, settings: settingsView }[S.view]()}
+    ${COHORT_VIEWS.includes(S.view) ? removedNote() : ''}${{ admin: amHelper() ? helperHome : adminView, staff: staffView, testbank: testBankView, inventory: invView, course: courseView, day: dayView, week: weekView, schedule: scheduleView, students: studentsView, settings: settingsView }[S.view]()}
   </main>
   ${S.open ? drawer() : ''}
   ${S.navOpen ? navPanel() : ''}
@@ -1110,13 +1112,16 @@ function shell() {
   ${S.hpEd ? hpModal() : ''}
   ${S.hpBin ? hpBinModal() : ''}
   ${S.hpForms ? hpFormsModal() : ''}
-  ${S.hpScen ? hpScenModal() : ''}`;
+  ${S.hpScen ? hpScenModal() : ''}
+  ${S.invEd ? invModal() : ''}
+  ${S.invRs ? invRsModal() : ''}`;
 }
 
 function pageTitle() {
   if (S.view === 'admin') return amHelper() ? `<h1>Welcome, ${esc(hpFirst(S.helper && S.helper.name) || 'back')}</h1>` : '<h1>Elevate EMS Admin</h1>'; // (one line: keeps the header short)
   if (S.view === 'staff') return staffTitle();
   if (S.view === 'testbank') return testBankTitle();
+  if (S.view === 'inventory') return invTitle();
   if (S.view === 'settings') return `<h1>Settings</h1><p>${amHelper() ? 'Just for you' : 'Shared by you and Nick'}</p>`;
   if (COHORT_VIEWS.includes(S.view)) return sectionSwitch(); // (the day strip shows which Academy Week day you're on)
   return '';
@@ -6246,6 +6251,7 @@ document.addEventListener('input', e => {
   }
   if (emailInput(t)) return; // the email draft pop-up and the template editor
   if (staffInput(t)) return; // the Pay window (staffpay.js)
+  if (invInput(t)) return; // Inventory: search, counts (inventory.js)
   if (adminInput(t)) return; // Admin page sticky notes
   if (hpInput(t)) return; // a helper's Personal Notes (helper.js)
   if (t.dataset.qzd && S.qzDlEd) { qzdInput(t); return; } // Quiz & exam deadlines pop-up
@@ -6373,6 +6379,7 @@ document.addEventListener('keydown', e => {
     else if (emailEscape()) { /* closed an email pop-up */ }
     else if (staffEscape()) { /* closed the Pay window or the staff person window */ }
     else if (adminEscape()) { /* closed an Admin page pop-up */ }
+    else if (invEscape()) { /* closed the Inventory item window */ }
     else if (S.gsPop) S.gsPop = null;
     else if (S.packet) { if (S.packet.busy) return; packetClose(); }
     else if (S.roster) { if (S.roster.busy) return; if (S.roster.redo || S.roster.redoInst || S.roster.saveAsk) { S.roster.redo = null; S.roster.redoInst = null; S.roster.saveAsk = false; } else { if (S.roster.url) URL.revokeObjectURL(S.roster.url); S.roster = null; } }
@@ -6454,7 +6461,7 @@ async function act(a, el = {}, e) {
       case 'view': {
         // The lit Students / Staff button again: back to the page you came from (Course or Academy Week; Admin).
         let v = d.v;
-        if (v === S.view && (v === 'students' || v === 'staff' || v === 'testbank')) v = S.prevView && S.prevView !== v ? S.prevView : v === 'students' ? 'course' : 'admin';
+        if (v === S.view && (v === 'students' || v === 'staff' || v === 'testbank' || v === 'inventory')) v = S.prevView && S.prevView !== v ? S.prevView : v === 'students' ? 'course' : 'admin';
         if (v === 'students' && v !== S.view) S.stuMode = ['day', 'week', 'schedule'].includes(S.view) ? 'aw' : 'roster';
         if (v !== S.view) S.prevView = S.view;
         S.view = v; pref('view', v); S.open = null; S.menuOpen = false;
@@ -7353,7 +7360,7 @@ async function act(a, el = {}, e) {
         break;
       }
       default:
-        if (!(await scenAct(a, el, e)) && !(await emailAct(a, el, e)) && !(await adminAct(a, el, e)) && !(await tbAct(a, el)) && !(await staffAct(a, el)) && !(await twAct(a, el)) && !(await packetAct(a, el)) && !(await certAct(a, el)) && !(await paperAct(a, el)) && !(await bpAct(a, el)) && !(await shipAct(a, el)) && !(await dueAct(a, el)) && !(await rosterAct(a, el)) && !(await hpAct(a, el))) console.warn('Unknown action', a);
+        if (!(await scenAct(a, el, e)) && !(await emailAct(a, el, e)) && !(await adminAct(a, el, e)) && !(await tbAct(a, el)) && !(await staffAct(a, el)) && !(await twAct(a, el)) && !(await packetAct(a, el)) && !(await certAct(a, el)) && !(await paperAct(a, el)) && !(await bpAct(a, el)) && !(await shipAct(a, el)) && !(await dueAct(a, el)) && !(await rosterAct(a, el)) && !(await hpAct(a, el)) && !(await invAct(a, el))) console.warn('Unknown action', a);
         break;
       case 'resetLayout':
         await Store.set('meta/settings', { layout: null, prepLayout: null, finalLayout: null, courseLayout: null, courseDoneLayout: null });

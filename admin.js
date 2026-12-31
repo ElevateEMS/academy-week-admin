@@ -32,7 +32,7 @@ const fullUrl = u => { u = String(u || '').trim(); return !u || /^https?:\/\//i.
 // (Key Dates came off the page Oct 26, 2026: adminDatesBox is kept but not shown; dates you added stay saved.)
 function adminView() {
   const b = (act, label, icon, attrs = '') => `<button class="ph-nav-btn" data-act="${act}" ${attrs}><span class="ph-nav-ic">${icon}</span><span>${label}</span></button>`;
-  return `<div class="admin-ph-nav on-phone-flex">${b('twOpen', 'Time', STOPWATCH_ICON, twLive() ? 'data-run="1"' : '')}${b('view', 'Test Bank', ICONS.testbank, 'data-v="testbank"')}${b('view', 'Staff', ICONS.staff, 'data-v="staff"')}${b('phLinksOpen', 'Links', LINK_ICONS.link || PH_LINK_ICON)}</div>
+  return `<div class="admin-ph-nav on-phone-flex">${b('twOpen', 'Time', STOPWATCH_ICON, twLive() ? 'data-run="1"' : '')}${b('view', 'Test Bank', ICONS.testbank, 'data-v="testbank"')}${b('view', 'Staff', ICONS.staff, 'data-v="staff"')}${b('view', 'Inventory', INV_ICON + (invLowList().length ? `<span class="inv-badge">${invLowList().length}</span>` : ''), 'data-v="inventory"')}${b('phLinksOpen', 'Links', LINK_ICONS.link || PH_LINK_ICON)}</div>
   <div class="board admin-board">
     <div class="board-col">${adminInfoBox()}${adminChangesBox()}</div>
     <div class="board-col">${adminInquiryBox()}${adminPartnersBox()}</div>
@@ -153,6 +153,7 @@ function adminHeaderLinks() {
   const row = (act, label, icon, attrs = '') => `<button class="menu-item hl-item" data-act="${act}" ${attrs}><span class="hl-ic">${icon || ''}</span><span>${label}</span></button>`;
   return `<div class="menu-wrap hl-wrap"><button class="icon-btn ${S.hlOpen ? 'on' : ''}" data-act="hlToggle" title="Links" aria-label="Links" aria-expanded="${!!S.hlOpen}">${PH_LINK_ICON}</button>
       ${S.hlOpen ? `<div class="menu hl-menu" data-stop>${row('qlOpen', 'Quick Log', RECEIPT_ICON)}${adminLinks().map(l => row('adminOpen', esc(l.name), linkIcon(l), `data-id="${esc(l.id)}"`)).join('')}</div>` : ''}</div>`
+    + invHeaderBtn() // (Inventory, next to Links: inventory.js)
     + '<span class="head-div ql-div" aria-hidden="true"></span>';
 }
 
