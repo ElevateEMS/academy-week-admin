@@ -3,14 +3,18 @@
    What you have (counts, condition, where to buy more, roughly what it's worth). What you spent stays in $ Finances.
    Firestore:
      inventory/{id}            { name, cat (a category id; '' = No category), qty, min (low at this count or fewer; 0 = never),
-                                 price + per (price for that many; per defaults to 1), cond ('good' | 'repair' | 'out'),
+                                 price + per (price for that many; per defaults to 1), cond ('good' | 'fair' | 'poor' |
+                                 'repair' | 'replace'; older 'out' = 'replace'),
                                  link (where to buy more), note, created, updatedAt, updatedBy (first name) }
                                (Items from before Dec 31's categories: kind 'equip' = the Equipment category, its cost = price
                                for 1; a supply's buys average = price for 1. Saving the item writes the new fields.)
      inventoryMeta/categories  { list: [{ id, name }] }   (the order is the page's order; starts as the three in INV_START)
    Low = at or under its "Reorder at" number: orange, at the top of its group, counted on the header icon. */
 const INV_ICON = '<svg viewBox="0 0 24 24"><path d="M3.5 7.5L12 3.5l8.5 4v9L12 20.5l-8.5-4z"/><path d="M3.5 7.5L12 11.5l8.5-4M12 11.5v9"/></svg>';
-const INV_COND = { good: 'Good', repair: 'Needs repair', out: 'Out of service' };
+const INV_COND = { good: 'Good', fair: 'Fair', poor: 'Poor', repair: 'Needs repair', replace: 'Needs replaced' };
+const invCond = x => x.cond === 'out' ? 'replace' : INV_COND[x.cond] ? x.cond : 'good'; // (Out of service, before Dec 31: Needs replaced)
+// The condition dropdown: one condition, or Needs attention (Poor, Needs repair, Needs replaced).
+const invCondOk = x => { const f = S.invCondPick || ''; return !f || (f === 'attn' ? ['poor', 'repair', 'replace'].includes(invCond(x)) : invCond(x) === f); };
 const INV_PER = [1, 2, 5, 10, 12, 15, 20, 24, 25, 50, 100];
 const INV_START = [{ id: 'jumpbag', name: 'Jump Bag Supplies' }, { id: 'airway', name: 'Airway Supplies' }, { id: 'equipment', name: 'Equipment' }];
 const invAll = () => S.inventory || [];
@@ -62,13 +66,13 @@ function invView() {
   if (!S.inventory) return '<p class="muted tb-loading">Loading the inventory…</p>';
   const q = String(S.drafts['inv-q'] || '').trim().toLowerCase(), only = S.invCatPick || '';
   const cats = [...invCats(), { id: '', name: 'No category' }].filter(c => !only || c.id === only.replace(/^_none$/, ''));
-  const shown = invAll().filter(x => !q || (x.name + ' ' + (x.note || '')).toLowerCase().includes(q));
+  const shown = invAll().filter(x => (!q || (x.name + ' ' + (x.note || '')).toLowerCase().includes(q)) && invCondOk(x)), filtering = !!(q || S.invCondPick);
   const low = invLowList(), folded = invFolded();
   const groups = cats.map(c => {
     const items = shown.filter(x => invCat(x) === c.id)
       .sort((a, b) => invLow(b) - invLow(a) || String(a.name).localeCompare(String(b.name), undefined, { sensitivity: 'base' }));
-    if (!items.length && (c.id === '' || q)) return ''; // (No category, or nothing matching the search: left out)
-    const shut = folded.has(c.id || '_none') && !q, nLow = items.filter(invLow).length;
+    if (!items.length && (c.id === '' || filtering)) return ''; // (No category, or nothing matching the search / condition: left out)
+    const shut = folded.has(c.id || '_none') && !filtering, nLow = items.filter(invLow).length;
     return `<section class="box inv-group"><button class="inv-ghead" data-act="invFold" data-k="${esc(c.id || '_none')}" aria-expanded="${!shut}">
         <span class="inv-caret ${shut ? '' : 'open'}" aria-hidden="true">›</span><h2>${esc(c.name)}</h2><span class="inv-n">${items.length}</span>${nLow ? `<span class="inv-glow">${nLow} low</span>` : ''}</button>
       ${shut ? '' : items.length ? `<ul class="inv-list">${items.map(invRow).join('')}</ul>` : '<p class="empty">Nothing here yet.</p>'}</section>`;
@@ -77,6 +81,8 @@ function invView() {
   return `<div class="inv">
     <div class="inv-bar">
       <label class="inv-pick"><span class="sr-only">Category</span><select id="inv-catpick" data-inv-sel="pick" aria-label="Category">${opt('', 'All categories')}${invCats().map(c => opt(c.id, c.name)).join('')}${invAll().some(x => !invCat(x)) ? opt('_none', 'No category') : ''}</select></label>
+      <label class="inv-pick inv-cpick"><span class="sr-only">Condition</span><select id="inv-condpick" data-inv-sel="cond" aria-label="Condition">${[['', 'All conditions'], ['attn', 'Needs attention'], ...Object.entries(INV_COND)].map(([v, l]) =>
+        `<option value="${v}" ${(S.invCondPick || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <input id="inv-q" class="inv-search" data-inv="q" value="${esc(S.drafts['inv-q'] || '')}" placeholder="Search" aria-label="Search" autocomplete="off">
       <span class="inv-tools"><button class="btn small" data-act="invCatsOpen">Categories</button><button class="btn small" data-act="invExport" title="A spreadsheet of everything you have today, with values">Export</button>
       <button class="btn primary small inv-add" data-act="invNew">+ Add</button></span>
@@ -84,7 +90,7 @@ function invView() {
     ${low.length ? `<div class="inv-low-note"><span><b>${low.length} ${low.length === 1 ? 'item is' : 'items are'} low</b> · ${low.slice(0, 4).map(x => esc(x.name)).join(', ')}${low.length > 4 ? '…' : ''}</span>
       <button class="btn small" data-act="invCopy">Copy reorder list</button></div>` : ''}
     ${invTotal()}
-    ${invAll().length ? groups || '<p class="empty inv-none">Nothing matches.</p>' : '<section class="box inv-group"><p class="empty">Nothing yet. Tap <b>+ Add</b> for gauze, BP cuffs, manikins…</p></section>'}
+    ${invAll().length ? groups || `<p class="empty inv-none">Nothing ${S.invCondPick ? 'with that condition' : 'matches'}.</p>` : '<section class="box inv-group"><p class="empty">Nothing yet. Tap <b>+ Add</b> for gauze, BP cuffs, manikins…</p></section>'}
   </div>`;
 }
 // "About $1,240 on hand" (and how many have no price yet).
@@ -95,7 +101,7 @@ function invTotal() {
   return `<p class="inv-total">About <b>${invRound(sum)}</b> on hand${none ? ` <span class="muted">· ${none} without a price yet</span>` : ''}</p>`;
 }
 function invRow(x) {
-  const low = invLow(x), each = invEach(x), c = INV_COND[x.cond] ? x.cond : 'good';
+  const low = invLow(x), each = invEach(x), c = invCond(x);
   const bits = [Number(x.min) > 0 ? `<span class="inv-min">Reorder at ${Number(x.min)}</span>` : '', each != null ? `<span class="inv-each">${money(each)} each</span>` : '',
     c !== 'good' ? `<span class="inv-cond c-${c}">${INV_COND[c]}</span>` : '',
     x.updatedAt ? `<span class="inv-upd">Updated ${invWhen(x.updatedAt)}${x.updatedBy ? ' by ' + esc(x.updatedBy) : ''}</span>` : ''].filter(Boolean);
@@ -127,7 +133,7 @@ function invModal() {
           <option value="other" ${per === 'other' ? 'selected' : ''}>Other…</option></select>
           ${per === 'other' ? inp('perother', '#', 'inputmode="numeric" class="inv-perother"') : ''}</span></div>
       <label class="inv-in-wrap"><span class="sr-only">Condition</span><select id="inv-cond" data-draft="inv-cond" aria-label="Condition">${Object.entries(INV_COND).map(([k, l]) =>
-        `<option value="${k}" ${(S.drafts['inv-cond'] || 'good') === k ? 'selected' : ''}>${k === 'good' ? 'Condition: Good' : l}</option>`).join('')}</select></label>
+        `<option value="${k}" ${(S.drafts['inv-cond'] || 'good') === k ? 'selected' : ''}>Condition: ${l}</option>`).join('')}</select></label>
       ${inp('link', 'Link to buy more', 'type="url" inputmode="url" class="inv-in"')}
       ${inp('note', 'Notes', 'class="inv-in"')}
       ${e.err ? `<div class="alert">${esc(e.err)}</div>` : ''}
@@ -143,7 +149,7 @@ function invOpenEd(x) {
   Object.assign(S.drafts, { 'inv-name': x ? x.name || '' : '', 'inv-qty': x ? String(Number(x.qty || 0)) : '', 'inv-min': x && Number(x.min) > 0 ? String(Number(x.min)) : '',
     'inv-cat': x ? invCat(x) : (S.invCatPick && S.invCatPick !== '_none' ? S.invCatPick : ''), 'inv-newcat': '', 'inv-price': price,
     'inv-per': INV_PER.includes(per) ? String(per) : 'other', 'inv-perother': INV_PER.includes(per) ? '' : String(per),
-    'inv-cond': x && INV_COND[x.cond] ? x.cond : 'good', 'inv-link': x ? x.link || '' : '', 'inv-note': x ? x.note || '' : '' });
+    'inv-cond': x ? invCond(x) : 'good', 'inv-link': x ? x.link || '' : '', 'inv-note': x ? x.note || '' : '' });
   render(); setTimeout(() => { const el = document.getElementById('inv-name'); if (el && !x) el.focus(); }, 0);
 }
 async function invSave() {
@@ -217,7 +223,7 @@ function invExport() {
     const each = invEach(x), qty = Number(x.qty || 0), val = each != null ? each * qty : null; if (val != null) sum += val;
     const price = Number(x.price) > 0 ? Number(x.price) : each, per = Number(x.price) > 0 && Number(x.per) > 1 ? Number(x.per) : 1;
     rows.push([invCatName(invCat(x)) || 'No category', x.name, qty, price != null ? price.toFixed(2) : '', price != null ? per : '', each != null ? each.toFixed(2) : '', val != null ? val.toFixed(2) : '',
-      INV_COND[x.cond] || 'Good', Number(x.min) > 0 ? Number(x.min) : '', x.link || '', x.note || '', x.updatedAt ? new Date(x.updatedAt).toLocaleDateString('en-US') + (x.updatedBy ? ' (' + x.updatedBy + ')' : '') : '']);
+      INV_COND[invCond(x)], Number(x.min) > 0 ? Number(x.min) : '', x.link || '', x.note || '', x.updatedAt ? new Date(x.updatedAt).toLocaleDateString('en-US') + (x.updatedBy ? ' (' + x.updatedBy + ')' : '') : '']);
   });
   rows.push([], ['', 'Total value', '', '', '', '', sum.toFixed(2)], ['', 'As of ' + new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })]);
   const blob = new Blob([rows.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' }), a = document.createElement('a');
@@ -267,6 +273,7 @@ async function invAct(a, el) {
 function invInput(t) {
   if (t.dataset.inv === 'q') { S.drafts['inv-q'] = t.value; render(); return true; }
   if (t.dataset.invSel === 'pick') { S.invCatPick = t.value; render(); return true; }
+  if (t.dataset.invSel === 'cond') { S.invCondPick = t.value; render(); return true; }
   if (t.dataset.invSel === 'cat' || t.dataset.invSel === 'per') {
     const was = S.drafts[t.dataset.draft]; S.drafts[t.dataset.draft] = t.value;
     if (was !== t.value) { render(); const f = t.value === '__new' ? 'inv-newcat' : t.value === 'other' ? 'inv-perother' : ''; if (f) setTimeout(() => { const el = document.getElementById(f); if (el) el.focus(); }, 0); }
