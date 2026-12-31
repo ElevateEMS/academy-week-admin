@@ -182,7 +182,7 @@ function hpTodoCard(email, list, side) {
   const add = side === 'staff' ? `<div class="add-row"><input id="hpTodoIn" data-draft="hpTodo" data-hptodo="${esc(email)}" placeholder="Type a to-do for ${esc(hpFirst((hpByEmail(email) || {}).name))}, then Enter" value="${esc(S.drafts.hpTodo || '')}" autocomplete="off"></div>`
     : S.hpTodoAdd ? `<div class="add-row"><input id="hpTodoIn" data-draft="hpTodo" data-hptodo="${esc(email)}" data-hpclose="todo" placeholder="Type a to-do, then Enter" value="${esc(S.drafts.hpTodo || '')}" autocomplete="off"></div>` : '';
   return `<div class="td-card hp-td"><div class="td-head"><h3>To Do List</h3>${side === 'helper' ? `<span class="head-actions">${hpPlus('hpTodoNew', 'Add a to-do')}</span>` : ''}</div>${add}
-    <ul class="checks td-list">${open.map(line).join('') || `<li class="empty">${side === 'staff' ? 'Nothing on their list.' : 'Nothing on your list right now.'}</li>`}${done.map(line).join('')}</ul></div>`;
+    <div class="td-scroll" data-keep-scroll="hptd-${side}"><ul class="checks td-list">${open.map(line).join('') || `<li class="empty">${side === 'staff' ? 'Nothing on their list.' : 'Nothing on your list right now.'}</li>`}${done.map(line).join('')}</ul></div></div>`; // (scrolls inside the card: a long list ran out the bottom, behind the sticky notes)
 }
 // Notes from Bella (their page) / Notes with them (Bella's pop-up): the same notes, newest first.
 function hpThread(email, list, mine, seen) {
