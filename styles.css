@@ -4439,6 +4439,7 @@ button.ce-row.ce-syl:hover > span { text-decoration: underline; }
 .inv-row.low .inv-step { border-color: #f0c59b; background: #FFF4EA; }
 /* Add / edit + Categories windows: one box per line, the placeholder is the label */
 .inv-ed .modal-body { display: flex; flex-direction: column; gap: 10px; padding-top: 16px; }
+.inv-ed .modal-body > #inv-name { margin-bottom: 12px; } /* (a little room above Category · On hand · Reorder at) */
 .inv-ed input, .inv-ed select { width: 100%; box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; background-color: var(--paper); font: inherit; font-size: 14px; color: var(--ink); }
 .inv-ed select { padding-right: 28px; }
 .inv-in-wrap { display: block; }

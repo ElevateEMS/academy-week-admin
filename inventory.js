@@ -122,9 +122,11 @@ function invModal() {
         <label class="field">On hand${inp('qty', '#', 'inputmode="numeric"')}</label><label class="field">Reorder at${inp('min', '#', 'inputmode="numeric"')}</label></div>
       ${cat === '__new' ? inp('newcat', 'New category name', 'class="inv-in"') : ''}
       <div class="inv-row3"><label class="field inv-pricef">${don ? 'Value' : 'Cost'}<span class="inv-dollar"><span aria-hidden="true">$</span><input id="inv-price" data-draft="inv-price" value="${dr('price')}" inputmode="decimal" autocomplete="off"></span></label>
-        <label class="field inv-forf">For${per === 'other' ? inp('perother', '#', 'inputmode="numeric" data-inv-perother="1"')
-          : `<select id="inv-per" data-draft="inv-per" data-inv-sel="per">${INV_PER.map(n => `<option value="${n}" ${per === String(n) ? 'selected' : ''}>${n}</option>`).join('')}<option value="other">Other…</option></select>`}</label>
-        <label class="inv-don-box"><input type="checkbox" class="inv-cb" id="inv-don" data-act="invDon" ${don ? 'checked' : ''}><span>Donated</span></label></div>
+        <label class="field inv-forf">For<select id="inv-per" data-draft="inv-per" data-inv-sel="per">${INV_PER.map(n => `<option value="${n}" ${per === String(n) ? 'selected' : ''}>${n}</option>`
+          + (n === 1 ? `<option value="other" ${per === 'other' ? 'selected' : ''}>Other…</option>` : '')).join('')}</select></label>
+        ${per === 'other' // (Other: its number in the Donated spot; a pack you counted out was bought, not donated)
+          ? `<label class="field inv-otherf">How many${inp('perother', '#', 'inputmode="numeric"')}</label>`
+          : `<label class="inv-don-box"><input type="checkbox" class="inv-cb" id="inv-don" data-act="invDon" ${don ? 'checked' : ''}><span>Donated</span></label>`}</div>
       <label class="inv-in-wrap"><span class="sr-only">Condition</span><select id="inv-cond" data-draft="inv-cond" aria-label="Condition">${Object.entries(INV_COND).map(([k, l]) =>
         `<option value="${k}" ${(S.drafts['inv-cond'] || 'good') === k ? 'selected' : ''}>Condition: ${l}</option>`).join('')}</select></label>
       ${inp('link', 'Link to reorder', 'type="url" inputmode="url" class="inv-in"')}
@@ -158,7 +160,7 @@ async function invSave() {
   }
   const per = S.drafts['inv-per'] === 'other' ? invNum(S.drafts['inv-perother']) || 1 : Number(S.drafts['inv-per']) || 1;
   const data = { name, cat, qty: invNum(S.drafts['inv-qty']), min: invNum(S.drafts['inv-min']), price: invMoney(S.drafts['inv-price']), per,
-    cond: INV_COND[S.drafts['inv-cond']] ? S.drafts['inv-cond'] : 'good', donated: !!S.drafts['inv-don'], link: invUrl(S.drafts['inv-link']), note: String(S.drafts['inv-note'] || '').trim(), ...invStamp() };
+    cond: INV_COND[S.drafts['inv-cond']] ? S.drafts['inv-cond'] : 'good', donated: S.drafts['inv-per'] !== 'other' && !!S.drafts['inv-don'], link: invUrl(S.drafts['inv-link']), note: String(S.drafts['inv-note'] || '').trim(), ...invStamp() };
   e.busy = true; e.err = ''; render();
   try {
     if (e.id) await Store.set('inventory/' + e.id, data);
@@ -271,6 +273,7 @@ function invInput(t) {
   if (t.dataset.invSel === 'cond') { S.invCondPick = t.value; render(); return true; }
   if (t.dataset.invSel === 'cat' || t.dataset.invSel === 'per') {
     const was = S.drafts[t.dataset.draft]; S.drafts[t.dataset.draft] = t.value;
+    if (t.dataset.invSel === 'per' && t.value === 'other') S.drafts['inv-don'] = false;
     if (was !== t.value) { render(); const f = t.value === '__new' ? 'inv-newcat' : t.value === 'other' ? 'inv-perother' : ''; if (f) setTimeout(() => { const el = document.getElementById(f); if (el) el.focus(); }, 0); }
     return true;
   }
@@ -282,8 +285,6 @@ document.addEventListener('change', e => {
   if (t.dataset.invQty) invSetQty(t.dataset.invQty, invNum(t.value));
   if (t.dataset.invCat) { const n = t.value.trim(), list = invCats().map(c => c.id === t.dataset.invCat ? { ...c, name: n || c.name } : c); invCatsSave(list); }
 });
-// "Other…" in For: its number box, left empty, goes back to the dropdown.
-document.addEventListener('focusout', e => { const t = e.target; if (t.dataset && t.dataset.invPerother && S.invEd && !t.value.trim() && !S.rendering) { S.drafts['inv-per'] = '1'; setTimeout(render, 0); } });
 document.addEventListener('keydown', e => {
   const t = e.target; if (e.key !== 'Enter' || !t.dataset) return;
   if (t.dataset.invQty || t.dataset.invCat) { e.preventDefault(); t.blur(); }
