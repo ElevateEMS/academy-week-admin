@@ -1108,7 +1108,8 @@ function adminInquiryBox({ calls = false } = {}) {
     if (due) otherNote = '<b>Partners:</b> ' + due + ' needs follow-up.';
   }
   // Follow up (Students side): left, next to Students / Partners.
-  const fuBtn = q && !pt ? '<button class="btn tiny inq-fu-btn" data-act="fuOpen" title="Email or call the people whose class starts soon">Follow up</button>' : '';
+  const fuN = q && !pt ? fuDueCount() : 0;
+  const fuBtn = q && !pt ? `<button class="btn tiny inq-fu-btn" data-act="fuOpen" title="${fuN ? fuN + ' to follow up with (class starts in the next 2 weeks)' : 'Nobody due right now'}">Follow up${fuN ? `<span class="fu-n">${fuN}</span>` : ''}</button>` : '';
   const otherBar = otherNote ? `<p class="em-note inq-other">${otherNote} <button class="link" data-act="inqTab" data-t="${pt ? 'students' : 'partners'}">View →</button></p>` : '';
   const tools = calls && q ? `<div class="calls-tools">
       <button class="btn primary calls-add" data-act="${pt ? 'ptNew' : 'inqNew'}">+ Inquiry</button>
@@ -1131,82 +1132,148 @@ function adminInquiryBox({ calls = false } = {}) {
   </section>`;
 }
 /* ---------- Follow up (the button on the Inquiries box) ----------
-   A pop-up of people to send a follow-up to: checked to start = Needs follow-up, with an email, whose class (Interested
-   in; blank = the soonest one) starts in the next 2 weeks, and no follow-up drafted yet. Under them, the rest of Needs
-   follow-up, unchecked. Tap a name: what they wrote and your last note. Draft → the "Follow-up" template (Email
-   Templates → Inquiry replies) in your Gmail Drafts, each a reply in your last thread with them (draftFollowUps_ in Code.gs). */
+   One row per PERSON: Needs follow-up inquiries sharing an email or phone number are one person ("2 inquiries").
+   Email tab: everyone with an email (on any of their inquiries); checked to start = their class (Interested in; blank =
+   the soonest) starts in the next 2 weeks and no follow-up drafted yet; the rest of Needs follow-up under them,
+   unchecked. Draft → the "Follow-up" template in your Gmail Drafts, one per person, as a reply in your last thread with
+   them (draftFollowUps_ in Code.gs; all their inquiries get "Follow-up drafted"). Call tab: people with a phone and NO
+   email (email first): tap to call, Log call notes it on all their inquiries. Tap a name: a pop-up with their whole
+   message(s) (a website one cut short before Dec 31 is read again from its form email: inquiryMessage_). */
 const FU_DRAFTED = x => /^Follow-up drafted/.test(x.reply || '');
-// Email: people with an email address (already drafted = not "soon"). Call: people with a phone number.
-function fuLists(kind = 'email') {
-  const q = S.inq || {}, days = q.cohortDays || {}, today = todayIso(), soon = addDays(today, 14), call = kind === 'call';
-  const pool = (q.items || []).filter(x => inqStatus(x) === 'Needs follow-up' && !inqLater(x) && (call ? String(x.phone || '').replace(/\D/g, '').length >= 10 : /@/.test(x.email || '')));
+const fuPhone = x => { const d = String(x.phone || '').replace(/\D/g, '').slice(-10); return d.length === 10 ? d : ''; };
+function fuPeople() {
+  const q = S.inq || {}, days = q.cohortDays || {}, today = todayIso(), soon = addDays(today, 14);
+  const pool = (q.items || []).filter(x => inqStatus(x) === 'Needs follow-up' && !inqLater(x));
+  // Group by email or phone (either one matching joins them).
+  const groups = [], byKey = {};
+  pool.forEach(x => {
+    const keys = [String(x.email || '').trim().toLowerCase(), fuPhone(x)].filter(k => k && (k.includes('@') || k.length === 10));
+    let g = keys.map(k => byKey[k]).find(Boolean);
+    if (!g) { g = { items: [] }; groups.push(g); }
+    g.items.push(x); keys.forEach(k => { byKey[k] = g; });
+  });
   const starts = x => (days[x.cohort || q.defaultCohort] || {}).firstDay || '';
-  const isSoon = x => { const d = starts(x); return !!d && d >= today && d <= soon && (call || !FU_DRAFTED(x)); };
-  return { soon: pool.filter(isSoon), rest: pool.filter(x => !isSoon(x)), starts };
+  return groups.map(g => {
+    const items = g.items.sort((x, y) => (y.received || '') < (x.received || '') ? -1 : 1), top = items[0];
+    const st = items.map(starts).filter(Boolean).sort()[0] || '';
+    return { key: top.id, ids: items.map(x => x.id), items, top, name: (items.find(x => x.name) || top).name || '',
+      email: (items.find(x => /@/.test(x.email || '')) || {}).email || '', phone: (items.find(fuPhone) || {}).phone || '',
+      cohort: (items.find(x => x.cohort) || {}).cohort || '', starts: st, soon: !!st && st >= today && st <= soon,
+      drafted: items.some(FU_DRAFTED), draftedOn: (items.filter(FU_DRAFTED).map(x => String(x.reply).slice(-10)).sort().pop() || ''),
+      talked: items.map(inqLastTalk).filter(Boolean).sort().pop() || '', came: items.map(x => x.received).filter(Boolean).sort().pop() || '',
+      touched: items.flatMap(x => [x.received, ...inqContacts(x).filter(c => c.by !== 'Automatic' || /emailed|found in sent/i.test(c.note || '')).map(c => c.d)]).filter(isIsoDate).sort().pop() || '' };
+  });
+}
+// This round = from 2 weeks before their class starts. Done for this round: drafted (or talked to) since it began.
+// Talked to in the last 7 days (a call or note, an email found in Sent, or they only just came in): not suggested.
+function fuState(p) {
+  const today = todayIso(), round = p.starts ? addDays(p.starts, -14) : addDays(today, -14), week = addDays(today, -7);
+  const drafted = !!p.draftedOn && p.draftedOn >= round, recent = !!p.touched && (p.touched >= week || p.touched >= round);
+  return { drafted, recent };
+}
+// The next follow-up round: 2 weeks before the next cohort that starts after this one's window.
+function fuNextRound() {
+  const q = S.inq || {}, today = todayIso();
+  const next = Object.entries(q.cohortDays || {}).map(([k, v]) => ({ k, at: v.firstDay ? addDays(v.firstDay, -14) : '' })).filter(c => c.at && c.at > today).sort((a, b) => a.at < b.at ? -1 : 1)[0];
+  return next ? `Next round: ${inqDate(next.at)} (2 weeks before ${next.k}).` : '';
+}
+const fuDueCount = () => S.inq ? fuLists('email').soon.length + fuLists('call').soon.length : 0;
+function fuLists(kind = 'email') {
+  // (email first: a phone number that has an email on ANY of their inquiries, even one already Responded, isn't a call)
+  const emailed = new Set(((S.inq || {}).items || []).filter(x => /@/.test(x.email || '')).map(fuPhone).filter(Boolean));
+  const ppl = fuPeople().filter(p => kind === 'call' ? !p.email && fuPhone(p) && !emailed.has(fuPhone(p)) : !!p.email);
+  const isSoon = p => { const st = fuState(p); return p.soon && !st.drafted && !st.recent; };
+  return { soon: ppl.filter(isSoon), rest: ppl.filter(p => !isSoon(p)) };
 }
 function fuStart() {
   const { soon } = fuLists();
-  S.fu = { tab: pref('fuTab') === 'call' ? 'call' : 'email', picked: new Set(soon.map(x => x.id)), open: null, busy: false, skipped: null, restOpen: false };
+  S.fu = { tab: pref('fuTab') === 'call' ? 'call' : 'email', picked: new Set(soon.map(p => p.key)), busy: false, skipped: null, restOpen: false };
   render();
 }
 const fuTel = ph => { const d = String(ph || '').replace(/\D/g, '').slice(-10); return d.length === 10 ? '+1' + d : ''; };
 function fuModal() {
-  const f = S.fu, call = f.tab === 'call', { soon, rest, starts } = fuLists(f.tab), n = f.picked.size;
+  const f = S.fu, call = f.tab === 'call', { soon, rest } = fuLists(f.tab), n = [...f.picked].filter(k => soon.concat(rest).some(p => p.key === k)).length;
   const tabs = `<div class="side-switch fu-tabs" role="group" aria-label="Email or call"><button class="${call ? '' : 'on'}" data-act="fuTab" data-t="email">Email</button><button class="${call ? 'on' : ''}" data-act="fuTab" data-t="call">Call</button></div>`;
-  const row = x => {
-    const notes = inqContacts(x).filter(c => c.note && c.by !== 'Automatic'), last = notes[notes.length - 1];
-    const bits = [x.cohort || '', starts(x) ? 'starts ' + inqDate(starts(x)) : '', inqLastTalk(x) ? 'last talked ' + inqDate(inqLastTalk(x)) : 'came in ' + inqDate(x.received), FU_DRAFTED(x) ? 'follow-up drafted ' + inqDate(String(x.reply).slice(-10)) : ''].filter(Boolean);
-    return `<li class="fu-row ${f.open === x.id ? 'open' : ''}">${call ? '' : `<label class="fu-check">${circle(f.picked.has(x.id), `data-act="fuPick" data-id="${esc(x.id)}" aria-label="Include ${esc(x.name || x.email)}"`)}</label>`}
-      <div class="fu-main"><div class="fu-line"><button class="fu-name" data-act="fuToggle" data-id="${esc(x.id)}"><b>${esc(x.name || x.phone || x.email)}</b><span class="muted small">${bits.map(esc).join(' · ')}</span></button>
-        ${call ? `<span class="fu-call-acts">${fuTel(x.phone) ? `<a class="fu-tel" href="tel:${fuTel(x.phone)}">${LINK_ICONS.phone}${esc(x.phone)}</a>` : ''}<button class="btn tiny fu-log" data-act="fuLog" data-id="${esc(x.id)}">Log call</button></span>` : ''}</div>
-        ${f.open === x.id ? `<div class="fu-more"><p class="fu-lbl">What they wrote${x.received ? ' · ' + esc(inqDate(x.received)) : ''}</p><p class="fu-msg">${x.message ? esc(x.message) : '<span class="muted">No message (' + esc(String(x.source || 'call').toLowerCase()) + ').</span>'}</p>
-          ${last || x.notes ? `<p class="fu-lbl">Your last note</p><p class="fu-msg">${esc(last ? inqDate(last.d) + ' · ' + last.note : x.notes)}</p>` : ''}</div>` : ''}</div></li>`;
+  const row = p => {
+    const bits = [p.cohort, p.starts ? 'starts ' + inqDate(p.starts) : '', p.talked ? 'last talked ' + inqDate(p.talked) : 'came in ' + inqDate(p.came),
+      p.items.length > 1 ? p.items.length + ' inquiries' : '', p.drafted ? 'follow-up drafted ' + inqDate(p.draftedOn) : '',
+      !p.drafted && fuState(p).recent && p.soon ? 'talked ' + inqDate(p.touched) : ''].filter(Boolean);
+    return `<li class="fu-row">${call ? '' : `<label class="fu-check">${circle(f.picked.has(p.key), `data-act="fuPick" data-id="${esc(p.key)}" aria-label="Include ${esc(p.name || p.email)}"`)}</label>`}
+      <div class="fu-main"><div class="fu-line"><button class="fu-name" data-act="fuToggle" data-id="${esc(p.key)}" title="See their message"><b>${esc(p.name || p.phone || p.email)}</b><span class="muted small">${bits.map(esc).join(' · ')}</span></button>
+        ${call ? `<span class="fu-call-acts">${fuTel(p.phone) ? `<a class="fu-tel" href="tel:${fuTel(p.phone)}">${LINK_ICONS.phone}${esc(p.phone)}</a>` : ''}<button class="btn tiny fu-log" data-act="fuLog" data-id="${esc(p.key)}">Log call</button></span>` : ''}</div></div></li>`;
   };
-  if (call) return `<div class="overlay" data-act="fuClose"><div class="modal small-modal fu-modal" data-stop>
-    <div class="modal-head"><h2>Follow up</h2>${tabs}<button class="x big" data-act="fuClose" aria-label="Close">×</button></div>
-    <div class="modal-body pad-top">
-      <p class="mini-head fu-head"><span>Class starts in the next 2 weeks</span><span class="count">${soon.length}</span></p>
-      <ul class="fu-list">${soon.map(row).join('') || '<li class="empty">Nobody to call right now.</li>'}</ul>
-      ${rest.length ? `<p class="mini-head fu-head toggle" data-act="fuRest"><span><span class="inq-caret">${f.restOpen ? '▾' : '▸'}</span>Others in Needs follow-up</span><span class="count">${rest.length}</span></p>
-        ${f.restOpen ? `<ul class="fu-list">${rest.map(row).join('')}</ul>` : ''}` : ''}
-      <p class="muted small fu-note">Tap a number to call. <b>Log call</b> notes what happened; once they’re not Needs follow-up anymore, they come off this list.</p>
-    </div>
-  </div></div>`;
+  const restList = rest.length ? `<p class="mini-head fu-head toggle" data-act="fuRest"><span><span class="inq-caret">${f.restOpen ? '▾' : '▸'}</span>Others in Needs follow-up</span><span class="count">${rest.length}</span></p>
+      ${f.restOpen ? `<ul class="fu-list">${rest.map(row).join('')}</ul>` : ''}` : '';
   return `<div class="overlay" data-act="fuClose"><div class="modal small-modal fu-modal" data-stop>
     <div class="modal-head"><h2>Follow up</h2>${tabs}<button class="x big" data-act="fuClose" aria-label="Close">×</button></div>
     <div class="modal-body pad-top">
-      ${f.skipped ? `<div class="alert">Couldn’t draft ${f.skipped.length === 1 ? 'one' : f.skipped.length}: ${f.skipped.map(k => `<b>${esc(k.name)}</b> (${esc(k.why)})`).join(', ')}</div>` : ''}
+      ${!call && f.skipped ? `<div class="alert">Couldn’t draft ${f.skipped.length === 1 ? 'one' : f.skipped.length}: ${f.skipped.map(k => `<b>${esc(k.name)}</b> (${esc(k.why)})`).join(', ')}</div>` : ''}
       <p class="mini-head fu-head"><span>Class starts in the next 2 weeks</span><span class="count">${soon.length}</span></p>
-      <ul class="fu-list">${soon.map(row).join('') || '<li class="empty">Nobody right now.</li>'}</ul>
-      ${rest.length ? `<p class="mini-head fu-head"><span>Others in Needs follow-up</span><span class="count">${rest.length}</span></p><ul class="fu-list">${rest.map(row).join('')}</ul>` : ''}
-      <p class="muted small fu-note">Each draft is a reply in your last email thread with them, using the <b>Follow-up</b> template (Email Templates). Nothing is sent.</p>
+      <ul class="fu-list">${soon.map(row).join('') || `<li class="empty">Nobody to ${call ? 'call' : 'follow up with'} right now.${fuNextRound() ? ' ' + esc(fuNextRound()) : ''}</li>`}</ul>
+      ${restList}
+      <p class="muted small fu-note">${call ? 'Only people without an email are here (anyone with one is on Email). Tap a number to call; <b>Log call</b> notes what happened, and once they’re not Needs follow-up they come off this list.'
+        : 'One draft per person, as a reply in your last email thread with them, using the <b>Follow-up</b> template (Email Templates). Nothing is sent.'}</p>
     </div>
-    <div class="modal-foot"><span></span><button class="btn primary" data-act="fuDraft" ${n && !f.busy ? '' : 'disabled'}>${f.busy ? 'Drafting…' : `Draft ${n} follow-up${n === 1 ? '' : 's'}`}</button></div>
+    ${call ? '' : `<div class="modal-foot"><span></span><button class="btn primary" data-act="fuDraft" ${n && !f.busy ? '' : 'disabled'}>${f.busy ? 'Drafting…' : `Draft ${n} follow-up${n === 1 ? '' : 's'}`}</button></div>`}
   </div></div>`;
+}
+// Their message(s), on top of the Follow up pop-up. Website ones are read again (once) for the whole text.
+function fuMsgModal() {
+  const p = fuPeople().find(x => x.key === S.fuMsg.key);
+  if (!p) return '';
+  const notes = p.items.flatMap(x => inqContacts(x).filter(c => c.note && c.by !== 'Automatic')).sort((a, b) => (a.d || '') < (b.d || '') ? -1 : 1), last = notes[notes.length - 1];
+  const msgs = p.items.map(x => `<div class="fu-m"><p class="fu-lbl">${esc(x.source || 'Inquiry')} · ${esc(inqDate(x.received))}${x.cohort ? ' · ' + esc(x.cohort) : ''}</p>
+      <p class="fu-msg">${x.message ? esc(x.message) : `<span class="muted">No message (${esc(String(x.source || 'call').toLowerCase())}).</span>`}${(S.fuMsgBusy || {})[x.id] ? ' <span class="muted small">· getting the whole message…</span>' : ''}</p></div>`).join('');
+  return `<div class="overlay fu-msg-overlay" data-act="fuMsgClose"><div class="modal small-modal fu-msg-modal" data-stop>
+    <div class="modal-head"><h2>${esc(p.name || p.email || p.phone)}</h2><button class="x big" data-act="fuMsgClose" aria-label="Close">×</button></div>
+    <div class="modal-body pad-top">
+      <p class="fu-contact">${[p.email ? `<a href="mailto:${esc(p.email)}" data-chrome>${esc(p.email)}</a>` : '', fuTel(p.phone) ? `<a href="tel:${fuTel(p.phone)}">${esc(p.phone)}</a>` : ''].filter(Boolean).join(' · ')}</p>
+      ${msgs}
+      ${last || p.top.notes ? `<div class="fu-m"><p class="fu-lbl">Your last note</p><p class="fu-msg">${esc(last ? inqDate(last.d) + ' · ' + last.note : p.top.notes)}</p></div>` : ''}
+    </div>
+  </div></div>`;
+}
+async function fuFetchMsgs(p) {
+  S.fuMsgBusy = S.fuMsgBusy || {}; S.fuMsgDone = S.fuMsgDone || {};
+  const want = p.items.filter(x => x.source === 'Website' && !S.fuMsgDone[x.id]);
+  if (!want.length) return;
+  want.forEach(x => { S.fuMsgBusy[x.id] = true; S.fuMsgDone[x.id] = true; }); render();
+  await Promise.all(want.map(async x => {
+    try {
+      const r = await Sheets.inquiryMessage(x.id), list = S.inq.items, i = list.findIndex(y => y.id === x.id);
+      if (r && r.item && i >= 0) list[i] = r.item;
+    } catch (err) { S.fuMsgDone[x.id] = false; console.warn('Whole message not read: ' + err.message); }
+    delete S.fuMsgBusy[x.id];
+  }));
+  keepCopy('inq', S.inq); render();
 }
 async function fuAct(a, el) {
   const d = (el && el.dataset) || {}, f = S.fu;
   if (a === 'fuOpen') { fuStart(); return true; }
+  if (a === 'fuMsgClose') { S.fuMsg = null; render(); return true; }
   if (!f) return true;
   if (a === 'fuClose') { if (!f.busy) { S.fu = null; render(); } return true; }
   if (a === 'fuPick') { el.checked ? f.picked.add(d.id) : f.picked.delete(d.id); render(); return true; }
-  if (a === 'fuToggle') { f.open = f.open === d.id ? null : d.id; render(); return true; }
-  if (a === 'fuTab') { f.tab = d.t === 'call' ? 'call' : 'email'; f.open = null; pref('fuTab', f.tab); render(); return true; }
+  if (a === 'fuToggle') { const p = fuPeople().find(x => x.key === d.id); if (p) { S.fuMsg = { key: p.key }; render(); fuFetchMsgs(p); } return true; }
+  if (a === 'fuTab') { f.tab = d.t === 'call' ? 'call' : 'email'; pref('fuTab', f.tab); render(); return true; }
   if (a === 'fuRest') { f.restOpen = !f.restOpen; render(); return true; }
-  if (a === 'fuLog') { // the Log a Contact window for them (p 'fu'), status Responded to start
-    const it = ((S.inq || {}).items || []).find(x => x.id === d.id); if (!it) return true;
-    S.fuLogEd = { item: it }; S.drafts['lg-date'] = todayIso(); S.drafts['lg-note'] = ''; S.drafts['lg-status'] = 'Responded'; S.drafts['fu-follow'] = '';
-    S.logEd = { p: 'fu', busy: false }; render(); setTimeout(() => { const el = document.getElementById('lg-note'); if (el) el.focus(); }, 0); return true;
+  if (a === 'fuLog') { // the Log a Contact window (p 'fu'), status Responded to start; saved on all their inquiries
+    const p = fuPeople().find(x => x.key === d.id); if (!p) return true;
+    S.fuLogEd = { item: p.top, others: p.ids.filter(id => id !== p.top.id) };
+    S.drafts['lg-date'] = todayIso(); S.drafts['lg-note'] = ''; S.drafts['lg-status'] = 'Responded'; S.drafts['fu-follow'] = '';
+    S.logEd = { p: 'fu', busy: false }; render(); setTimeout(() => { const e2 = document.getElementById('lg-note'); if (e2) e2.focus(); }, 0); return true;
   }
   if (a === 'fuDraft') {
-    if (f.busy || !f.picked.size) return true;
+    if (f.busy) return true;
+    const ppl = fuPeople(), ids = ppl.filter(p => f.picked.has(p.key) && p.email).flatMap(p => p.ids.filter(id => /@/.test((S.inq.items.find(x => x.id === id) || {}).email || '')));
+    if (!ids.length) return true;
     f.busy = true; f.skipped = null; render();
     try {
-      const r = await Sheets.draftFollowUps([...f.picked]), list = S.inq.items;
+      const r = await Sheets.draftFollowUps(ids), list = S.inq.items;
       (r.items || []).forEach(o => { const i = list.findIndex(x => x.id === o.id); if (i >= 0) list[i] = o; });
       keepCopy('inq', S.inq);
       if (r.made) toast(`${r.made} follow-up draft${r.made === 1 ? '' : 's'} in your Gmail Drafts.`);
-      if (r.skipped && r.skipped.length) { f.busy = false; f.skipped = r.skipped; (r.items || []).forEach(o => f.picked.delete(o.id)); }
+      if (r.skipped && r.skipped.length) { f.busy = false; f.skipped = r.skipped; f.picked = new Set([...f.picked].filter(k => !(r.items || []).some(o => o.id === k))); }
       else S.fu = null;
     } catch (err) {
       f.busy = false;
@@ -1694,7 +1761,7 @@ function layoutStickies() {
 
 /* ---------- Hooks called from app.js ---------- */
 function adminModals() {
-  return (S.fu ? fuModal() : '') + (S.ql && !window.QUICKLOG_ONLY ? qlModal() : '') + (S.adminInfoEd ? adminInfoModal() : '') + (S.faqOpen && typeof faqModal === 'function' ? faqModal() : '') + (S.fbStarEd ? fbStarModal() : '') + (S.reviewShow ? reviewModal() : '') + (S.howto != null ? howtoModal() : '') + (S.inqSet ? inqSetModal() : '')
+  return (S.fu ? fuModal() : '') + (S.fuMsg ? fuMsgModal() : '') + (S.ql && !window.QUICKLOG_ONLY ? qlModal() : '') + (S.adminInfoEd ? adminInfoModal() : '') + (S.faqOpen && typeof faqModal === 'function' ? faqModal() : '') + (S.fbStarEd ? fbStarModal() : '') + (S.reviewShow ? reviewModal() : '') + (S.howto != null ? howtoModal() : '') + (S.inqSet ? inqSetModal() : '')
     + (S.inqEd ? inqEdModal() : '') + (S.ptEd ? ptEdModal() : '') + (S.pvEd ? pvModal() : '') + (S.pm ? pmModal() : '') + (PM_LINK && S.user ? (pmStart(), '') : '') + (S.logEd ? logContactModal() : '') + (S.histEd ? histEdModal() : '') + (S.noteRemind ? noteRemindModal() : '') + (S.linksDraft ? linksEdModal() : '') + (S.tdEd ? tdModal() : '');
 }
 function adminInput(t) {
@@ -1741,6 +1808,7 @@ function adminInput(t) {
 }
 function adminEscape() {
   if (S.howto != null) { S.howto = null; return true; }
+  if (S.fuMsg) { S.fuMsg = null; return true; } // (their message, on top of Follow up)
   if (S.fu && !S.logEd) { if (!S.fu.busy) S.fu = null; return true; } // (Log call's window on top closes first)
   if (S.reviewShow) { S.reviewShow = null; return true; }
   if (S.fbStarEd) { S.fbStarEd = null; return true; }
@@ -2003,7 +2071,12 @@ async function adminAct(a, el = {}, e) {
         if (i >= 0) list[i] = saved;
         keepCopy('inq', S.inq);
         ed.item = saved; S.drafts[p + '-status'] = p === 'pt' ? ptStatus(saved) : inqStatus(saved); S.drafts[p + '-follow'] = saved.followUp || '';
-        if (p === 'fu') S.fuLogEd = null;
+        if (p === 'fu') { // (the same note on their other inquiries, so a duplicate doesn't stay in Needs follow-up)
+          for (const id of (S.fuLogEd.others || [])) {
+            try { const o = await Sheets.saveInquiry({ ...item, id }), j = list.findIndex(x => x.id === o.id); if (j >= 0) list[j] = o; } catch (e2) { console.warn(e2); }
+          }
+          keepCopy('inq', S.inq); S.fuLogEd = null;
+        }
         S.logEd = null; toast('Logged.');
       } catch (err) { L.busy = false; alert('Couldn’t log it: ' + err.message); }
       render(); return true;
