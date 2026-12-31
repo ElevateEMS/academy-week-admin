@@ -74,7 +74,7 @@ const FAQ = [
     ['How do Inventory categories work?',
       'Pick one in the Add window, or choose <b>+ New category…</b> at the bottom of its list to make one. <b>Categories</b> (top of the page) renames them, moves them up or down (that’s the page’s order) and deletes them; a deleted category’s items move to <b>No category</b>, nothing is deleted.'],
     ['How do Inventory prices, Buy links and Export work?',
-      'Type the <b>$ Price</b> and what it’s <b>for</b>: 1, or the box size (like $20 for 10). The row shows the cost of one ($2.00 each), and the top of the page shows <b>About $… on hand</b> (each count × cost each). Paste a store page into <b>Link to buy more</b> and the row gets a <b>Buy</b> button that opens it in a new tab. <b>Export</b> downloads a spreadsheet of everything you have today, with each value and the total. What you spent (receipts, dates) stays in $ Finances.'],
+      'Type the <b>$ Price</b> and what it’s <b>for</b>: 1, or the box size (like $20 for 10). The row shows the cost of one ($2.00 each), and the top of the page shows <b>About $… on hand</b> (each count × cost each). Paste a store page into <b>Link to reorder</b> and the row gets a <b>Buy</b> button that opens it in a new tab. <b>Export</b> downloads a spreadsheet of everything you have today, with each value and the total. What you spent (receipts, dates) stays in $ Finances.'],
     ['Can helpers use Inventory?',
       'Yes, if you turn it on: Staff page → their <b>key icon</b> → <b>Inventory</b>. They get an Inventory tile on their home page and the same page as yours, and can add, edit, delete and change counts. Turn it off and it’s gone for them right away.'],
     ['Do students see the questions and choices in the same order?',

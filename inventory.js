@@ -123,18 +123,18 @@ function invModal() {
     <div class="modal-head"><h2>${x ? 'Edit item' : 'Add to Inventory'}</h2><button class="x big" data-act="invClose" aria-label="Close">×</button></div>
     <div class="modal-body pad-top">
       ${inp('name', 'Name', 'class="inv-in"')}
-      <label class="inv-in-wrap"><span class="sr-only">Category</span><select id="inv-cat" data-draft="inv-cat" data-inv-sel="cat" aria-label="Category">
+      <div class="inv-row3"><label class="field inv-catf">Category<select id="inv-cat" data-draft="inv-cat" data-inv-sel="cat">
         <option value="" ${cat === '' ? 'selected' : ''}>No category</option>${invCats().map(c => `<option value="${esc(c.id)}" ${cat === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
         <option value="__new" ${cat === '__new' ? 'selected' : ''}>+ New category…</option></select></label>
+        <label class="field">On hand${inp('qty', '#', 'inputmode="numeric"')}</label><label class="field">Reorder at${inp('min', '#', 'inputmode="numeric"')}</label></div>
       ${cat === '__new' ? inp('newcat', 'New category name', 'class="inv-in"') : ''}
-      <div class="inv-2"><label class="field">On hand${inp('qty', '#', 'inputmode="numeric"')}</label><label class="field">Reorder at${inp('min', '#', 'inputmode="numeric"')}</label></div>
-      <div class="inv-price"><span class="inv-dollar"><span aria-hidden="true">$</span>${inp('price', 'Price', 'inputmode="decimal"')}</span>
-        <span class="inv-for">for <select id="inv-per" data-draft="inv-per" data-inv-sel="per" aria-label="Price is for how many">${INV_PER.map(n => `<option value="${n}" ${per === String(n) ? 'selected' : ''}>${n}</option>`).join('')}
-          <option value="other" ${per === 'other' ? 'selected' : ''}>Other…</option></select>
-          ${per === 'other' ? inp('perother', '#', 'inputmode="numeric" class="inv-perother"') : ''}</span></div>
+      <div class="inv-row3 ${per === 'other' ? 'other' : ''}"><label class="field inv-pricef">Price<span class="inv-dollar"><span aria-hidden="true">$</span><input id="inv-price" data-draft="inv-price" value="${dr('price')}" inputmode="decimal" autocomplete="off"></span></label>
+        ${per === 'other' ? `<label class="field">How many${inp('perother', '#', 'inputmode="numeric"')}</label>` : ''}
+        <label class="field inv-forf">For<select id="inv-per" data-draft="inv-per" data-inv-sel="per">${INV_PER.map(n => `<option value="${n}" ${per === String(n) ? 'selected' : ''}>${n}</option>`).join('')}
+          <option value="other" ${per === 'other' ? 'selected' : ''}>Other…</option></select></label></div>
       <label class="inv-in-wrap"><span class="sr-only">Condition</span><select id="inv-cond" data-draft="inv-cond" aria-label="Condition">${Object.entries(INV_COND).map(([k, l]) =>
         `<option value="${k}" ${(S.drafts['inv-cond'] || 'good') === k ? 'selected' : ''}>Condition: ${l}</option>`).join('')}</select></label>
-      ${inp('link', 'Link to buy more', 'type="url" inputmode="url" class="inv-in"')}
+      ${inp('link', 'Link to reorder', 'type="url" inputmode="url" class="inv-in"')}
       ${inp('note', 'Notes', 'class="inv-in"')}
       ${e.err ? `<div class="alert">${esc(e.err)}</div>` : ''}
     </div>
