@@ -85,6 +85,8 @@ const FAQ = [
       'Tap the bell on a sticky note and pick a date. From that day it’s in the Morning Email every morning, and the note is highlighted, until you clear it or pick a new date.'],
     ['How do repeating and snoozed to-dos work?',
       'A repeating to-do never goes to the done list: checking it moves it to its next date. <b>Snooze</b> moves it just once, to the snooze date, and keeps its usual schedule after that.'],
+    ['How does the Follow up button on Inquiries work?',
+      'Tap <b>Follow up</b> at the top of the Inquiries box. Checked to start: everyone in Needs follow-up with an email whose class starts in the next 2 weeks and hasn’t had a follow-up drafted; the rest of Needs follow-up is listed under them, unchecked. Tap a name to see what they wrote and your last note; uncheck anyone to skip them. <b>Draft</b> puts one email per person in your Gmail Drafts, each as a reply in your last email thread with them (a new email if there isn’t one), using the <b>Follow-up</b> template (Settings → Email Templates → Inquiry replies). Nothing is sent; once you send one, the hourly check moves them to Responded. Their row says <b>Follow-up drafted</b> with the date.'],
     ['How do Inquiry reply drafts work?',
       'New inquiries are checked every hour. <b>Make reply draft</b> writes a reply into your Gmail Drafts (gbrown@), where you review and send it yourself.'],
   ]],

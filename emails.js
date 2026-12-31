@@ -618,14 +618,15 @@ const EM_HELP = `<details class="em-help"><summary>Formatting</summary>
 /* ---------- Inquiry replies (in the same editor) ----------
    The reply drafts the Admin Apps Script makes for website inquiries, voicemails and calls (inquiryReply_ in Code.gs):
    "Upcoming class" for the soonest upcoming cohort, "Late enrollment" while the current cohort still takes late starts.
-   Saved as inquiryReplies/{regular|late}; nothing saved = DEFAULTS.inquiryReplies. The preview fills in example values. */
-const INQ_KINDS = { regular: 'Upcoming class', late: 'Late enrollment' };
+   "Follow-up" for the Follow up button on the Inquiries box (draftFollowUps_ in Code.gs: a reply in your last thread with them).
+   Saved as inquiryReplies/{regular|late|followup}; nothing saved = DEFAULTS.inquiryReplies. The preview fills in example values. */
+const INQ_KINDS = { regular: 'Upcoming class', late: 'Late enrollment', followup: 'Follow-up' };
 const inqKind = sel => String(sel || '').startsWith('inq:') ? String(sel).slice(4) : null;
 const inqTpl = kind => { const t = (S.inqTpls || {})[kind] || {}, d = DEFAULTS.inquiryReplies[kind]; return { subject: t.subject || d.subject, body: t.body || d.body }; };
 function inqExample(kind) {
   const st = (S.inq && S.inq.settings) || {}, up = (S.cohorts || []).find(c => /upcoming/i.test(c.status || '') && !isTestCohort(c.key));
   const f = { 'first name': 'Jordan', tuition: st.tuition || '$1,500', textbook: st.textbook || '$250', 'late fee': st.lateFee || '$100' };
-  if (kind === 'regular') return { fills: { ...f, cohort: up ? up.key : 'Spring 2027', season: (up ? up.key : 'Spring').split(' ')[0], 'orientation date': 'January 9th', 'orientation time': '11:00 AM', 'academy week dates': 'May 22-26th' }, conds: {} };
+  if (kind === 'regular' || kind === 'followup') return { fills: { ...f, cohort: up ? up.key : 'Spring 2027', season: (up ? up.key : 'Spring').split(' ')[0], 'orientation date': 'January 9th', 'orientation time': '11:00 AM', 'academy week dates': 'May 22-26th', 'starts in': 'in two weeks' }, conds: {} };
   return { fills: { ...f, cohort: 'Fall 2026', season: 'Fall', 'orientation date': 'August 15th', 'orientation time': '11:00 AM', 'academy week dates': 'December 12th-16th',
     'next cohort': 'Spring 2027', 'next orientation': 'on **January 9th**', 'next academy week': 'on **May 22nd-26th**', 'next academy week dates': 'May 22nd-26th', 'next academy week month': 'May' },
     conds: { 'next dates': true, 'next cohort': true } };
@@ -637,13 +638,14 @@ function inqFill(text, kind) {
 }
 const inqPreviewHtml = (d, kind) => `<p class="em-prev-subj">${esc(inqFill(d.subject, kind).replace(/\*\*/g, ''))}</p>${emHtml(inqFill(d.body, kind), { marks: true })}`;
 const INQ_HELP = `<details class="em-help"><summary>Fill-ins and formatting</summary>
-  <p><b>Fill-ins:</b> {first name} {cohort} {season} {orientation date} {orientation time} {academy week dates} {tuition} {textbook} {late fee} (the last three are in Reply settings, the pencil on the Inquiries box). <b>Late enrollment</b> also has the next class: {next cohort} {next orientation} {next academy week} (“on <b>January 9th</b>”, or “in <b>January</b>” before its dates are in), {next academy week dates} {next academy week month}.</p>
+  <p><b>Fill-ins:</b> {first name} {cohort} {season} {orientation date} {orientation time} {academy week dates} {starts in} (“in two weeks”, “next week”, “in 5 days”: until their class starts) {tuition} {textbook} {late fee} (the last three are in Reply settings, the pencil on the Inquiries box). <b>Late enrollment</b> also has the next class: {next cohort} {next orientation} {next academy week} (“on <b>January 9th</b>”, or “in <b>January</b>” before its dates are in), {next academy week dates} {next academy week month}.</p>
   <p><b>Only sometimes:</b> {if next dates}…{else}…{end} (the next cohort’s Academy Week date is in).</p>
   <p><b>Formatting:</b> **bold**, [words](https://link), a blank line starts a new paragraph. The preview uses example dates.</p></details>`;
 function inqForm(d, kind) {
   return `<div class="em-tpl-form">
       <button class="link em-back" data-act="emtBack">‹ All templates</button>
-      <p class="muted small em-inq-note">The reply draft made for a new inquiry${kind === 'regular' ? ' about the soonest upcoming class' : ' while the current class still takes late starts (with the next class as the other option)'}. It goes in your Gmail Drafts to the person who asked.</p>
+      <p class="muted small em-inq-note">${kind === 'followup' ? 'The draft the <b>Follow up</b> button on the Inquiries box makes for each person you pick: a reply in your last email thread with them (the subject is only used when there’s no earlier email). It goes in your Gmail Drafts.'
+        : `The reply draft made for a new inquiry${kind === 'regular' ? ' about the soonest upcoming class' : ' while the current class still takes late starts (with the next class as the other option)'}. It goes in your Gmail Drafts to the person who asked.`}</p>
       <label class="field">Subject<input id="emt-subject" data-emtpl="subject" value="${esc(d.subject)}"></label>
       <div class="em-panes">
         <label class="field">Email text<textarea id="emt-body" data-emtpl="body" rows="22">${esc(d.body)}</textarea></label>
@@ -691,7 +693,7 @@ function emailTplModal() {
       <div class="em-tpl-list" data-keep-scroll="emTplList"><div class="em-tpl-order">${list.map(t => `<button class="em-pick ${ed.sel === t.id ? 'on' : ''} ${t.off ? 'off' : ''}" data-act="emtSel" data-id="${t.id}"><b>${esc(t.name)}</b><span>${esc(whenFull(t.when))}</span></button>`).join('')}</div>
         <button class="link em-new" data-act="emtNew">+ New template</button>
         <p class="mini-head em-inq-head">Inquiry replies</p>
-        ${Object.entries(INQ_KINDS).map(([k, l]) => `<button class="em-pick ${ed.sel === 'inq:' + k ? 'on' : ''}" data-act="emtSel" data-id="inq:${k}"><b>${l}</b><span>reply draft${(S.inqTpls || {})[k] ? ' · edited' : ''}</span></button>`).join('')}</div>
+        ${Object.entries(INQ_KINDS).map(([k, l]) => `<button class="em-pick ${ed.sel === 'inq:' + k ? 'on' : ''}" data-act="emtSel" data-id="inq:${k}"><b>${l}</b><span>${k === 'followup' ? 'Follow up button' : 'reply draft'}${(S.inqTpls || {})[k] ? ' · edited' : ''}</span></button>`).join('')}</div>
       <div class="modal-body" data-keep-scroll="emTpl">${form}</div>
     </div>
     <div class="modal-foot">${d && ((tplById(ed.sel) && tplById(ed.sel).isDefault && S.emailTpls[ed.sel]) || (ik && (S.inqTpls || {})[ik])) ? '<button class="link" data-act="emtReset">Back to the original</button>' : ''}

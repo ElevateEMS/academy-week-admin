@@ -4464,3 +4464,23 @@ button.ce-row.ce-syl:hover > span { text-decoration: underline; }
   .inv-acts { order: 3; flex-basis: 100%; }
   .inv-buy { max-width: 60vw; display: inline-flex; align-items: center; box-sizing: border-box; min-height: 36px; padding: 6px 12px; font-size: 13.5px; border-radius: 999px; border-color: var(--taupe); }
 }
+
+/* ---------- Inquiries → Follow up (admin.js fuModal) ---------- */
+.inq-fu-btn { border-radius: 8px; padding: 3px 10px; white-space: nowrap; }
+.fu-modal .modal-body { padding-bottom: 8px; }
+.fu-head { display: flex; justify-content: space-between; margin: 14px 0 4px; }
+.fu-head:first-of-type { margin-top: 4px; }
+.fu-list { list-style: none; margin: 0; padding: 0; }
+.fu-list .empty { padding: 6px 0 4px; }
+.fu-row { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
+.fu-row:last-child { border-bottom: 0; }
+.fu-check { flex: none; padding-top: 2px; cursor: pointer; }
+.fu-main { flex: 1; min-width: 0; }
+.fu-name { all: unset; cursor: pointer; display: grid; gap: 1px; width: 100%; }
+.fu-name b { font-weight: 500; color: var(--ink); }
+.fu-name:hover b { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.fu-more { margin-top: 8px; padding: 8px 12px; background: var(--blush-soft); border-radius: 10px; }
+.fu-lbl { margin: 0 0 2px; font-size: 12px; color: var(--muted); }
+.fu-msg { margin: 0 0 8px; font-size: 13.5px; white-space: pre-wrap; color: var(--ink); }
+.fu-msg:last-child { margin-bottom: 0; }
+.fu-note { margin: 12px 0 0; }

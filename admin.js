@@ -1115,6 +1115,7 @@ function adminInquiryBox({ calls = false } = {}) {
     ${adminHead(calls ? '' : 'Inquiries', (q && calls && !pt ? `<button class="eye inq-filter ${S.inqCallsOnly ? 'on' : ''}" data-act="inqCallsOnly" data-v="${S.inqCallsOnly ? 0 : 1}"
         title="${S.inqCallsOnly ? 'Showing calls, voicemails and texts · tap for all' : 'Showing all · tap for calls, voicemails and texts only'}" aria-label="${S.inqCallsOnly ? 'Show all' : 'Show calls only'}">${S.inqCallsOnly ? LINK_ICONS.phone : INQ_ALL_ICON}</button>`
       : q && !calls && !pt ? `<button class="eye" data-act="inqSetOpen" title="Reply settings: tuition, textbook, months" aria-label="Reply settings">${ICONS.pencil}</button>` : '')
+      + (q && !pt ? '<button class="btn tiny inq-fu-btn" data-act="fuOpen" title="Follow-up drafts for people whose class starts soon">Follow up</button>' : '')
       + `<button class="eye inq-reload ${S.inqBusy ? 'spin' : ''}" data-act="inqCheck" title="Check for new requests now" aria-label="Check for new requests now" ${S.inqBusy ? 'disabled' : ''}>${RELOAD}</button>`
       + (q && !calls ? (pt ? '<button class="add-plus small-plus" data-act="ptNew" title="Add an inquiry" aria-label="Add an inquiry">+</button>'
         : '<button class="add-plus small-plus" data-act="inqNew" title="Add an inquiry" aria-label="Add an inquiry">+</button>') : '')) // (the phone page has its big + Inquiry)
@@ -1126,6 +1127,71 @@ function adminInquiryBox({ calls = false } = {}) {
     ${!q && !S.inqErr ? '<p class="empty">Loading…</p>' : ''}
     ${tools}${q ? (pt ? partnerLists(term) : lists) : ''}
   </section>`;
+}
+/* ---------- Follow up (the button on the Inquiries box) ----------
+   A pop-up of people to send a follow-up to: checked to start = Needs follow-up, with an email, whose class (Interested
+   in; blank = the soonest one) starts in the next 2 weeks, and no follow-up drafted yet. Under them, the rest of Needs
+   follow-up, unchecked. Tap a name: what they wrote and your last note. Draft → the "Follow-up" template (Email
+   Templates → Inquiry replies) in your Gmail Drafts, each a reply in your last thread with them (draftFollowUps_ in Code.gs). */
+const FU_DRAFTED = x => /^Follow-up drafted/.test(x.reply || '');
+function fuLists() {
+  const q = S.inq || {}, days = q.cohortDays || {}, today = todayIso(), soon = addDays(today, 14);
+  const pool = (q.items || []).filter(x => inqStatus(x) === 'Needs follow-up' && !inqLater(x) && /@/.test(x.email || ''));
+  const starts = x => (days[x.cohort || q.defaultCohort] || {}).firstDay || '';
+  const isSoon = x => { const d = starts(x); return !!d && d >= today && d <= soon && !FU_DRAFTED(x); };
+  return { soon: pool.filter(isSoon), rest: pool.filter(x => !isSoon(x)), starts };
+}
+function fuStart() {
+  const { soon } = fuLists();
+  S.fu = { picked: new Set(soon.map(x => x.id)), open: null, busy: false, skipped: null };
+  render();
+}
+function fuModal() {
+  const f = S.fu, { soon, rest, starts } = fuLists(), n = f.picked.size;
+  const row = x => {
+    const notes = inqContacts(x).filter(c => c.note && c.by !== 'Automatic'), last = notes[notes.length - 1];
+    const bits = [x.cohort || '', starts(x) ? 'starts ' + inqDate(starts(x)) : '', inqLastTalk(x) ? 'last talked ' + inqDate(inqLastTalk(x)) : 'came in ' + inqDate(x.received), FU_DRAFTED(x) ? x.reply.toLowerCase() : ''].filter(Boolean);
+    return `<li class="fu-row ${f.open === x.id ? 'open' : ''}"><label class="fu-check">${circle(f.picked.has(x.id), `data-act="fuPick" data-id="${esc(x.id)}" aria-label="Include ${esc(x.name || x.email)}"`)}</label>
+      <div class="fu-main"><button class="fu-name" data-act="fuToggle" data-id="${esc(x.id)}"><b>${esc(x.name || x.email)}</b><span class="muted small">${bits.map(esc).join(' · ')}</span></button>
+        ${f.open === x.id ? `<div class="fu-more"><p class="fu-lbl">What they wrote${x.received ? ' · ' + esc(inqDate(x.received)) : ''}</p><p class="fu-msg">${x.message ? esc(x.message) : '<span class="muted">No message (' + esc(String(x.source || 'call').toLowerCase()) + ').</span>'}</p>
+          ${last || x.notes ? `<p class="fu-lbl">Your last note</p><p class="fu-msg">${esc(last ? inqDate(last.d) + ' · ' + last.note : x.notes)}</p>` : ''}</div>` : ''}</div></li>`;
+  };
+  return `<div class="overlay" data-act="fuClose"><div class="modal small-modal fu-modal" data-stop>
+    <div class="modal-head"><h2>Follow up</h2><button class="x big" data-act="fuClose" aria-label="Close">×</button></div>
+    <div class="modal-body pad-top">
+      ${f.skipped ? `<div class="alert">Couldn’t draft ${f.skipped.length === 1 ? 'one' : f.skipped.length}: ${f.skipped.map(k => `<b>${esc(k.name)}</b> (${esc(k.why)})`).join(', ')}</div>` : ''}
+      <p class="mini-head fu-head"><span>Class starts in the next 2 weeks</span><span class="count">${soon.length}</span></p>
+      <ul class="fu-list">${soon.map(row).join('') || '<li class="empty">Nobody right now.</li>'}</ul>
+      ${rest.length ? `<p class="mini-head fu-head"><span>Others in Needs follow-up</span><span class="count">${rest.length}</span></p><ul class="fu-list">${rest.map(row).join('')}</ul>` : ''}
+      <p class="muted small fu-note">Each draft is a reply in your last email thread with them, using the <b>Follow-up</b> template (Email Templates). Nothing is sent.</p>
+    </div>
+    <div class="modal-foot"><span></span><button class="btn primary" data-act="fuDraft" ${n && !f.busy ? '' : 'disabled'}>${f.busy ? 'Drafting…' : `Draft ${n} follow-up${n === 1 ? '' : 's'}`}</button></div>
+  </div></div>`;
+}
+async function fuAct(a, el) {
+  const d = (el && el.dataset) || {}, f = S.fu;
+  if (a === 'fuOpen') { fuStart(); return true; }
+  if (!f) return true;
+  if (a === 'fuClose') { if (!f.busy) { S.fu = null; render(); } return true; }
+  if (a === 'fuPick') { el.checked ? f.picked.add(d.id) : f.picked.delete(d.id); render(); return true; }
+  if (a === 'fuToggle') { f.open = f.open === d.id ? null : d.id; render(); return true; }
+  if (a === 'fuDraft') {
+    if (f.busy || !f.picked.size) return true;
+    f.busy = true; f.skipped = null; render();
+    try {
+      const r = await Sheets.draftFollowUps([...f.picked]), list = S.inq.items;
+      (r.items || []).forEach(o => { const i = list.findIndex(x => x.id === o.id); if (i >= 0) list[i] = o; });
+      keepCopy('inq', S.inq);
+      if (r.made) toast(`${r.made} follow-up draft${r.made === 1 ? '' : 's'} in your Gmail Drafts.`);
+      if (r.skipped && r.skipped.length) { f.busy = false; f.skipped = r.skipped; (r.items || []).forEach(o => f.picked.delete(o.id)); }
+      else S.fu = null;
+    } catch (err) {
+      f.busy = false;
+      alert('Couldn’t make the drafts: ' + (/unknown request/i.test(err.message) ? 'the Admin Apps Script needs its new version deployed.' : err.message));
+    }
+    render(); return true;
+  }
+  return false;
 }
 // The whole Inquiries page (calls.html): just Info Requests, sized for a phone.
 function callsShell() {
@@ -1605,7 +1671,7 @@ function layoutStickies() {
 
 /* ---------- Hooks called from app.js ---------- */
 function adminModals() {
-  return (S.ql && !window.QUICKLOG_ONLY ? qlModal() : '') + (S.adminInfoEd ? adminInfoModal() : '') + (S.faqOpen && typeof faqModal === 'function' ? faqModal() : '') + (S.fbStarEd ? fbStarModal() : '') + (S.reviewShow ? reviewModal() : '') + (S.howto != null ? howtoModal() : '') + (S.inqSet ? inqSetModal() : '')
+  return (S.fu ? fuModal() : '') + (S.ql && !window.QUICKLOG_ONLY ? qlModal() : '') + (S.adminInfoEd ? adminInfoModal() : '') + (S.faqOpen && typeof faqModal === 'function' ? faqModal() : '') + (S.fbStarEd ? fbStarModal() : '') + (S.reviewShow ? reviewModal() : '') + (S.howto != null ? howtoModal() : '') + (S.inqSet ? inqSetModal() : '')
     + (S.inqEd ? inqEdModal() : '') + (S.ptEd ? ptEdModal() : '') + (S.pvEd ? pvModal() : '') + (S.pm ? pmModal() : '') + (PM_LINK && S.user ? (pmStart(), '') : '') + (S.logEd ? logContactModal() : '') + (S.histEd ? histEdModal() : '') + (S.noteRemind ? noteRemindModal() : '') + (S.linksDraft ? linksEdModal() : '') + (S.tdEd ? tdModal() : '');
 }
 function adminInput(t) {
@@ -1652,6 +1718,7 @@ function adminInput(t) {
 }
 function adminEscape() {
   if (S.howto != null) { S.howto = null; return true; }
+  if (S.fu) { if (!S.fu.busy) S.fu = null; return true; }
   if (S.reviewShow) { S.reviewShow = null; return true; }
   if (S.fbStarEd) { S.fbStarEd = null; return true; }
   if (S.faqOpen) { S.faqOpen = false; return true; }
@@ -1696,6 +1763,7 @@ async function pvSave(share, done) {
 }
 async function adminAct(a, el = {}, e) {
   if (/^pm[A-Z]/.test(a) && await pmAct(a, el)) return true;
+  if (/^fu[A-Z]/.test(a) && await fuAct(a, el)) return true; // (the Follow up pop-up)
   if (a === 'pvOpen') { S.pvEd = { sid: (el.dataset || {}).sid || null, busy: false, more: !!(el.dataset || {}).more }; S.drafts['pv-partner'] = ''; S.drafts['pv-level'] = ''; pvShares(); pvPartners(); render(); return true; }
   if (a === 'pvClose') { if (S.pvEd && !S.pvEd.busy) { S.pvEd = null; render(); } return true; }
   if (a === 'pvMore') { S.pvEd.more = !S.pvEd.more; render(); return true; }
