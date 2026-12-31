@@ -1140,6 +1140,30 @@ function adminInquiryBox({ calls = false } = {}) {
    email (email first): tap to call, Log call notes it on all their inquiries. Tap a name: a pop-up with their whole
    message(s) (a website one cut short before Dec 31 is read again from its form email: inquiryMessage_). */
 const FU_DRAFTED = x => /^Follow-up drafted/.test(x.reply || '');
+// "first last" keys for a name (the same as Code.gs nameKeys_): "Malveaux, Jacob (Jake)" → jacob malveaux, jake malveaux.
+function fuNameKeys(raw) {
+  let s = String(raw || '').trim(); if (!s) return [];
+  const nick = (s.match(/\(([^)]+)\)/) || [])[1] || '';
+  s = s.replace(/\([^)]*\)/g, ' ');
+  let first = '', last = '';
+  if (s.includes(',')) { const [l, f] = s.split(','); last = l; first = f || ''; }
+  else { const w = s.trim().split(/\s+/); first = w[0] || ''; last = w.length > 1 ? w[w.length - 1] : ''; }
+  const clean = t => String(t || '').toLowerCase().replace(/[^a-z\s'-]/g, ' ').trim().split(/\s+/).filter(Boolean);
+  const L = clean(last).pop() || '', F = clean(first)[0] || '', N = clean(nick)[0] || '';
+  if (!F || !L) return [];
+  return [F + ' ' + L].concat(N && N !== F ? [N + ' ' + L] : []);
+}
+// A current student? (S.fuWho: the Active / Upcoming rosters, read when Follow up opens.) { cohort, by } or null.
+function fuStudent(p) {
+  const w = S.fuWho; if (!w) return null;
+  for (const x of p.items) {
+    const e = String(x.email || '').trim().toLowerCase(), d = fuPhone(x);
+    if (e && w.emails[e]) return { cohort: w.emails[e], by: 'email' };
+    if (d && w.phones[d]) return { cohort: w.phones[d], by: 'phone' };
+  }
+  for (const x of p.items) { const k = fuNameKeys(x.name).find(n => w.names[n]); if (k) return { cohort: w.names[k], by: 'name' }; }
+  return null;
+}
 const fuPhone = x => { const d = String(x.phone || '').replace(/\D/g, '').slice(-10); return d.length === 10 ? d : ''; };
 function fuPeople() {
   const q = S.inq || {}, days = q.cohortDays || {}, today = todayIso(), soon = addDays(today, 14);
@@ -1181,14 +1205,18 @@ const fuDueCount = () => S.inq ? fuLists('email').soon.length + fuLists('call').
 function fuLists(kind = 'email') {
   // (email first: a phone number that has an email on ANY of their inquiries, even one already Responded, isn't a call)
   const emailed = new Set(((S.inq || {}).items || []).filter(x => /@/.test(x.email || '')).map(fuPhone).filter(Boolean));
-  const ppl = fuPeople().filter(p => kind === 'call' ? !p.email && fuPhone(p) && !emailed.has(fuPhone(p)) : !!p.email);
+  const ppl = fuPeople().filter(p => kind === 'call' ? !p.email && fuPhone(p) && !emailed.has(fuPhone(p)) : !!p.email)
+    .map(p => Object.assign(p, { student: fuStudent(p) })).filter(p => !p.student || p.student.by === 'name'); // (on a roster by email / phone: left out)
   const isSoon = p => { const st = fuState(p); return p.soon && !st.drafted && !st.recent; };
   return { soon: ppl.filter(isSoon), rest: ppl.filter(p => !isSoon(p)) };
 }
 function fuStart() {
-  const { soon } = fuLists();
-  S.fu = { tab: pref('fuTab') === 'call' ? 'call' : 'email', picked: new Set(soon.map(p => p.key)), busy: false, skipped: null, restOpen: false };
+  S.fu = { tab: pref('fuTab') === 'call' ? 'call' : 'email', picked: new Set(), busy: false, skipped: null, restOpen: false, checking: !S.fuWho };
+  const pick = () => { if (S.fu) { S.fu.picked = new Set(fuLists().soon.filter(p => !p.student).map(p => p.key)); S.fu.checking = false; render(); } };
+  if (S.fuWho && Date.now() - (S.fuWhoAt || 0) < 5 * 60e3) { pick(); return; }
   render();
+  Sheets.studentMatch().then(r => { S.fuWho = r.who || { emails: {}, phones: {}, names: {} }; S.fuWhoAt = Date.now(); pick(); })
+    .catch(err => { if (S.fu) { S.fu.checking = false; S.fu.rosterErr = /unknown request/i.test(err.message) ? 'the Admin Apps Script needs its new version deployed' : err.message; pick(); } });
 }
 const fuTel = ph => { const d = String(ph || '').replace(/\D/g, '').slice(-10); return d.length === 10 ? '+1' + d : ''; };
 function fuModal() {
@@ -1198,8 +1226,9 @@ function fuModal() {
     const bits = [p.cohort, p.starts ? 'starts ' + inqDate(p.starts) : '', p.talked ? 'last talked ' + inqDate(p.talked) : 'came in ' + inqDate(p.came),
       p.items.length > 1 ? p.items.length + ' inquiries' : '', p.drafted ? 'follow-up drafted ' + inqDate(p.draftedOn) : '',
       !p.drafted && fuState(p).recent && p.soon ? 'talked ' + inqDate(p.touched) : ''].filter(Boolean);
+    const tag = p.student ? `<span class="fu-stu" title="Same name as a student on the ${esc(p.student.cohort)} roster">Possible student: ${esc(p.student.cohort)}</span>` : '';
     return `<li class="fu-row">${call ? '' : `<label class="fu-check">${circle(f.picked.has(p.key), `data-act="fuPick" data-id="${esc(p.key)}" aria-label="Include ${esc(p.name || p.email)}"`)}</label>`}
-      <div class="fu-main"><div class="fu-line"><button class="fu-name" data-act="fuToggle" data-id="${esc(p.key)}" title="See their message"><b>${esc(p.name || p.phone || p.email)}</b><span class="muted small">${bits.map(esc).join(' · ')}</span></button>
+      <div class="fu-main"><div class="fu-line"><button class="fu-name" data-act="fuToggle" data-id="${esc(p.key)}" title="See their message"><b>${esc(p.name || p.phone || p.email)}${tag}</b><span class="muted small">${bits.map(esc).join(' · ')}</span></button>
         ${call ? `<span class="fu-call-acts">${fuTel(p.phone) ? `<a class="fu-tel" href="tel:${fuTel(p.phone)}">${LINK_ICONS.phone}${esc(p.phone)}</a>` : ''}<button class="btn tiny fu-log" data-act="fuLog" data-id="${esc(p.key)}">Log call</button></span>` : ''}</div></div></li>`;
   };
   const restList = rest.length ? `<p class="mini-head fu-head toggle" data-act="fuRest"><span><span class="inq-caret">${f.restOpen ? '▾' : '▸'}</span>Others in Needs follow-up</span><span class="count">${rest.length}</span></p>
@@ -1208,13 +1237,14 @@ function fuModal() {
     <div class="modal-head"><h2>Follow up</h2>${tabs}<button class="x big" data-act="fuClose" aria-label="Close">×</button></div>
     <div class="modal-body pad-top">
       ${!call && f.skipped ? `<div class="alert">Couldn’t draft ${f.skipped.length === 1 ? 'one' : f.skipped.length}: ${f.skipped.map(k => `<b>${esc(k.name)}</b> (${esc(k.why)})`).join(', ')}</div>` : ''}
+      ${f.checking ? '<p class="muted small fu-checking">Checking against the current rosters…</p>' : f.rosterErr ? `<p class="em-note">Couldn’t check the rosters (${esc(f.rosterErr)}). Drafting still checks them.</p>` : ''}
       <p class="mini-head fu-head"><span>Class starts in the next 2 weeks</span><span class="count">${soon.length}</span></p>
       <ul class="fu-list">${soon.map(row).join('') || `<li class="empty">Nobody to ${call ? 'call' : 'follow up with'} right now.${fuNextRound() ? ' ' + esc(fuNextRound()) : ''}</li>`}</ul>
       ${restList}
       <p class="muted small fu-note">${call ? 'Only people without an email are here (anyone with one is on Email). Tap a number to call; <b>Log call</b> notes what happened, and once they’re not Needs follow-up they come off this list.'
         : 'One draft per person, as a reply in your last email thread with them, using the <b>Follow-up</b> template (Email Templates). Nothing is sent.'}</p>
     </div>
-    ${call ? '' : `<div class="modal-foot"><span></span><button class="btn primary" data-act="fuDraft" ${n && !f.busy ? '' : 'disabled'}>${f.busy ? 'Drafting…' : `Draft ${n} follow-up${n === 1 ? '' : 's'}`}</button></div>`}
+    ${call ? '' : `<div class="modal-foot"><span></span><button class="btn primary" data-act="fuDraft" ${n && !f.busy && !f.checking ? '' : 'disabled'}>${f.busy ? 'Drafting…' : f.checking ? 'Checking…' : `Draft ${n} follow-up${n === 1 ? '' : 's'}`}</button></div>`}
   </div></div>`;
 }
 // Their message(s), on top of the Follow up pop-up. Website ones are read again (once) for the whole text.
@@ -1265,11 +1295,14 @@ async function fuAct(a, el) {
   }
   if (a === 'fuDraft') {
     if (f.busy) return true;
-    const ppl = fuPeople(), ids = ppl.filter(p => f.picked.has(p.key) && p.email).flatMap(p => p.ids.filter(id => /@/.test((S.inq.items.find(x => x.id === id) || {}).email || '')));
+    if (f.checking) return true;
+    const ppl = fuLists('email').soon.concat(fuLists('email').rest), chosen = ppl.filter(p => f.picked.has(p.key) && p.email);
+    const emailIds = p => p.ids.filter(id => /@/.test((S.inq.items.find(x => x.id === id) || {}).email || ''));
+    const ids = chosen.flatMap(emailIds), okNames = chosen.filter(p => p.student).flatMap(emailIds); // (a possible student you checked on purpose)
     if (!ids.length) return true;
     f.busy = true; f.skipped = null; render();
     try {
-      const r = await Sheets.draftFollowUps(ids), list = S.inq.items;
+      const r = await Sheets.draftFollowUps(ids, okNames), list = S.inq.items;
       (r.items || []).forEach(o => { const i = list.findIndex(x => x.id === o.id); if (i >= 0) list[i] = o; });
       keepCopy('inq', S.inq);
       if (r.made) toast(`${r.made} follow-up draft${r.made === 1 ? '' : 's'} in your Gmail Drafts.`);

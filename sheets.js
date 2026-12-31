@@ -236,7 +236,8 @@ const Sheets = (() => {
     saveInquiry: saveRow('saveInquiry', 'items'),     // a call you add, or changes to a row (outbox when offline)
     deleteInquiry: deleteRow('deleteInquiry', 'items'),
     inquiryMessage: id => call('inquiryMessage', { id }), // a website inquiry's whole message (from its form email): { item }
-    draftFollowUps: ids => call('draftFollowUps', { ids }), // the Follow up button: { items, made, skipped } (drafts in gbrown@'s Drafts)
+    draftFollowUps: (ids, okNames) => call('draftFollowUps', { ids, okNames: okNames || [] }),
+    studentMatch: () => call('studentMatch'), // current students by email / phone / name → cohort: { who } // the Follow up button: { items, made, skipped } (drafts in gbrown@'s Drafts)
     draftInquiryReply: id => call('draftInquiryReply', { id }), // "Make reply draft": { item, waiting } (the reply in gbrown@'s Drafts)
     savePartner: saveRow('savePartner', 'partners'), // Info Requests → Partners: a new one, or changes (outbox when offline)
     deletePartner: deleteRow('deletePartner', 'partners'),
@@ -395,6 +396,7 @@ function sampleSheets() {
     async listInquiries() { return wait(sampleInquiries); },
     async checkInquiries() { return wait(Object.assign({ drafted: 0, waiting: 0 }, sampleInquiries)); },
     async inquiryMessage(id) { return wait({ item: sampleInquiries.items.find(x => x.id === id) || null }); },
+    async studentMatch() { return wait({ who: { emails: {}, phones: {}, names: {} } }); },
     async draftFollowUps(ids) { const d = new Date().toISOString().slice(0, 10), items = sampleInquiries.items.filter(x => ids.includes(x.id)); items.forEach(o => { o.reply = 'Follow-up drafted ' + d; }); return wait({ items, made: items.length, skipped: [] }); },
     async draftInquiryReply(id) { const o = sampleInquiries.items.find(x => x.id === id); if (o) o.reply = 'Drafted ' + new Date().toISOString().slice(0, 10); return wait({ item: o, waiting: '' }); },
     async saveInquirySettings(st) { sampleInquiries.settings = st; return wait(st); },
