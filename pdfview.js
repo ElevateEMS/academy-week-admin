@@ -61,7 +61,8 @@ function pdfStage(key, pics) {
   pdfStaged[key] = pics;
   const root = document.getElementById('print-root');
   if (root.dataset.pdf === key && root.querySelector('.pdf-print-page')) return;
-  root.innerHTML = pics.map(p => `<div class="pdf-print-page">${p ? `<img src="${p.src}" alt="">` : ''}</div>`).join('');
+  // A sideways (landscape) page is turned to fill the upright sheet, the way a Mac prints it (the pharm answer key).
+  root.innerHTML = pics.map(p => `<div class="pdf-print-page${p && p.w > p.h ? ' land' : ''}">${p ? `<img src="${p.src}" alt="">` : ''}</div>`).join('');
   root.dataset.pdf = key;
 }
 // The Print button (data-pdfprint = the key, data-name = the file name for Share).

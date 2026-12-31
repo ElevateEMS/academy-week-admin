@@ -4292,6 +4292,7 @@ button.ce-row.ce-syl:hover > span { text-decoration: underline; }
   #print-root .pdf-print-page { width: 8.5in; height: 11in; overflow: hidden; break-after: page; page-break-after: always; display: flex; align-items: center; justify-content: center; }
   #print-root .pdf-print-page:last-child { break-after: auto; page-break-after: auto; }
   #print-root .pdf-print-page img { width: 100%; height: 100%; object-fit: contain; }
+  #print-root .pdf-print-page.land img { width: 11in; height: 8.5in; max-width: none; flex: none; transform: rotate(90deg); }
 }
 
 /* Gradebook cell (Dec 21): Change it by hand = the grade full width, then Why + Save; Deadline extension the same shape
