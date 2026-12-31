@@ -94,7 +94,7 @@ function hpAccess() {
   const first = !hpAccessKey; hpAccessKey = key;
   hpAccessUnwatch.forEach(u => u()); hpAccessUnwatch = [];
   const w = (path, fn) => hpAccessUnwatch.push(Store.watch(path, v => { fn(v); render(); }));
-  if (on.inventory) w('inventory', list => { S.inventory = list; }); // (inventory.js)
+  if (on.inventory) { w('inventory', list => { S.inventory = list; }); w('inventoryMeta/categories', d => { S.invCats = d; }); } // (inventory.js)
   else S.inventory = null;
   if (on.library || open.length) w('scenarios', list => { S.scenDocs = Object.fromEntries(list.map(d => [d.id, d])); S.scenDocsAt = Date.now(); });
   if (on.cohort && open.length) {

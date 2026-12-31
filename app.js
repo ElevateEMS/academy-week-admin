@@ -1114,7 +1114,7 @@ function shell() {
   ${S.hpForms ? hpFormsModal() : ''}
   ${S.hpScen ? hpScenModal() : ''}
   ${S.invEd ? invModal() : ''}
-  ${S.invRs ? invRsModal() : ''}`;
+  ${S.invCatsOpen ? invCatsModal() : ''}`;
 }
 
 function pageTitle() {
