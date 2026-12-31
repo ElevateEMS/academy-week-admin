@@ -757,7 +757,7 @@ function adminPartnersBox() {
         <span class="inq-sub">${bits.map(esc).join(' · ')}</span></span></li>`;
   };
   return `<section class="box admin-partners">
-    ${adminHead('Partners', '<button class="add-plus small-plus" data-act="ptNewDirect" title="Add an active partner" aria-label="Add an active partner">+</button>')}
+    ${adminHead('Active Partners', '<button class="add-plus small-plus" data-act="ptNewDirect" title="Add an active partner" aria-label="Add an active partner">+</button>')}
     ${!S.inq ? '<p class="empty">Loading…</p>' : all.length ? `<ul class="checks inq-list pt-list">${all.map(row).join('')}</ul>`
       : '<p class="empty">No active partners yet. Tap + to add one, or change an inquiry’s status to Active partner/advertiser.</p>'}
   </section>`;
@@ -1074,8 +1074,9 @@ function adminInquiryBox({ calls = false } = {}) {
       <span class="inq-ic" title="${esc(x.source)}">${LINK_ICONS[INQ_SOURCE_IC[x.source] || 'globe']}</span>
       <span class="inq-main"><span class="inq-name">${esc(x.name || x.phone || x.email || 'No name')}${x.pending ? PENDING_TAG : ''}</span>
         <span class="inq-sub">${[term ? inqStatus(x) : '', inqLastTalk(x) ? 'last talked ' + inqDate(inqLastTalk(x)) : inqDate(x.received), fuText(x.followUp), x.cohort, x.reply === 'Waiting' ? 'reply waiting' : /^Drafted/.test(x.reply) && x.status === 'Needs follow-up' ? 'reply drafted' : '', (lastNote(x) || {}).note || x.notes || x.message].filter(Boolean).map(esc).join(' · ')}</span></span>${inqStatus(x) === 'Missed call' ? `<button class="x inq-del" data-act="inqDelQuick" data-id="${esc(x.id)}" title="Delete (spam)" aria-label="Delete">×</button>` : ''}</li>`;
-  // Missed calls (only when there are some) and Needs follow-up are always open; Plans to enroll, Responded, Enrolled
-  // and Close Out (last) open with a click (remembered on this device), and only show when someone's in them.
+  // Missed calls (only when there are some) are always open; Needs follow-up (always listed, closed to start: the Follow
+  // up button works through it), Plans to enroll, Responded, Enrolled and Close Out (last) open with a click (remembered
+  // on this device), and the last four only show when someone's in them.
   const section = (st, always) => {
     const list = of(st), isOpen = always || open[st];
     if (!list.length && st !== 'Needs follow-up') return '';
@@ -1085,7 +1086,7 @@ function adminInquiryBox({ calls = false } = {}) {
   };
   const lists = found ? `<p class="mini-head inq-sec"><span>Search</span><span class="count">${found.length}</span></p>
       <ul class="checks inq-list">${found.map(row).join('') || '<li class="empty">Nobody matches.</li>'}</ul>`
-    : (of('Missed call').length ? section('Missed call', true) : '') + section('Needs follow-up', true)
+    : (of('Missed call').length ? section('Missed call', true) : '') + section('Needs follow-up')
       + (later.length ? `<p class="mini-head inq-sec toggle" data-act="inqSec" data-s="later"><span><span class="inq-caret">${open.later ? '▾' : '▸'}</span>Follow up later</span><span class="count">${later.length}</span></p>
         ${open.later ? `<ul class="checks inq-list">${later.map(row).join('')}</ul>` : ''}` : '')
       + section('Plans to enroll') + section('Responded') + section('Enrolled') + section('Close Out');
@@ -1106,6 +1107,8 @@ function adminInquiryBox({ calls = false } = {}) {
     const due = (q.partners || []).filter(ptDue).length;
     if (due) otherNote = '<b>Partners:</b> ' + due + ' needs follow-up.';
   }
+  // Follow up (Students side): left, next to Students / Partners.
+  const fuBtn = q && !pt ? '<button class="btn tiny inq-fu-btn" data-act="fuOpen" title="Email or call the people whose class starts soon">Follow up</button>' : '';
   const otherBar = otherNote ? `<p class="em-note inq-other">${otherNote} <button class="link" data-act="inqTab" data-t="${pt ? 'students' : 'partners'}">View →</button></p>` : '';
   const tools = calls && q ? `<div class="calls-tools">
       <button class="btn primary calls-add" data-act="${pt ? 'ptNew' : 'inqNew'}">+ Inquiry</button>
@@ -1115,11 +1118,10 @@ function adminInquiryBox({ calls = false } = {}) {
     ${adminHead(calls ? '' : 'Inquiries', (q && calls && !pt ? `<button class="eye inq-filter ${S.inqCallsOnly ? 'on' : ''}" data-act="inqCallsOnly" data-v="${S.inqCallsOnly ? 0 : 1}"
         title="${S.inqCallsOnly ? 'Showing calls, voicemails and texts · tap for all' : 'Showing all · tap for calls, voicemails and texts only'}" aria-label="${S.inqCallsOnly ? 'Show all' : 'Show calls only'}">${S.inqCallsOnly ? LINK_ICONS.phone : INQ_ALL_ICON}</button>`
       : q && !calls && !pt ? `<button class="eye" data-act="inqSetOpen" title="Reply settings: tuition, textbook, months" aria-label="Reply settings">${ICONS.pencil}</button>` : '')
-      + (q && !pt ? '<button class="btn tiny inq-fu-btn" data-act="fuOpen" title="Follow-up drafts for people whose class starts soon">Follow up</button>' : '')
       + `<button class="eye inq-reload ${S.inqBusy ? 'spin' : ''}" data-act="inqCheck" title="Check for new requests now" aria-label="Check for new requests now" ${S.inqBusy ? 'disabled' : ''}>${RELOAD}</button>`
       + (q && !calls ? (pt ? '<button class="add-plus small-plus" data-act="ptNew" title="Add an inquiry" aria-label="Add an inquiry">+</button>'
         : '<button class="add-plus small-plus" data-act="inqNew" title="Add an inquiry" aria-label="Add an inquiry">+</button>') : '')) // (the phone page has its big + Inquiry)
-      .replace('<h2>', (q ? (calls ? seg : `<span class="status-wrap">${tabs}</span>`) : '') + '<h2>')}
+      .replace('<h2>', (q ? (calls ? seg + fuBtn : `<span class="status-wrap inq-left">${tabs}${fuBtn}</span>`) : '') + '<h2>')}
     ${otherBar}
     ${S.inqErr ? `<p class="em-note">${esc(S.inqErr)}</p>` : ''}
     ${q && !q.timerOn && !pt ? '<p class="em-note">The hourly check is off. In the Admin Apps Script, run <b>setupInquiryCheck</b> once.</p>' : ''}

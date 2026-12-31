@@ -4485,6 +4485,12 @@ button.ce-row.ce-syl:hover > span { text-decoration: underline; }
 
 /* ---------- Inquiries → Follow up (admin.js fuModal) ---------- */
 .inq-fu-btn { border-radius: 8px; padding: 3px 10px; white-space: nowrap; }
+.status-wrap.inq-left { display: flex; align-items: center; gap: 8px; }
+/* Admin page Inquiries header: Students · Follow up on the left share the row with the title (no overlap in a narrow box) */
+.admin-inq:not(.calls-box) > .box-head:has(.inq-left) { justify-content: flex-start; padding-right: 96px; }
+.admin-inq:not(.calls-box) > .box-head .status-wrap.inq-left { position: static; transform: none; flex: none; }
+.admin-inq:not(.calls-box) > .box-head:has(.inq-left) h2 { flex: 1; min-width: 0; white-space: nowrap; }
+.calls-box .box-head:has(.inq-seg) .inq-fu-btn { margin-right: auto; margin-left: 8px; }
 .fu-modal .modal-body { padding-bottom: 8px; }
 .fu-head { display: flex; justify-content: space-between; margin: 14px 0 4px; }
 .fu-head:first-of-type { margin-top: 4px; }
@@ -4516,4 +4522,9 @@ button.ce-row.ce-syl:hover > span { text-decoration: underline; }
   .fu-call-acts { flex-basis: 100%; justify-content: space-between; }
   .fu-tel, .fu-log { min-height: 36px; }
   .fu-tel { font-size: 15px; }
+}
+@media (max-width: 600px) {
+  /* (a phone: no room for the title next to Students · Follow up and the icons; the tag says which list it is) */
+  .admin-inq:not(.calls-box) > .box-head:has(.inq-left) { padding-right: 0; }
+  .admin-inq:not(.calls-box) > .box-head:has(.inq-left) h2 { visibility: hidden; }
 }
