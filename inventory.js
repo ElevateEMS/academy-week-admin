@@ -5,7 +5,7 @@
      inventory/{id}            { name, cat (a category id; '' = No category), qty, min (low at this count or fewer; 0 = never),
                                  price + per (price for that many; per defaults to 1), cond ('good' | 'fair' | 'poor' |
                                  'repair' | 'replace'; older 'out' = 'replace'),
-                                 link (where to buy more), note, created, updatedAt, updatedBy (first name) }
+                                 donated (true: given to us; its price is then its value, optional), link (where to buy more), note, created, updatedAt, updatedBy (first name) }
                                (Items from before Dec 31's categories: kind 'equip' = the Equipment category, its cost = price
                                for 1; a supply's buys average = price for 1. Saving the item writes the new fields.)
      inventoryMeta/categories  { list: [{ id, name }] }   (the order is the page's order; starts as the three in INV_START)
@@ -96,7 +96,7 @@ function invView() {
 }
 function invRow(x) {
   const low = invLow(x), each = invEach(x), c = invCond(x);
-  const bits = [Number(x.min) > 0 ? `<span class="inv-min">Reorder at ${Number(x.min)}</span>` : '', each != null ? `<span class="inv-each">${money(each)} each</span>` : '',
+  const bits = [Number(x.min) > 0 ? `<span class="inv-min">Reorder at ${Number(x.min)}</span>` : '', x.donated ? '<span class="inv-don">Donated</span>' : '', each != null ? `<span class="inv-each">${money(each)} each</span>` : '',
     c !== 'good' ? `<span class="inv-cond c-${c}">${INV_COND[c]}</span>` : '',
     x.updatedAt ? `<span class="inv-upd">Updated ${invWhen(x.updatedAt)}${x.updatedBy ? ' by ' + esc(x.updatedBy) : ''}</span>` : ''].filter(Boolean);
   return `<li class="inv-row ${low ? 'low' : ''}"><div class="inv-main">
@@ -112,7 +112,7 @@ function invRow(x) {
 function invModal() {
   const e = S.invEd, x = e.id ? invAll().find(y => y.id === e.id) : null, dr = k => esc(S.drafts['inv-' + k] ?? '');
   const inp = (k, ph, attrs = '') => `<input id="inv-${k}" data-draft="inv-${k}" value="${dr(k)}" placeholder="${ph}" aria-label="${ph}" autocomplete="off" ${attrs}>`;
-  const cat = S.drafts['inv-cat'] ?? '', per = S.drafts['inv-per'] || '1';
+  const cat = S.drafts['inv-cat'] ?? '', per = S.drafts['inv-per'] || '1', don = !!S.drafts['inv-don'];
   return `<div class="overlay" data-act="invClose"><div class="modal small-modal inv-ed" data-stop>
     <div class="modal-head"><h2>${x ? 'Edit item' : 'Add to Inventory'}</h2><button class="x big" data-act="invClose" aria-label="Close">×</button></div>
     <div class="modal-body pad-top">
@@ -122,10 +122,10 @@ function invModal() {
         <option value="__new" ${cat === '__new' ? 'selected' : ''}>+ New category…</option></select></label>
         <label class="field">On hand${inp('qty', '#', 'inputmode="numeric"')}</label><label class="field">Reorder at${inp('min', '#', 'inputmode="numeric"')}</label></div>
       ${cat === '__new' ? inp('newcat', 'New category name', 'class="inv-in"') : ''}
-      <div class="inv-row3 ${per === 'other' ? 'other' : ''}"><label class="field inv-pricef">Price<span class="inv-dollar"><span aria-hidden="true">$</span><input id="inv-price" data-draft="inv-price" value="${dr('price')}" inputmode="decimal" autocomplete="off"></span></label>
-        ${per === 'other' ? `<label class="field">How many${inp('perother', '#', 'inputmode="numeric"')}</label>` : ''}
-        <label class="field inv-forf">For<select id="inv-per" data-draft="inv-per" data-inv-sel="per">${INV_PER.map(n => `<option value="${n}" ${per === String(n) ? 'selected' : ''}>${n}</option>`).join('')}
-          <option value="other" ${per === 'other' ? 'selected' : ''}>Other…</option></select></label></div>
+      <div class="inv-row3"><label class="field inv-pricef">${don ? 'Value' : 'Price'}<span class="inv-dollar"><span aria-hidden="true">$</span><input id="inv-price" data-draft="inv-price" value="${dr('price')}" inputmode="decimal" autocomplete="off"></span></label>
+        <label class="field inv-forf">For${per === 'other' ? inp('perother', '#', 'inputmode="numeric" data-inv-perother="1"')
+          : `<select id="inv-per" data-draft="inv-per" data-inv-sel="per">${INV_PER.map(n => `<option value="${n}" ${per === String(n) ? 'selected' : ''}>${n}</option>`).join('')}<option value="other">Other…</option></select>`}</label>
+        <label class="inv-don-box">${circle(don, 'id="inv-don" data-act="invDon"')}<span>Donated</span></label></div>
       <label class="inv-in-wrap"><span class="sr-only">Condition</span><select id="inv-cond" data-draft="inv-cond" aria-label="Condition">${Object.entries(INV_COND).map(([k, l]) =>
         `<option value="${k}" ${(S.drafts['inv-cond'] || 'good') === k ? 'selected' : ''}>Condition: ${l}</option>`).join('')}</select></label>
       ${inp('link', 'Link to reorder', 'type="url" inputmode="url" class="inv-in"')}
@@ -143,7 +143,7 @@ function invOpenEd(x) {
   Object.assign(S.drafts, { 'inv-name': x ? x.name || '' : '', 'inv-qty': x ? String(Number(x.qty || 0)) : '', 'inv-min': x && Number(x.min) > 0 ? String(Number(x.min)) : '',
     'inv-cat': x ? invCat(x) : (S.invCatPick && S.invCatPick !== '_none' ? S.invCatPick : ''), 'inv-newcat': '', 'inv-price': price,
     'inv-per': INV_PER.includes(per) ? String(per) : 'other', 'inv-perother': INV_PER.includes(per) ? '' : String(per),
-    'inv-cond': x ? invCond(x) : 'good', 'inv-link': x ? x.link || '' : '', 'inv-note': x ? x.note || '' : '' });
+    'inv-cond': x ? invCond(x) : 'good', 'inv-don': !!(x && x.donated), 'inv-link': x ? x.link || '' : '', 'inv-note': x ? x.note || '' : '' });
   render(); setTimeout(() => { const el = document.getElementById('inv-name'); if (el && !x) el.focus(); }, 0);
 }
 async function invSave() {
@@ -159,7 +159,7 @@ async function invSave() {
   }
   const per = S.drafts['inv-per'] === 'other' ? invNum(S.drafts['inv-perother']) || 1 : Number(S.drafts['inv-per']) || 1;
   const data = { name, cat, qty: invNum(S.drafts['inv-qty']), min: invNum(S.drafts['inv-min']), price: invMoney(S.drafts['inv-price']), per,
-    cond: INV_COND[S.drafts['inv-cond']] ? S.drafts['inv-cond'] : 'good', link: invUrl(S.drafts['inv-link']), note: String(S.drafts['inv-note'] || '').trim(), ...invStamp() };
+    cond: INV_COND[S.drafts['inv-cond']] ? S.drafts['inv-cond'] : 'good', donated: !!S.drafts['inv-don'], link: invUrl(S.drafts['inv-link']), note: String(S.drafts['inv-note'] || '').trim(), ...invStamp() };
   e.busy = true; e.err = ''; render();
   try {
     if (e.id) await Store.set('inventory/' + e.id, data);
@@ -211,12 +211,12 @@ function invCopy() {
 // A spreadsheet (CSV) of everything on hand today: by category, with what one costs and the total value, and the grand total.
 function invExport() {
   const cell = v => { v = String(v ?? ''); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }; // (a leading = + - @ can't run as a formula)
-  const order = [...invCats().map(c => c.id), ''], rows = [['Category', 'Item', 'On hand', 'Price', 'For', 'Each', 'Total value', 'Condition', 'Reorder at', 'Link', 'Notes', 'Last updated']];
+  const order = [...invCats().map(c => c.id), ''], rows = [['Category', 'Item', 'On hand', 'Price', 'For', 'Each', 'Total value', 'Donated', 'Condition', 'Reorder at', 'Link', 'Notes', 'Last updated']];
   let sum = 0;
   invAll().slice().sort((a, b) => order.indexOf(invCat(a)) - order.indexOf(invCat(b)) || String(a.name).localeCompare(String(b.name))).forEach(x => {
     const each = invEach(x), qty = Number(x.qty || 0), val = each != null ? each * qty : null; if (val != null) sum += val;
     const price = Number(x.price) > 0 ? Number(x.price) : each, per = Number(x.price) > 0 && Number(x.per) > 1 ? Number(x.per) : 1;
-    rows.push([invCatName(invCat(x)) || 'No category', x.name, qty, price != null ? price.toFixed(2) : '', price != null ? per : '', each != null ? each.toFixed(2) : '', val != null ? val.toFixed(2) : '',
+    rows.push([invCatName(invCat(x)) || 'No category', x.name, qty, price != null ? price.toFixed(2) : '', price != null ? per : '', each != null ? each.toFixed(2) : '', val != null ? val.toFixed(2) : '', x.donated ? 'Yes' : '',
       INV_COND[invCond(x)], Number(x.min) > 0 ? Number(x.min) : '', x.link || '', x.note || '', x.updatedAt ? new Date(x.updatedAt).toLocaleDateString('en-US') + (x.updatedBy ? ' (' + x.updatedBy + ')' : '') : '']);
   });
   rows.push([], ['', 'Total value', '', '', '', '', sum.toFixed(2)], ['', 'As of ' + new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })]);
@@ -233,6 +233,7 @@ async function invAct(a, el) {
     case 'invFold': { const f = invFolded(); f.has(d.k) ? f.delete(d.k) : f.add(d.k); pref('invFold', [...f].join(',')); render(); return true; }
     case 'invNew': invOpenEd(null); return true;
     case 'invEdit': { const x = invAll().find(y => y.id === d.id); if (x) invOpenEd(x); return true; }
+    case 'invDon': S.drafts['inv-don'] = !!el.checked; render(); return true;
     case 'invClose': if (S.invEd && !S.invEd.busy) { S.invEd = null; render(); } return true;
     case 'invSave': await invSave(); return true;
     case 'invDelete': {
@@ -281,6 +282,8 @@ document.addEventListener('change', e => {
   if (t.dataset.invQty) invSetQty(t.dataset.invQty, invNum(t.value));
   if (t.dataset.invCat) { const n = t.value.trim(), list = invCats().map(c => c.id === t.dataset.invCat ? { ...c, name: n || c.name } : c); invCatsSave(list); }
 });
+// "Other…" in For: its number box, left empty, goes back to the dropdown.
+document.addEventListener('focusout', e => { const t = e.target; if (t.dataset && t.dataset.invPerother && S.invEd && !t.value.trim() && !S.rendering) { S.drafts['inv-per'] = '1'; setTimeout(render, 0); } });
 document.addEventListener('keydown', e => {
   const t = e.target; if (e.key !== 'Enter' || !t.dataset) return;
   if (t.dataset.invQty || t.dataset.invCat) { e.preventDefault(); t.blur(); }
