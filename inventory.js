@@ -125,7 +125,7 @@ function invModal() {
       <div class="inv-row3"><label class="field inv-pricef">${don ? 'Value' : 'Price'}<span class="inv-dollar"><span aria-hidden="true">$</span><input id="inv-price" data-draft="inv-price" value="${dr('price')}" inputmode="decimal" autocomplete="off"></span></label>
         <label class="field inv-forf">For${per === 'other' ? inp('perother', '#', 'inputmode="numeric" data-inv-perother="1"')
           : `<select id="inv-per" data-draft="inv-per" data-inv-sel="per">${INV_PER.map(n => `<option value="${n}" ${per === String(n) ? 'selected' : ''}>${n}</option>`).join('')}<option value="other">Other…</option></select>`}</label>
-        <label class="inv-don-box">${circle(don, 'id="inv-don" data-act="invDon"')}<span>Donated</span></label></div>
+        <label class="inv-don-box"><input type="checkbox" class="inv-cb" id="inv-don" data-act="invDon" ${don ? 'checked' : ''}><span>Donated</span></label></div>
       <label class="inv-in-wrap"><span class="sr-only">Condition</span><select id="inv-cond" data-draft="inv-cond" aria-label="Condition">${Object.entries(INV_COND).map(([k, l]) =>
         `<option value="${k}" ${(S.drafts['inv-cond'] || 'good') === k ? 'selected' : ''}>Condition: ${l}</option>`).join('')}</select></label>
       ${inp('link', 'Link to reorder', 'type="url" inputmode="url" class="inv-in"')}

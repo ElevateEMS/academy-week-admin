@@ -4440,9 +4440,16 @@ button.ce-row.ce-syl:hover > span { text-decoration: underline; }
 .inv-in-wrap { display: block; }
 .inv-ed .field { margin: 0; }
 /* Category | On hand | Reorder at and Price | For: the same columns, every box with its label on top */
-.inv-row3 { display: grid; grid-template-columns: minmax(0, 1fr) 84px 96px; gap: 8px; align-items: end; }
+.inv-row3 { display: grid; grid-template-columns: minmax(0, 1fr) 84px 96px; gap: 8px; align-items: end; margin-top: -6px; } /* (4px above a labeled row, not 10) */
+.inv-row3 .field { gap: 2px; font-size: 12.5px; line-height: 1.2; }
 .inv-don-box { display: flex; align-items: center; gap: 7px; height: 40px; font-size: 14px; color: var(--ink); cursor: pointer; white-space: nowrap; }
-.inv-ed .inv-don-box input.circle { width: 18px; height: 18px; padding: 0; flex: none; }
+/* A square checkbox (yes / no), not the round to-do circle */
+.inv-ed input.inv-cb { -webkit-appearance: none; appearance: none; flex: none; width: 18px; height: 18px; padding: 0; margin: 0; border: 1.5px solid var(--line); border-radius: 5px;
+  background: var(--paper) center / 12px 12px no-repeat; cursor: pointer; transition: background-color .12s, border-color .12s; }
+.inv-ed input.inv-cb:hover { border-color: var(--taupe); }
+.inv-ed input.inv-cb:checked { background-color: var(--taupe-dark); border-color: var(--taupe-dark);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-4.9' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.inv-ed input.inv-cb:focus-visible { outline: 2px solid var(--taupe); outline-offset: 2px; }
 .inv-don { font-size: 12px; padding: 1px 7px; border-radius: 6px; background: var(--sage-soft); color: #4f6a4b; }
 .inv-dollar { position: relative; display: block; }
 .inv-dollar > span { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 14px; pointer-events: none; }
