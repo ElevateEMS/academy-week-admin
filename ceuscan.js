@@ -9,7 +9,9 @@
        DOWN to the nearest .25 (CEScanner takes .25 steps). Provider IDs: level letter + their VAOEMS number (B EMT, E Paramedic…)
        and F + the number for a VAOEMS Education Coordinator, both entered in one pass. Certs come from the Staff script (Staff page
        person window, or the Staff Portal's VAOEMS cert card).
-   Saved: cohorts/{key}.ceu = { course, file, subjects: [{ c, s }], at, days: { n: { hours, off: { name: true }, add: { name: [topics] },
+     Signing in: CEScanner starts by scanning the program's EC (Education Coordinator) F number. The PDF's page 1 names the
+       Coordinator (usually Nick, printed with his level letter, E201600733); the login uses the same digits with F.
+   Saved: cohorts/{key}.ceu = { course, file, subjects: [{ c, s }], at, coord: 'digits from the PDF', ec: 'digits picked here', days: { n: { hours, off: { name: true }, add: { name: [topics] },
      swap: { 'name|subject': subject } } }, ready: { at, by, providers } }
    meta/ceuMap = { map: { 'station topic': [subjects] }, alias: { 'typed name': 'Staff Directory name' } } (kept for every cohort). */
 const isCeuLine = t => /^scan instructor ceus?/i.test(String(t || '').trim());
@@ -83,6 +85,12 @@ function ceuPerson(typed) {
   const al = ((S.ceuMap && S.ceuMap.alias) || {})[ceuTopicKey(typed)];
   return people.find(p => sameStaff(p.name, typed)) || (al ? people.find(p => p.name === al) : null) || null;
 }
+// The EC who signs in to CEScanner: picked here, else the PDF's Coordinator, else Nick. Anyone with an EC (F) number can be picked.
+const ceuEcOpts = () => ceuPeople().filter(p => p.cert && p.cert.num && p.cert.ec);
+function ceuEc() {
+  const doc = ceuDoc(), num = doc.ec || doc.coord || CEU_OWNERS[1].cert.num, p = ceuEcOpts().find(x => x.cert.num === num);
+  return { num, name: p ? p.name : '', id: 'F' + num };
+}
 const ceuIds = p => { const c = p && p.cert; return c && c.num && c.level ? [c.level + c.num, ...(c.ec ? ['F' + c.num] : [])] : []; };
 
 // The whole plan: one entry per person with their days, subjects (which copy) and hours.
@@ -138,7 +146,12 @@ function ceuModal() {
 
   const pdfCard = `<section class="ceu-card"><h3><span class="ceu-n">1</span>VAOEMS course PDF</h3>
     ${doc.course ? `<p>Course <b>${esc(doc.course)}</b> · ${(doc.subjects || []).length} QR codes · ${subs.size} subjects <span class="muted small">(${esc(doc.file || '')})</span></p>` : '<p class="muted">The class’s Course Approval PDF from VAOEMS (the one with a QR code for each sub-topic).</p>'}
-    <label class="btn tiny ${doc.course ? '' : 'primary'}">${busy === 'pdf' ? 'Reading…' : doc.course ? 'Replace PDF' : '+ Upload PDF'}<input type="file" id="ceu-pdf" accept="application/pdf" hidden ${busy ? 'disabled' : ''}></label></section>`;
+    <label class="btn tiny ${doc.course ? '' : 'primary'}">${busy === 'pdf' ? 'Reading…' : doc.course ? 'Replace PDF' : '+ Upload PDF'}<input type="file" id="ceu-pdf" accept="application/pdf" hidden ${busy ? 'disabled' : ''}></label>
+    ${doc.course ? (() => { const ec = ceuEc(), opts = ceuEcOpts();
+      return `<p class="ceu-ec"><label>EC (scans in first) <select data-ceu-ec aria-label="EC who signs in to CEScanner">
+        ${opts.some(p => p.cert.num === ec.num) ? '' : `<option value="${esc(ec.num)}" selected>${esc(ec.id)} (from the PDF)</option>`}
+        ${opts.map(p => `<option value="${esc(p.cert.num)}" ${p.cert.num === ec.num ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
+        <span class="muted small">signs in with ${esc(ec.id)}</span></p>`; })() : ''}</section>`;
 
   const mapCard = `<section class="ceu-card"><h3><span class="ceu-n">2</span>Stations → VAOEMS subjects <span class="muted small">remembered for every class</span></h3>
     ${!topics.length ? '<p class="empty">No station instructors on Days 1–4 yet (Schedule page → Station Content).</p>' : !doc.course ? '<p class="muted">Upload the PDF first.</p>'
@@ -174,7 +187,7 @@ function ceuModal() {
     <p><b>${scan.length}</b> provider${scan.length === 1 ? '' : 's'} · <b>${scan.reduce((n, p) => n + p.days.length, 0)}</b> day entries · <b>${scans}</b> QR scans</p>
     ${issues.length ? `<ul class="ceu-issues">${issues.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
     ${r ? `<p class="muted small">Sent to Claude ${esc(monthDay(isoOf(new Date(r.at))))} by ${esc(r.by || '')}.</p>` : ''}
-    ${S.ceu.msg ? `<div class="ceu-msg"><div class="ceu-msg-head"><p class="small">Downloaded <b>${esc(S.ceu.msg.file)}</b>. Log in to CEScanner, then paste this in a new Claude chat:</p>
+    ${S.ceu.msg ? `<div class="ceu-msg"><div class="ceu-msg-head"><p class="small">Downloaded <b>${esc(S.ceu.msg.file)}</b>. Open CEScanner, then paste this in a new Claude chat:</p>
       <button class="copy-btn" data-act="ceuCopy" title="Copy the message" aria-label="Copy">${COPY_ICON}</button></div>
       <div class="ceu-msg-text">${esc(S.ceu.msg.text)}</div></div>` : ''}
   </section>`;
@@ -209,7 +222,7 @@ function ceuRow(p, day, n) {
 async function ceuReadPdf(file) {
   const lib = await loadPdfJs();
   const pdf = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
-  let course = '';
+  let course = '', coord = '';
   const subjects = [];
   for (let pn = 1; pn <= pdf.numPages; pn++) {
     const items = (await (await pdf.getPage(pn)).getTextContent()).items.filter(i => String(i.str).trim())
@@ -221,6 +234,8 @@ async function ceuReadPdf(file) {
       l.sort((a, b) => a.x - b.x);
       const ci = l.findIndex(i => /^course number$/i.test(i.s));
       if (!course && ci >= 0 && l[ci + 1] && /^\d{3,6}$/.test(l[ci + 1].s)) course = l[ci + 1].s;
+      const oi = l.findIndex(i => /^coordinator$/i.test(i.s)), om = oi >= 0 && l[oi + 1] && l[oi + 1].s.match(/^[A-Z]?(\d{9})$/);
+      if (!coord && om) coord = om[1];
       if (!/^\d{5}$/.test(l[0].s) || l[0].x > 90) {
         if (last && last.y - y < 30 && l.every(i => i.x > 150 && i.x < 380 && /[A-Za-z]/.test(i.s) && !/_{3}/.test(i.s))) { last.row.s = ceuNorm(last.row.s + ' ' + l.map(i => i.s).join(' ')); last.y = y; }
         else last = null;
@@ -232,15 +247,15 @@ async function ceuReadPdf(file) {
   }
   if (!course) throw new Error('Couldn’t find the Course Number on page 1. Is this the Course Approval PDF from VAOEMS?');
   if (!subjects.length) throw new Error('Couldn’t find the Sub-Topic List (the QR code rows) in that PDF.');
-  return { course, subjects };
+  return { course, subjects, coord };
 }
 async function ceuUpload(input) {
   const f = input.files[0]; input.value = '';
   if (!f || !S.cohortKey) return;
   S.ceu.busy = 'pdf'; render();
   try {
-    const { course, subjects } = await ceuReadPdf(f);
-    await Store.set('cohorts/' + S.cohortKey, { ceu: { course, subjects, file: f.name, at: Date.now() } });
+    const { course, subjects, coord } = await ceuReadPdf(f);
+    await Store.set('cohorts/' + S.cohortKey, { ceu: { course, subjects, file: f.name, at: Date.now(), coord: coord || null, ec: null } });
     toast(`Read ${subjects.length} QR codes for course ${course}.`);
   } catch (e) { toast(e.message); }
   S.ceu.busy = null; render();
@@ -250,7 +265,8 @@ async function ceuUpload(input) {
 function ceuReadyFile() {
   const doc = ceuDoc(), scan = ceuScanList(), plan = ceuPlan();
   return { what: 'VAOEMS CEU scans for CEScanner', cohort: cname(), cohortKey: S.cohortKey, courseNumber: doc.course, made: new Date().toISOString(), by: meName(),
-    howTo: 'For each provider: enter every one of their ids in the same pass (B/E + F), choose this course, then for each day pick its date, enter each subject QR and type hoursEach for each subject. QR text and ids are 10 characters; CEScanner only takes them typed at scanner speed (under 0.1 s apart) followed by Enter. Stop before uploading until Bella says so.',
+    login: (() => { const ec = ceuEc(); return { name: ec.name, id: ec.id }; })(),
+    howTo: 'First, at CEScanner\'s opening certification scan, enter login.id to sign in. Then for each provider: enter every one of their ids in the same pass (B/E + F), choose this course, then for each day pick its date, enter each subject QR and type hoursEach for each subject. QR text and ids are 10 characters; CEScanner only takes them typed at scanner speed (under 0.1 s apart) followed by Enter. Stop before uploading until Bella says so.',
     providers: scan,
     notScanned: plan.list.filter(p => !p.ids.length && p.days.some(d => !d.off)).map(p => ({ name: p.name, why: !p.person ? 'not on the Staff list' : p.person.cert && p.person.cert.none ? 'no cert number' : 'cert number not entered' })),
     shortages: plan.shortages };
@@ -261,7 +277,7 @@ async function ceuReady() {
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })); a.download = file;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   await Store.set('cohorts/' + S.cohortKey, { ceu: { ready: { at: Date.now(), by: meName(), providers: data.providers.length } } });
-  S.ceu.msg = { file, text: `Do the ${cname()} CEU scans in CEScanner. The list is in my Downloads folder: "${file}". I'm logged in to CEScanner.` };
+  S.ceu.msg = { file, text: `Do the ${cname()} CEU scans in CEScanner. The list is in my Downloads folder: "${file}". CEScanner is open and asking for the EC's cert.` };
   render();
 }
 let jsbLoading;
@@ -309,6 +325,7 @@ document.addEventListener('change', e => {
   if (t.id === 'ceu-pdf' && t.files && t.files[0]) { ceuUpload(t); return; }
   if (d.ceuMap != null && t.value) { const cur = ceuTopicSubs(d.ceuMap); if (!cur.includes(t.value)) ceuSaveMap({ map: { [d.ceuMap]: [...cur, t.value] } }); return; }
   if (d.ceuHours != null) { const h = q4(parseFloat(t.value)); if (h > 0 && h <= 24) ceuSaveDay(d.ceuHours, { hours: h }); else render(); return; }
+  if (d.ceuEc != null && t.value) { Store.set('cohorts/' + S.cohortKey, { ceu: { ec: t.value } }).catch(e => toast('Couldn’t save: ' + e.message)); return; }
   if (d.ceuAlias != null && t.value) { ceuSaveMap({ alias: { [ceuTopicKey(d.ceuAlias)]: t.value } }); return; }
   if (d.ceuSwap != null && t.value) { ceuSaveDay(d.ceuSwap, { swap: { [d.name + '|' + d.s]: t.value } }); return; }
   if (d.ceuAddname != null) { S.ceu.addFor = t.value ? { n: Number(d.ceuAddname), name: t.value } : null; render(); return; }
