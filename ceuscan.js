@@ -174,8 +174,9 @@ function ceuModal() {
     <p><b>${scan.length}</b> provider${scan.length === 1 ? '' : 's'} · <b>${scan.reduce((n, p) => n + p.days.length, 0)}</b> day entries · <b>${scans}</b> QR scans</p>
     ${issues.length ? `<ul class="ceu-issues">${issues.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
     ${r ? `<p class="muted small">Sent to Claude ${esc(monthDay(isoOf(new Date(r.at))))} by ${esc(r.by || '')}.</p>` : ''}
-    ${S.ceu.msg ? `<div class="ceu-msg"><p class="small">Downloaded <b>${esc(S.ceu.msg.file)}</b>. Log in to CEScanner, then paste this in a new Claude chat:</p>
-      <div class="ceu-msg-text">${esc(S.ceu.msg.text)}</div><button class="btn tiny" data-act="ceuCopy">Copy</button></div>` : ''}
+    ${S.ceu.msg ? `<div class="ceu-msg"><div class="ceu-msg-head"><p class="small">Downloaded <b>${esc(S.ceu.msg.file)}</b>. Log in to CEScanner, then paste this in a new Claude chat:</p>
+      <button class="copy-btn" data-act="ceuCopy" title="Copy the message" aria-label="Copy">${COPY_ICON}</button></div>
+      <div class="ceu-msg-text">${esc(S.ceu.msg.text)}</div></div>` : ''}
   </section>`;
 
   return `<div class="overlay" data-act="ceuClose"><div class="modal ceu-modal" data-stop>
