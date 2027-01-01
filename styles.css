@@ -4543,3 +4543,9 @@ button.ce-row.ce-syl:hover > span { text-decoration: underline; }
 .inv-sortable .inv-row { -webkit-touch-callout: none; }
 .inv-sorting, .inv-sorting * { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 .inv-row.inv-dragging { position: relative; z-index: 2; background: var(--paper); box-shadow: 0 6px 18px rgba(0,0,0,.14); border-radius: 10px; margin: 0 -10px; padding-left: 10px; padding-right: 10px; border-bottom-color: transparent; }
+
+/* In the Student Portal now (Dec 31): the light by the cohort name, and "Active since" on a student's Logs page */
+.live-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #cfc7c0; margin: 0 4px; flex: none; cursor: default; }
+.live-dot.on { background: #3fae5a; box-shadow: 0 0 0 3px rgba(63, 174, 90, .22); }
+.lg-live { display: flex; align-items: center; gap: 4px; margin: 0 0 10px; font-size: 13px; font-weight: 600; color: #2f7d44; }
+.lg-live .live-dot { margin-left: 0; }

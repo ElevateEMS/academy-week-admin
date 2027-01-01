@@ -208,6 +208,7 @@ const Sheets = (() => {
     reviewSignups: key => call('reviewSignups', { cohort: key }), // { rows: [{ row, name, email, dates: [iso], question, questionAt, shot, reviewed }] } (2027: questions: [{ date, question, shot, at, reviewed, row }] instead)
     setReviewReviewed: (key, row, email, on) => call('setReviewReviewed', { cohort: key, row, email, on }), // { reviewed }
     setReviewDemo: (key, email, name, date) => call('setReviewDemo', { cohort: key, email, name, date }), // their Patient Assessment Demonstration date (yyyy-MM-dd, '' = clear) → { demo }
+    portalActive: key => call('portalActive', { cohort: key }), // { active: [{ name, email, since }] } (in the Student Portal now: Code.gs portalActive_)
     studentLogs: (key, q) => call('studentLogs', { cohort: key, q: q || '' }), // { assign: [{ at, name, email, what, status, link, note }], logins: [{ at, name, email, ended, mins }], activity } newest first (q: a name / email: every matching row, no cap)
     submissionFolder: (key, student, email) => call('submissionFolder', { cohort: key, name: student.name, email }), // { url } ('' = none yet)
     changeStudent: (key, student, ch) => call('changeStudent', { cohort: key, name: student.name, newName: ch.name, newEmail: ch.email }), // { name, email, warnings }
@@ -449,6 +450,7 @@ function sampleSheets() {
     },
     async setReviewReviewed(key, row, email, on) { console.log('Sample mode: Reviewed', on, 'for row', row); return wait({ reviewed: on }); },
     async setReviewDemo(key, email, name, date) { console.log('Sample mode: demonstration date', date || '(cleared)', 'for', email); return wait({ demo: date || '' }); },
+    async portalActive(key) { const x = ((S.sheet && S.sheet.students) || [])[0]; return wait({ active: x ? [{ name: x.name, email: (x.email || '').toLowerCase(), since: Date.now() - 18 * 60000 }] : [] }); }, // (sample: one pretend student on)
     async studentLogs(key, q) { // sample: a few uploads and sign-ins for the pretend students (q: just the matching ones)
       const st = ((S.sheet && S.sheet.students) || []).slice(0, 8), now = Date.now(), h = 36e5, what = ['First Class Paperwork', 'CPR Card', 'HIPAA Training', 'Review Session Sign-Up', 'Orientation Roster'];
       const assign = [], logins = [], activity = [];

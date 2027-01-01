@@ -1005,7 +1005,7 @@ function cohortNav() {
     : `<span class="cohort-step off" aria-hidden="true">${dir === 'Previous' ? '‹' : '›'}</span>`;
   return `<div class="cohort-nav ${here ? 'here' : ''}">${step(prev, 'Previous')}
     ${here ? `<span class="cohort-name static">${esc(cname())}</span>`
-      : `<button class="cohort-name" data-act="cohortOpenHere">${esc(cname())}</button>`}${step(next, 'Next')}</div>`;
+      : `<button class="cohort-name" data-act="cohortOpenHere">${esc(cname())}</button>`}${actLight()}${step(next, 'Next')}</div>`;
 }
 
 function shell() {
@@ -2078,6 +2078,33 @@ function logsLoad(force) {
 // this visit (S.logsWho); ↻ in Logs reads them again. Until it's in, the class rows stand in.
 const logsMine = s => { const e = String(s.email || '').trim().toLowerCase(), n = String(s.name || '').trim().toLowerCase();
   return x => (e && String(x.email).toLowerCase() === e) || String(x.name).toLowerCase() === n; };
+// Who's in the Student Portal now (Dec 31): one light by the cohort name (names on hover) and "Active since" on a
+// student's Logs page. From the portal's 5-minute check-ins (Code.gs portalActive_), so it can trail by a few minutes.
+// Read when needed, at most every ~2 minutes, and again every 2 minutes while the app is on screen.
+function actNow() {
+  const k = S.cohortKey;
+  if (!k) return null;
+  S.actAll = S.actAll || {};
+  const A = S.actAll[k] = S.actAll[k] || { list: null, at: 0, loading: false };
+  if (!A.loading && Date.now() - A.at > 110000) {
+    A.loading = true;
+    Sheets.portalActive(k).then(o => {
+      const before = JSON.stringify(A.list);
+      Object.assign(A, { list: o.active || [], at: Date.now(), loading: false });
+      if (S.cohortKey === k && JSON.stringify(A.list) !== before) render();
+    }).catch(() => Object.assign(A, { at: Date.now(), loading: false })); // (quietly tries again next time)
+  }
+  return A.list;
+}
+setInterval(() => { if (document.visibilityState === 'visible' && S.cohortKey) actNow(); }, 120000);
+const actOf = s => (actNow() || []).find(logsMine(s)) || null;
+const actTime = ms => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+function actLight() {
+  const list = actNow();
+  if (!list) return '';
+  const tip = list.length ? `${list.length} in the Student Portal now: ${list.map(x => x.name || x.email).join(' · ')}` : 'No one in the Student Portal right now';
+  return `<span class="live-dot ${list.length ? 'on' : ''}" title="${esc(tip)}" aria-label="${esc(tip)}" role="img"></span>`;
+}
 function logsWhoLoad(s, force) {
   const key = S.cohortKey, box = S.logsWho || (S.logsWho = {}), k = key + '|' + s.sid;
   if (!key || (!force && box[k] && (box[k].assign || box[k].loading))) return box[k];
@@ -2230,7 +2257,8 @@ function logsStudent(s) {
       <div class="lg-filters lg-sp-f">${logsTypeSel(t, 'logsSpType')}</div>
       ${list.length ? logsActRows(list, false) : `<p class="muted small">${act.length ? 'Nothing of that type.' : 'No activity yet (it’s recorded from Dec 20, 2026 on).'}</p>`}`;
   }
-  return `<section class="sp-card sp-wide lgs"><div class="seg lg-tabs lg-sec">${btn('up', 'Uploads &amp; attestations', a.length)}${btn('act', 'Activity', act.length)}${btn('lc', 'Lectures', svOn ? lcDone + '/' + LECTURE_VIDEOS.length : '–')}${btn('sv', 'Skills videos', svOn ? svDone + '/' + SKILL_VIDEOS.length : '–')}${btn('in', 'Sign-ins', l.length)}</div>${body}
+  const on = actOf(s);
+  return `<section class="sp-card sp-wide lgs">${on ? `<p class="lg-live"><span class="live-dot on" aria-hidden="true"></span>Active since ${esc(actTime(on.since))}</p>` : ''}<div class="seg lg-tabs lg-sec">${btn('up', 'Uploads &amp; attestations', a.length)}${btn('act', 'Activity', act.length)}${btn('lc', 'Lectures', svOn ? lcDone + '/' + LECTURE_VIDEOS.length : '–')}${btn('sv', 'Skills videos', svOn ? svDone + '/' + SKILL_VIDEOS.length : '–')}${btn('in', 'Sign-ins', l.length)}</div>${body}
     <p class="muted small lg-foot">Every class’s logs, with search and dates: the Logs button on the roster.</p></section>`;
 }
 function discWatchReplies(id) {
