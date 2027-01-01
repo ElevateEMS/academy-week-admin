@@ -4549,3 +4549,41 @@ button.ce-row.ce-syl:hover > span { text-decoration: underline; }
 .live-dot.on { background: #3fae5a; box-shadow: 0 0 0 3px rgba(63, 174, 90, .22); }
 .lg-live { display: flex; align-items: center; gap: 4px; margin: 0 0 10px; font-size: 13px; font-weight: 600; color: #2f7d44; }
 .lg-live .live-dot { margin-left: 0; }
+
+/* Staff person window: VAOEMS cert (Jan 2027) */
+.se-cert { margin: 4px 0 8px; }
+.se-cert-row { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; margin-top: 4px; }
+.se-cert .check-line { margin: 2px 0; }
+
+/* CEU Scans window (Finalize → Scan instructor CEUs; ceuscan.js) */
+.modal.ceu-modal { width: min(980px, 100%); }
+.ceu-card { border: 1px solid var(--line); border-radius: 8px; background: var(--paper); padding: 12px 14px; margin-bottom: 12px; }
+.ceu-card h3 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 8px; font-size: 15px; }
+.ceu-card p { margin: 4px 0 8px; }
+.ceu-n { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--blush-soft); color: var(--taupe-dark); font-size: 12px; font-weight: 600; flex: none; }
+.ceu-map { list-style: none; margin: 0; padding: 0; }
+.ceu-map li { display: grid; grid-template-columns: minmax(140px, 220px) 1fr; gap: 10px; align-items: start; padding: 7px 0; border-top: 1px solid var(--line-soft); }
+.ceu-map li:first-child { border-top: 0; }
+.ceu-map li.need > b { color: var(--rose); }
+.ceu-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ceu-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; background: var(--sage-soft); color: #4f6a4b; border-radius: 6px; padding: 2px 4px 2px 8px; }
+.ceu-chip.gone { background: var(--rose-soft); color: #8d4f48; }
+.ceu-chip .x { font-size: 14px; line-height: 1; padding: 0 3px; }
+.ceu-add, .ceu-addp select, .ceu-subs select, .ceu-ids select { font-size: 12px; max-width: 280px; }
+.ceu-hours { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; font-size: 13px; margin-left: auto; }
+.ceu-hours input { width: 70px; }
+.ceu-people { list-style: none; margin: 0; padding: 0; }
+.ceu-people > li { display: grid; grid-template-columns: minmax(150px, 200px) minmax(170px, 230px) 1fr; gap: 10px; align-items: start; padding: 8px 0; border-top: 1px solid var(--line-soft); }
+.ceu-people > li.off { opacity: .5; }
+.ceu-who { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.ceu-ids { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--taupe-dark); }
+.ceu-ids .ceu-warn, .ceu-ids select, .ceu-ids .link { font-family: inherit; }
+.ceu-subs { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.ceu-subs li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 1px 0; }
+.ceu-h { margin-left: auto; font-weight: 600; white-space: nowrap; }
+.ceu-warn { font-size: 12px; color: var(--rose); }
+.ceu-addp { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.ceu-issues { margin: 6px 0; padding-left: 18px; font-size: 13px; color: #8d4f48; }
+.ceu-msg { margin-top: 10px; background: var(--honey-soft); border-radius: 8px; padding: 10px 12px; }
+.ceu-msg-text { font-family: ui-monospace, Menlo, monospace; font-size: 12px; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin: 6px 0; user-select: all; }
+@media (max-width: 700px) { .ceu-people > li, .ceu-map li { grid-template-columns: 1fr; gap: 4px; } .ceu-hours { margin-left: 0; } }

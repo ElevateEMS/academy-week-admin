@@ -265,6 +265,12 @@ function staffEdModal() {
       <div class="se-em"><span class="muted small">Emergency contact</span>
         <div class="se-em-row">${f('emName', 'Name')}${f('emPhone', 'Phone', 'tel')}${f('emRel', 'Relationship')}</div></div>
       ${f('notes', 'Notes')}
+      <div class="se-cert"><span class="muted small">VAOEMS cert <em>(for CEU scans; staff can add theirs in the Staff Portal)</em></span>
+        ${S.drafts['se-certNone'] ? '' : `<div class="se-cert-row"><label class="field">Level<select id="se-certLevel" data-draft="se-certLevel"><option value="">—</option>${[['A', 'EMR'], ['B', 'EMT'], ['C', 'AEMT'], ['E', 'Paramedic']]
+          .map(([k, l]) => `<option value="${k}" ${S.drafts['se-certLevel'] === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          ${f('certNum', 'Number (9 digits)', 'text', 'Ex. 201600639')}</div>
+        <label class="check-line"><input type="checkbox" data-act="staffEdCertEc" ${S.drafts['se-certEc'] ? 'checked' : ''}> <span>VAOEMS Education Coordinator (EC)</span></label>`}
+        <label class="check-line"><input type="checkbox" data-act="staffEdCertNone" ${S.drafts['se-certNone'] ? 'checked' : ''}> <span>No cert number</span></label></div>
       ${f('evalName', 'Name on the Instructor &amp; Course Feedback forms', 'text', 'First name, nickname, rank, etc.')}
       <p class="muted small se-hint">Leave it blank to use their first name.</p>
       ${e.orig ? '<hr class="se-sep">' : ''}
@@ -773,6 +779,7 @@ async function staffAct(a, el = {}) {
       S.drafts['se-evalName'] = (S.evalNames || {})[fbKey(base.name)] || '';
       S.drafts['se-also'] = staffAlso(base.name);
       { const z = staffSize(base.name); S.drafts['se-shirt'] = z.shirt || ''; S.drafts['se-zip'] = z.zip || ''; S.drafts['se-zipOn'] = !!z.zipOn; }
+      { const c = (p && p.cert) || {}; S.drafts['se-certLevel'] = c.level || ''; S.drafts['se-certNum'] = c.num || ''; S.drafts['se-certEc'] = !!c.ec; S.drafts['se-certNone'] = !!c.none; }
       const w9 = (p && p.w9) || {};
       S.staffEd = { orig: p ? p.name : '', account: p ? p.account : false, inactive: !!(p && p.inactive), busy: false, err: '',
         w9On: !!w9.on, w9Date: w9.date || '', w9Paper: !!(w9.on && w9.paper), w9PaperWas: !!(w9.on && w9.paper) };
@@ -782,6 +789,8 @@ async function staffAct(a, el = {}) {
     case 'staffEdInactive': S.staffEd.inactive = !S.staffEd.inactive; render(); return true;
     case 'staffEdZip': S.drafts['se-zipOn'] = !S.drafts['se-zipOn']; render(); return true;
     case 'staffEdW9Paper': S.staffEd.w9Paper = !S.staffEd.w9Paper; render(); return true;
+    case 'staffEdCertEc': S.drafts['se-certEc'] = !S.drafts['se-certEc']; render(); return true;
+    case 'staffEdCertNone': S.drafts['se-certNone'] = !S.drafts['se-certNone']; render(); return true;
     case 'staffAway': S.staffShowAway = !S.staffShowAway; render(); return true;
     case 'staffEdClose': if (S.staffEd && !S.staffEd.busy) { S.staffEd = null; render(); } return true;
     case 'staffEdHourly': { // (their Pay window for the next Academy Week, open to the hourly setup if there's none yet)
@@ -796,12 +805,18 @@ async function staffAct(a, el = {}) {
     case 'staffEdSave': {
       const e = S.staffEd, g = k => String(S.drafts['se-' + k] || '').trim();
       if (!g('name')) { e.err = 'Type their name.'; render(); return true; }
+      // VAOEMS cert: sent only when it changed (blank = not answered yet, so the Staff Portal asks them again).
+      const cWas = ((S.staffAll && S.staffAll.people.find(x => x.name === e.orig)) || {}).cert || null;
+      const cNum = g('certNum').replace(/^[A-Za-z]/, '').replace(/\D/g, ''), cNew = S.drafts['se-certNone'] ? { none: true }
+        : cNum || g('certLevel') ? { num: cNum, level: g('certLevel'), ec: !!S.drafts['se-certEc'] } : null;
+      const certSame = !cNew ? !cWas : cNew.none ? !!(cWas && cWas.none) : !!(cWas && cWas.num === cNew.num && cWas.level === cNew.level && !!cWas.ec === cNew.ec);
+      if (cNew && !cNew.none && (!/^\d{9}$/.test(cNew.num) || !cNew.level)) { e.err = 'VAOEMS cert: pick the level and type the 9-digit number (no letter).'; render(); return true; }
       if (e.orig && g('name') !== e.orig && !confirm(`Change the name from ${e.orig} to ${g('name')}? Their rows on the Payroll tab change too.`)) return true;
       e.busy = true; e.err = ''; render();
       try {
         S.staffAll = await StaffApi.call('adminSavePerson', { orig: e.orig, name: g('name'), role: g('role'), phone: g('phone'), email: g('email'), notes: g('notes'),
           emergency: { name: g('emName'), phone: g('emPhone'), relation: g('emRel') }, inactive: !!e.inactive,
-          ...(e.w9Paper !== e.w9PaperWas ? { w9Paper: e.w9Paper } : {}) });
+          ...(e.w9Paper !== e.w9PaperWas ? { w9Paper: e.w9Paper } : {}), ...(certSame ? {} : { cert: cNew || { clear: true } }) });
         // Name on forms (the Student Feedback form): kept in the app's database by their name, blank = first name.
         const en = g('evalName'), was = (S.evalNames || {})[fbKey(e.orig || g('name'))] || '';
         if (en !== was || (e.orig && e.orig !== g('name'))) {

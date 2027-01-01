@@ -1098,6 +1098,7 @@ function shell() {
   ${S.dropAsk ? dropModal() : ''}
   ${S.removeAsk ? removeModal() : ''}
   ${S.mciAsk ? mciModal() : ''}
+  ${S.ceu ? ceuModal() : ''}
   ${S.renameAsk ? renameModal() : ''}
   ${S.guardianAsk ? guardianModal() : ''}
   ${S.pwr ? pwrModal() : ''}
@@ -3595,6 +3596,8 @@ function finalLineBtn(x) {
   if (isExportLine(x.text)) return exportBtn('tiny');
   if (isFlipLine(x.text)) return cohortFormer() || !S.cohortKey ? '' : statusBtn(S.cohortKey, 'Former');
   if (isRemoveLine(x.text)) return S.cohortKey && !isTestCohort(S.cohortKey) && !(S.cohortDoc || {}).removedAt ? `<button class="btn tiny remove-btn" data-act="removeAsk">Remove from app</button>` : '';
+  if (isCeuLine(x.text)) { const r = ((S.cohortDoc || {}).ceu || {}).ready;
+    return S.cohortKey ? `${r ? `<span class="mci-made">Sent to Claude ${esc(monthDay(isoOf(new Date(r.at))))}</span>` : ''}<button class="btn tiny" data-act="ceuOpen" title="Who gets CEU hours for what they taught, and the list for CEScanner">Open</button>` : ''; }
   if (isMciLine(x.text)) { const dr = ((S.cohortDoc || {}).mci || {}).draft;
     return S.cohortKey ? `${dr ? `<span class="mci-made">Draft made ${esc(monthDay(dr.at))}</span>` : ''}<button class="btn tiny mci-btn" data-act="mciOpen" title="Email the MCI rosters to VDH (a Gmail draft with the file attached)">${MAIL}Email</button>` : ''; }
   return '';
@@ -6407,6 +6410,7 @@ document.addEventListener('keydown', e => {
     else if (S.datePick) S.datePick = null;
     else if (S.dueEd) { S.dueEd = null; delete S.drafts['due-date']; }
     else if (emailEscape()) { /* closed an email pop-up */ }
+    else if (S.ceu) { if (!S.ceu.busy) S.ceu = null; } // (the CEU Scans window)
     else if (staffEscape()) { /* closed the Pay window or the staff person window */ }
     else if (adminEscape()) { /* closed an Admin page pop-up */ }
     else if (invEscape()) { /* closed the Inventory item window */ }
@@ -7390,7 +7394,7 @@ async function act(a, el = {}, e) {
         break;
       }
       default:
-        if (!(await scenAct(a, el, e)) && !(await emailAct(a, el, e)) && !(await adminAct(a, el, e)) && !(await tbAct(a, el)) && !(await staffAct(a, el)) && !(await twAct(a, el)) && !(await packetAct(a, el)) && !(await certAct(a, el)) && !(await paperAct(a, el)) && !(await bpAct(a, el)) && !(await shipAct(a, el)) && !(await dueAct(a, el)) && !(await rosterAct(a, el)) && !(await hpAct(a, el)) && !(await invAct(a, el))) console.warn('Unknown action', a);
+        if (!(await scenAct(a, el, e)) && !(await emailAct(a, el, e)) && !(await adminAct(a, el, e)) && !(await tbAct(a, el)) && !(await staffAct(a, el)) && !(await ceuAct(a, el)) && !(await twAct(a, el)) && !(await packetAct(a, el)) && !(await certAct(a, el)) && !(await paperAct(a, el)) && !(await bpAct(a, el)) && !(await shipAct(a, el)) && !(await dueAct(a, el)) && !(await rosterAct(a, el)) && !(await hpAct(a, el)) && !(await invAct(a, el))) console.warn('Unknown action', a);
         break;
       case 'resetLayout':
         await Store.set('meta/settings', { layout: null, prepLayout: null, finalLayout: null, courseLayout: null, courseDoneLayout: null });
