@@ -4554,6 +4554,7 @@ button.ce-row.ce-syl:hover > span { text-decoration: underline; }
 .se-cert { margin: 4px 0 8px; }
 .se-cert-row { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; margin-top: 4px; }
 .se-cert .check-line { margin: 2px 0; }
+.se-cert-checks { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 2px; }
 
 /* CEU Scans window (Finalize → Scan instructor CEUs; ceuscan.js) */
 .modal.ceu-modal { width: min(980px, 100%); }
@@ -4569,6 +4570,11 @@ button.ce-row.ce-syl:hover > span { text-decoration: underline; }
 .ceu-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; background: var(--sage-soft); color: #4f6a4b; border-radius: 6px; padding: 2px 4px 2px 8px; }
 .ceu-chip.gone { background: var(--rose-soft); color: #8d4f48; }
 .ceu-chip .x { font-size: 14px; line-height: 1; padding: 0 3px; }
+.ceu-pdf-line { display: flex; align-items: center; gap: 10px; }
+.ceu-pdf-line p { flex: 1; margin: 0; }
+.ceu-pdf-line .btn { flex: none; }
+.ceu-add { width: 96px; }
+.ceu-map li.need .ceu-add { width: 124px; }
 .ceu-add, .ceu-addp select, .ceu-subs select, .ceu-ids select { font-size: 12px; max-width: 280px; }
 .ceu-hours { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; font-size: 13px; margin-left: auto; }
 .ceu-hours input { width: 70px; }

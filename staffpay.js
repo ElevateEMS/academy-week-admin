@@ -246,6 +246,9 @@ function showStaffQr() {
 }
 
 /* ---------- Add / edit a person ---------- */
+// CEUs (Jan 2027): Non-provider / EMT / Paramedic/Nurse (older certs have a level letter instead), plus EC precepting and EC.
+const CEU_TYPES = { none: 'Non-provider', emt: 'EMT', para: 'Paramedic/Nurse' };
+const ceuType = c => (c && (c.type || ({ B: 'emt', A: 'para', C: 'para', E: 'para' })[c.level])) || '';
 function staffEdModal() {
   const e = S.staffEd, v = k => esc(S.drafts['se-' + k] ?? ''), wk = nextWeek(S.staffAll);
   const f = (k, label, type = 'text', ph = '') => `<label class="field">${label}<input id="se-${k}" type="${type}" data-draft="se-${k}" value="${v(k)}" placeholder="${ph}" autocomplete="off"></label>`;
@@ -265,12 +268,12 @@ function staffEdModal() {
       <div class="se-em"><span class="muted small">Emergency contact</span>
         <div class="se-em-row">${f('emName', 'Name')}${f('emPhone', 'Phone', 'tel')}${f('emRel', 'Relationship')}</div></div>
       ${f('notes', 'Notes')}
-      <div class="se-cert"><span class="muted small">VAOEMS cert <em>(for CEU scans; staff can add theirs in the Staff Portal)</em></span>
-        ${S.drafts['se-certNone'] ? '' : `<div class="se-cert-row"><label class="field">Level<select id="se-certLevel" data-draft="se-certLevel"><option value="">—</option>${[['A', 'EMR'], ['B', 'EMT'], ['C', 'AEMT'], ['E', 'Paramedic']]
-          .map(([k, l]) => `<option value="${k}" ${S.drafts['se-certLevel'] === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-          ${f('certNum', 'Number (9 digits)', 'text', 'Ex. 201600639')}</div>
-        <label class="check-line"><input type="checkbox" data-act="staffEdCertEc" ${S.drafts['se-certEc'] ? 'checked' : ''}> <span>VAOEMS Education Coordinator (EC)</span></label>`}
-        <label class="check-line"><input type="checkbox" data-act="staffEdCertNone" ${S.drafts['se-certNone'] ? 'checked' : ''}> <span>No cert number</span></label></div>
+      <div class="se-cert"><span class="muted small">CEUs <em>(optional; only EMT and EC hours can be scanned, and the Staff Portal asks just those people for their number)</em></span>
+        <div class="se-cert-row"><label class="field">Type<select id="se-certType" data-draft="se-certType"><option value="">Not set</option>${Object.entries(CEU_TYPES)
+          .map(([k, l]) => `<option value="${k}" ${S.drafts['se-certType'] === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          ${f('certNum', 'VAOEMS cert number (9 digits)', 'text', 'Ex. 201600639')}</div>
+        <div class="se-cert-checks"><label class="check-line"><input type="checkbox" data-act="staffEdCertPre" ${S.drafts['se-certPre'] ? 'checked' : ''}> <span>EC precepting</span></label>
+        <label class="check-line"><input type="checkbox" data-act="staffEdCertEc" ${S.drafts['se-certEc'] ? 'checked' : ''}> <span>EC</span></label></div></div>
       ${f('evalName', 'Name on the Instructor &amp; Course Feedback forms', 'text', 'First name, nickname, rank, etc.')}
       <p class="muted small se-hint">Leave it blank to use their first name.</p>
       ${e.orig ? '<hr class="se-sep">' : ''}
@@ -779,7 +782,7 @@ async function staffAct(a, el = {}) {
       S.drafts['se-evalName'] = (S.evalNames || {})[fbKey(base.name)] || '';
       S.drafts['se-also'] = staffAlso(base.name);
       { const z = staffSize(base.name); S.drafts['se-shirt'] = z.shirt || ''; S.drafts['se-zip'] = z.zip || ''; S.drafts['se-zipOn'] = !!z.zipOn; }
-      { const c = (p && p.cert) || {}; S.drafts['se-certLevel'] = c.level || ''; S.drafts['se-certNum'] = c.num || ''; S.drafts['se-certEc'] = !!c.ec; S.drafts['se-certNone'] = !!c.none; }
+      { const c = (p && p.cert) || {}; S.drafts['se-certType'] = ceuType(c); S.drafts['se-certNum'] = c.num || ''; S.drafts['se-certPre'] = !!c.pre; S.drafts['se-certEc'] = !!c.ec; }
       const w9 = (p && p.w9) || {};
       S.staffEd = { orig: p ? p.name : '', account: p ? p.account : false, inactive: !!(p && p.inactive), busy: false, err: '',
         w9On: !!w9.on, w9Date: w9.date || '', w9Paper: !!(w9.on && w9.paper), w9PaperWas: !!(w9.on && w9.paper) };
@@ -790,7 +793,7 @@ async function staffAct(a, el = {}) {
     case 'staffEdZip': S.drafts['se-zipOn'] = !S.drafts['se-zipOn']; render(); return true;
     case 'staffEdW9Paper': S.staffEd.w9Paper = !S.staffEd.w9Paper; render(); return true;
     case 'staffEdCertEc': S.drafts['se-certEc'] = !S.drafts['se-certEc']; render(); return true;
-    case 'staffEdCertNone': S.drafts['se-certNone'] = !S.drafts['se-certNone']; render(); return true;
+    case 'staffEdCertPre': S.drafts['se-certPre'] = !S.drafts['se-certPre']; render(); return true;
     case 'staffAway': S.staffShowAway = !S.staffShowAway; render(); return true;
     case 'staffEdClose': if (S.staffEd && !S.staffEd.busy) { S.staffEd = null; render(); } return true;
     case 'staffEdHourly': { // (their Pay window for the next Academy Week, open to the hourly setup if there's none yet)
@@ -805,12 +808,12 @@ async function staffAct(a, el = {}) {
     case 'staffEdSave': {
       const e = S.staffEd, g = k => String(S.drafts['se-' + k] || '').trim();
       if (!g('name')) { e.err = 'Type their name.'; render(); return true; }
-      // VAOEMS cert: sent only when it changed (blank = not answered yet, so the Staff Portal asks them again).
-      const cWas = ((S.staffAll && S.staffAll.people.find(x => x.name === e.orig)) || {}).cert || null;
-      const cNum = g('certNum').replace(/^[A-Za-z]/, '').replace(/\D/g, ''), cNew = S.drafts['se-certNone'] ? { none: true }
-        : cNum || g('certLevel') ? { num: cNum, level: g('certLevel'), ec: !!S.drafts['se-certEc'] } : null;
-      const certSame = !cNew ? !cWas : cNew.none ? !!(cWas && cWas.none) : !!(cWas && cWas.num === cNew.num && cWas.level === cNew.level && !!cWas.ec === cNew.ec);
-      if (cNew && !cNew.none && (!/^\d{9}$/.test(cNew.num) || !cNew.level)) { e.err = 'VAOEMS cert: pick the level and type the 9-digit number (no letter).'; render(); return true; }
+      // CEUs: sent only when it changed (all blank = cleared).
+      const cWas = ((S.staffAll && S.staffAll.people.find(x => x.name === e.orig)) || {}).cert || null, w = cWas || {};
+      const cNum = g('certNum').replace(/^[A-Za-z]/, '').replace(/\D/g, ''), cType = g('certType'), cPre = !!S.drafts['se-certPre'], cEc = !!S.drafts['se-certEc'];
+      const cNew = cType || cNum || cPre || cEc ? { type: cType, num: cNum, pre: cPre, ec: cEc } : null;
+      const certSame = !cNew ? !cWas || (!ceuType(w) && !w.num && !w.pre && !w.ec) : ceuType(w) === cType && (w.num || '') === cNum && !!w.pre === cPre && !!w.ec === cEc;
+      if (cNum && !/^\d{9}$/.test(cNum)) { e.err = 'VAOEMS cert number: 9 digits (no letter in front).'; render(); return true; }
       if (e.orig && g('name') !== e.orig && !confirm(`Change the name from ${e.orig} to ${g('name')}? Their rows on the Payroll tab change too.`)) return true;
       e.busy = true; e.err = ''; render();
       try {

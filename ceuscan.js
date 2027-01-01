@@ -6,9 +6,10 @@
      Who taught what: each day's Station Content instructors (Schedule page), Days 1–4. No hours for the psychomotor exam (Day 5).
      Rules (VAOEMS): each copy of a subject's QR goes to ONE person per day (it resets the next day); a person's hours for the day
        (the schedule's first start to last end, 0800–1700 = 9) are split evenly across the subjects they taught that day, rounded
-       DOWN to the nearest .25 (CEScanner takes .25 steps). Provider IDs: level letter + their VAOEMS number (B EMT, E Paramedic…)
-       and F + the number for a VAOEMS Education Coordinator, both entered in one pass. Certs come from the Staff script (Staff page
-       person window, or the Staff Portal's VAOEMS cert card).
+       DOWN to the nearest .25 (CEScanner takes .25 steps). Only EMT (B + their VAOEMS number) and EC or EC precepting (F + the
+       number) hours can be scanned, both entered in one pass; never Paramedic, Nurse, AEMT or EMR. People marked Non-provider, or
+       Paramedic/Nurse with no EC box, aren't listed at all. CEU types come from the Staff page's person window (the number can
+       also come from the Staff Portal's VAOEMS cert card).
      Signing in: CEScanner starts by scanning the program's EC (Education Coordinator) F number. The PDF's page 1 names the
        Coordinator (usually Nick, printed with his level letter, E201600733); the login uses the same digits with F.
    Saved: cohorts/{key}.ceu = { course, file, subjects: [{ c, s }], at, coord: 'digits from the PDF', ec: 'digits picked here', days: { n: { hours, off: { name: true }, add: { name: [topics] },
@@ -76,8 +77,8 @@ function ceuTaught(n) {
 }
 // Bella and Nick aren't on the Staff Directory (they're not paid through it), so their certs live here (checked on VAOEMS's
 // provider search Jan 1 2027; both are VAOEMS Education Coordinators).
-const CEU_OWNERS = [{ name: 'Bella Brown', cert: { num: '201600639', level: 'B', ec: true }, owner: true },
-  { name: 'Nick Brown', cert: { num: '201600733', level: 'E', ec: true }, owner: true }];
+const CEU_OWNERS = [{ name: 'Bella Brown', cert: { num: '201600639', type: 'emt', ec: true }, owner: true },
+  { name: 'Nick Brown', cert: { num: '201600733', type: 'para', ec: true }, owner: true }];
 const ceuPeople = () => [...((S.staffAll && S.staffAll.people) || []), ...CEU_OWNERS.filter(o => !((S.staffAll && S.staffAll.people) || []).some(p => sameStaff(p.name, o.name)))];
 // A typed name → their Staff Directory person (same name, or the one picked for it here), or Bella / Nick.
 function ceuPerson(typed) {
@@ -87,11 +88,13 @@ function ceuPerson(typed) {
 }
 // The EC who signs in to CEScanner: picked here, else the PDF's Coordinator, else Nick. Anyone with an EC (F) number can be picked.
 const ceuEcOpts = () => ceuPeople().filter(p => p.cert && p.cert.num && p.cert.ec);
+// Never scanned (not listed, not asked for a number): Non-provider, or Paramedic/Nurse (AEMT, EMR) without an EC box.
+const ceuSkip = p => { const c = p && p.cert, t = ceuType(c); return !!c && (t === 'none' || (t === 'para' && !c.pre && !c.ec)); };
 function ceuEc() {
   const doc = ceuDoc(), num = doc.ec || doc.coord || CEU_OWNERS[1].cert.num, p = ceuEcOpts().find(x => x.cert.num === num);
   return { num, name: p ? p.name : '', id: 'F' + num };
 }
-const ceuIds = p => { const c = p && p.cert; return c && c.num && c.level ? [c.level + c.num, ...(c.ec ? ['F' + c.num] : [])] : []; };
+const ceuIds = p => { const c = p && p.cert; return c && c.num ? [...(ceuType(c) === 'emt' ? ['B' + c.num] : []), ...(c.pre || c.ec ? ['F' + c.num] : [])] : []; };
 
 // The whole plan: one entry per person with their days, subjects (which copy) and hours.
 function ceuPlan() {
@@ -100,6 +103,7 @@ function ceuPlan() {
     const dd = ceuDayDoc(d.n), hours = ceuHours(d.n), used = {};
     [...ceuTaught(d.n).entries()].sort((a, b) => a[0].localeCompare(b[0])).forEach(([typed, topics]) => {
       const p = ceuPerson(typed), name = p ? p.name : typed;
+      if (ceuSkip(p)) return;
       const e = people.get(name) || { name, typed, person: p, ids: ceuIds(p), days: [] };
       people.set(name, e);
       const off = !!(dd.off || {})[name];
@@ -145,8 +149,8 @@ function ceuModal() {
   const scans = scan.reduce((n, p) => n + p.days.reduce((m, d) => m + d.subjects.length, 0), 0);
 
   const pdfCard = `<section class="ceu-card"><h3><span class="ceu-n">1</span>VAOEMS course PDF</h3>
-    ${doc.course ? `<p>Course <b>${esc(doc.course)}</b> · ${(doc.subjects || []).length} QR codes · ${subs.size} subjects <span class="muted small">(${esc(doc.file || '')})</span></p>` : '<p class="muted">The class’s Course Approval PDF from VAOEMS (the one with a QR code for each sub-topic).</p>'}
-    <label class="btn tiny ${doc.course ? '' : 'primary'}">${busy === 'pdf' ? 'Reading…' : doc.course ? 'Replace PDF' : '+ Upload PDF'}<input type="file" id="ceu-pdf" accept="application/pdf" hidden ${busy ? 'disabled' : ''}></label>
+    <div class="ceu-pdf-line">${doc.course ? `<p>Course <b>${esc(doc.course)}</b> · ${(doc.subjects || []).length} QR codes · ${subs.size} subjects <span class="muted small">(${esc(doc.file || '')})</span></p>` : '<p class="muted">The class’s Course Approval PDF from VAOEMS (the one with a QR code for each sub-topic).</p>'}
+    <label class="btn tiny ${doc.course ? '' : 'primary'}">${busy === 'pdf' ? 'Reading…' : doc.course ? 'Replace PDF' : '+ Upload PDF'}<input type="file" id="ceu-pdf" accept="application/pdf" hidden ${busy ? 'disabled' : ''}></label></div>
     ${doc.course ? (() => { const ec = ceuEc(), opts = ceuEcOpts();
       return `<p class="ceu-ec"><label>EC (scans in first) <select data-ceu-ec aria-label="EC who signs in to CEScanner">
         ${opts.some(p => p.cert.num === ec.num) ? '' : `<option value="${esc(ec.num)}" selected>${esc(ec.id)} (from the PDF)</option>`}
@@ -163,12 +167,12 @@ function ceuModal() {
   const dayCards = !doc.course ? '' : !staffOk ? `<section class="ceu-card"><p class="loading">${S.staffAllErr ? 'Couldn’t load staff: ' + esc(S.staffAllErr) : 'Loading staff…'}</p></section>` : ceuDays().map(d => {
     const rows = plan.list.map(p => ({ p, day: p.days.find(x => x.n === d.n) })).filter(x => x.day);
     const sh = ceuSchedHours(d.n), dd = ceuDayDoc(d.n);
-    const people = ceuPeople().filter(p => !p.inactive && !rows.some(x => x.p.name === p.name));
+    const people = ceuPeople().filter(p => !p.inactive && !ceuSkip(p) && !rows.some(x => x.p.name === p.name));
     return `<section class="ceu-card ceu-day"><h3><span class="ceu-n">${d.n}</span>Day ${d.n}${d.iso ? ' · ' + esc(parseIso(d.iso).toLocaleDateString('en-US', { weekday: 'short', month: 'numeric', day: 'numeric' })) : ''}
       <label class="ceu-hours">Hours <input type="number" min="0.25" max="24" step="0.25" value="${ceuHrs(ceuHours(d.n))}" data-ceu-hours="${d.n}"></label>
       <span class="muted small">${typeof dd.hours === 'number' ? `changed <button class="link" data-act="ceuHoursReset" data-n="${d.n}">use the schedule’s</button>` : sh ? 'from the schedule ' + sh.from + '–' + sh.to + ', minus 1 hr lunch' : ''}</span></h3>
       ${rows.length ? `<ul class="ceu-people">${rows.map(({ p, day }) => ceuRow(p, day, d.n)).join('')}</ul>` : '<p class="empty">Nobody assigned to a station this day.</p>'}
-      <div class="ceu-addp"><select data-ceu-addname="${d.n}" aria-label="Add someone"><option value="">+ Add someone who signed</option>${people.map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join('')}</select>
+      <div class="ceu-addp"><select data-ceu-addname="${d.n}" aria-label="Add someone"><option value="">+ Add additional provider</option>${people.map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join('')}</select>
         ${S.ceu.addFor && S.ceu.addFor.n === d.n ? `<select data-ceu-addtopic="${d.n}" aria-label="What they taught"><option value="">What did ${esc(S.ceu.addFor.name.split(' ')[0])} teach?</option>${topics.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select>` : ''}</div>
     </section>`;
   }).join('');
@@ -177,7 +181,9 @@ function ceuModal() {
   if (plan) {
     if (unmatched.length) issues.push(`${unmatched.length} station${unmatched.length === 1 ? '' : 's'} not matched to a subject yet`);
     const noCert = plan.list.filter(p => p.person && !p.ids.length && p.days.some(d => !d.off));
-    if (noCert.length) issues.push('No cert number (not scanned): ' + noCert.map(p => esc(p.name) + (p.person.cert && p.person.cert.none ? ' (said none)' : '')).join(', '));
+    const unset = noCert.filter(p => !ceuType(p.person.cert)), needNum = noCert.filter(p => ceuType(p.person.cert));
+    if (unset.length) issues.push('CEU type not marked yet (Staff page): ' + unset.map(p => esc(p.name)).join(', '));
+    if (needNum.length) issues.push('No cert number yet (not scanned): ' + needNum.map(p => esc(p.name)).join(', '));
     const notStaff = plan.list.filter(p => !p.person && p.days.some(d => !d.off));
     if (notStaff.length) issues.push('Not on the Staff list: ' + notStaff.map(p => esc(p.name)).join(', '));
     if (plan.shortages.length) issues.push(plan.shortages.length + ' subject' + (plan.shortages.length === 1 ? ' is' : 's are') + ' out of QR copies (pick another subject on that row)');
@@ -204,7 +210,7 @@ function ceuModal() {
 function ceuRow(p, day, n) {
   const subs = ceuSubjects(), k = esc(p.name);
   const why = !p.person ? `<span class="ceu-warn">Not on the Staff list</span> <select data-ceu-alias="${esc(p.typed)}" aria-label="Who is this?"><option value="">Who is this?</option>${ceuPeople().map(x => `<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('')}</select>`
-    : !p.ids.length ? `<span class="ceu-warn">${p.person.cert && p.person.cert.none ? 'Said they don’t have a cert number' : 'No cert number yet'}</span> <button class="link" data-act="ceuCert" data-name="${k}">Add it</button>` : '';
+    : !p.ids.length ? `<span class="ceu-warn">${ceuType(p.person.cert) ? 'No cert number yet' : 'CEU type not marked'}</span> <button class="link" data-act="ceuCert" data-name="${k}">${ceuType(p.person.cert) ? 'Add it' : 'Mark it'}</button>` : '';
   return `<li class="${day.off ? 'off' : ''}">
     <label class="ceu-who"><input type="checkbox" data-act="ceuOff" data-n="${n}" data-name="${k}" ${day.off ? '' : 'checked'} title="Signed that day’s roster"> <b>${esc(p.name)}</b></label>
     <span class="ceu-ids">${p.ids.map(esc).join(' · ') || why}${day.added ? ` <button class="link" data-act="ceuUnadd" data-n="${n}" data-name="${esc(p.typed)}">remove</button>` : ''}</span>
@@ -268,7 +274,7 @@ function ceuReadyFile() {
     login: (() => { const ec = ceuEc(); return { name: ec.name, id: ec.id }; })(),
     howTo: 'First, at CEScanner\'s opening certification scan, enter login.id to sign in. Then for each provider: enter every one of their ids in the same pass (B/E + F), choose this course, then for each day pick its date, enter each subject QR and type hoursEach for each subject. QR text and ids are 10 characters; CEScanner only takes them typed at scanner speed (under 0.1 s apart) followed by Enter. Stop before uploading until Bella says so.',
     providers: scan,
-    notScanned: plan.list.filter(p => !p.ids.length && p.days.some(d => !d.off)).map(p => ({ name: p.name, why: !p.person ? 'not on the Staff list' : p.person.cert && p.person.cert.none ? 'no cert number' : 'cert number not entered' })),
+    notScanned: plan.list.filter(p => !p.ids.length && p.days.some(d => !d.off)).map(p => ({ name: p.name, why: !p.person ? 'not on the Staff list' : !ceuType(p.person.cert) ? 'CEU type not marked' : 'cert number not entered' })),
     shortages: plan.shortages };
 }
 async function ceuReady() {
