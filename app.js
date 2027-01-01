@@ -2101,7 +2101,8 @@ const actOf = s => (actNow() || []).find(logsMine(s)) || null;
 const actTime = ms => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 function actLight() {
   const list = actNow();
-  if (!list) return '';
+  if (!S.cohortKey) return '';
+  if (!list) return `<span class="live-dot" title="Checking who’s in the Student Portal…" aria-label="Checking who’s in the Student Portal" role="img"></span>`; // (always there; gray until the first read)
   const tip = list.length ? `${list.length} in the Student Portal now: ${list.map(x => x.name || x.email).join(' · ')}` : 'No one in the Student Portal right now';
   return `<span class="live-dot ${list.length ? 'on' : ''}" title="${esc(tip)}" aria-label="${esc(tip)}" role="img"></span>`;
 }
