@@ -2057,8 +2057,9 @@ const discOpenFlags = () => (S.discFlags || []).filter(f => !f.handled);
 // (Dec 22: just the icon; the red count = posts waiting on an instructor)
 const discBtn = () => svPortalClass() ? `<button class="btn small gb-btn disc-btn-a disc-ic-btn" data-act="discOpenA" title="Discussion board" aria-label="Discussion board${discOpenFlags().length ? ': ' + discOpenFlags().length + ' waiting' : ''}">${DISC_ICON}${discOpenFlags().length ? `<b class="disc-badge">${discOpenFlags().length}</b>` : ''}</button>` : '';
 // Review Sessions (Dec 22): its own button beside Gradebook (was a tab in Logs); the same pop-up as Course Details' row.
+// (Dec 31) Always there, even before dates are added (the pop-up then says how to add them) — same buttons on every cohort.
 const REV_ICON = '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>';
-const revBtn = () => (cohortInfo().reviews || []).length ? `<button class="btn small gb-btn disc-btn-a" data-act="revPop" title="Review sessions: sign-ups, demonstrations and questions">${REV_ICON}<span>Review Sessions</span></button>` : '';
+const revBtn = () => `<button class="btn small gb-btn disc-btn-a" data-act="revPop" title="Review sessions: sign-ups, demonstrations and questions">${REV_ICON}<span>Review Sessions</span></button>`;
 /* ---------- Logs (Phase 4 Step 2): the Student Hub's Assignment Log, Login Log and Review Session Sign-Ups ----------
    Read from the class's roster spreadsheet (Admin script studentLogs_; the tabs stay the record and the backup). Kept per
    class for this visit (S.logsData[key]); ↻ reads them again. Review Sign-Ups = the Review Sessions view (reviewBox). */
@@ -2861,8 +2862,8 @@ function reviewBox() {
   };
   const fold = (k, label, list) => list.length ? `<div class="rv-past"><button class="rv-fold" data-act="revFold" data-k="${k}" aria-expanded="${!!r.open[k]}">${r.open[k] ? '▾' : '▸'} ${label} (${list.length})</button>${r.open[k] ? `<ul class="rv-dates">${list.map(dateLi).join('')}</ul>` : ''}</div>` : '';
   const lastOnTop = !up.length && past[0] && qFor(past[0]).length; // (none left: the last one stays on top with its questions)
-  const later = up.slice(3), folds = fold('later', 'Later', later) + fold('past', 'Past', lastOnTop ? past.slice(1) : past);
-  return `${warn}<ul class="rv-dates">${up.slice(0, 3).map(dateLi).join('') || (lastOnTop ? dateLi(past[0]) : '<li class="muted small rv-none">No more review sessions this course.</li>')}</ul>
+  const later = up.slice(4), folds = fold('later', 'Later', later) + fold('past', 'Past', lastOnTop ? past.slice(1) : past);
+  return `${warn}<ul class="rv-dates">${up.slice(0, 4).map(dateLi).join('') || (lastOnTop ? dateLi(past[0]) : '<li class="muted small rv-none">No more review sessions this course.</li>')}</ul>
     ${folds ? `<hr class="rv-sep">${folds}` : ''}`;
 }
 
