@@ -54,15 +54,16 @@ function ceuSubjects() {
 }
 // The days that get hours: Day 1–4 (not the psychomotor exam).
 const ceuDays = () => weekDays().filter(d => d.n >= 1 && d.n <= 5 && d.n !== EXAM_DAY);
-// The day's slotted time from its schedule: the first block's start to the last one's end ("0800 – 0830" … "1600 – 1700" = 9).
+// The day's CE hours from its schedule: the first block's start to the last one's end, minus the 1-hour lunch
+// ("0800 – 0830" … "1600 – 1700" = 9 − 1 = 8).
 function ceuSchedHours(n) {
   const mins = t => { const d = String(t).padStart(4, '0'); return +d.slice(0, 2) * 60 + +d.slice(2); };
   let lo = null, hi = null;
   schedFor(n).blocks.forEach(b => { const m = String(b.time || '').match(/(\d{3,4})\s*[–—-]\s*(\d{3,4})/); if (!m) return;
     const a = mins(m[1]), z = mins(m[2]); if (lo === null || a < lo) lo = a; if (hi === null || z > hi) hi = z; });
-  return lo !== null && hi > lo ? { hours: Math.round((hi - lo) / 15) / 4, from: String(Math.floor(lo / 60)).padStart(2, '0') + String(lo % 60).padStart(2, '0'), to: String(Math.floor(hi / 60)).padStart(2, '0') + String(hi % 60).padStart(2, '0') } : null;
+  return lo !== null && hi > lo ? { hours: Math.max(0.25, Math.round((hi - lo - 60) / 15) / 4), from: String(Math.floor(lo / 60)).padStart(2, '0') + String(lo % 60).padStart(2, '0'), to: String(Math.floor(hi / 60)).padStart(2, '0') + String(hi % 60).padStart(2, '0') } : null;
 }
-const ceuHours = n => { const h = ceuDayDoc(n).hours; return typeof h === 'number' ? h : ((ceuSchedHours(n) || {}).hours || 9); };
+const ceuHours = n => { const h = ceuDayDoc(n).hours; return typeof h === 'number' ? h : ((ceuSchedHours(n) || {}).hours || 8); };
 
 // Who taught what that day: each station's instructor(s) ("Nick Brown / Bella Brown" = both), plus anyone added here.
 function ceuTaught(n) {
@@ -152,7 +153,7 @@ function ceuModal() {
     const people = ceuPeople().filter(p => !p.inactive && !rows.some(x => x.p.name === p.name));
     return `<section class="ceu-card ceu-day"><h3><span class="ceu-n">${d.n}</span>Day ${d.n}${d.iso ? ' · ' + esc(parseIso(d.iso).toLocaleDateString('en-US', { weekday: 'short', month: 'numeric', day: 'numeric' })) : ''}
       <label class="ceu-hours">Hours <input type="number" min="0.25" max="24" step="0.25" value="${ceuHrs(ceuHours(d.n))}" data-ceu-hours="${d.n}"></label>
-      <span class="muted small">${typeof dd.hours === 'number' ? `changed <button class="link" data-act="ceuHoursReset" data-n="${d.n}">use the schedule’s</button>` : sh ? 'from the schedule ' + sh.from + '–' + sh.to : ''}</span></h3>
+      <span class="muted small">${typeof dd.hours === 'number' ? `changed <button class="link" data-act="ceuHoursReset" data-n="${d.n}">use the schedule’s</button>` : sh ? 'from the schedule ' + sh.from + '–' + sh.to + ', minus 1 hr lunch' : ''}</span></h3>
       ${rows.length ? `<ul class="ceu-people">${rows.map(({ p, day }) => ceuRow(p, day, d.n)).join('')}</ul>` : '<p class="empty">Nobody assigned to a station this day.</p>'}
       <div class="ceu-addp"><select data-ceu-addname="${d.n}" aria-label="Add someone"><option value="">+ Add someone who signed</option>${people.map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join('')}</select>
         ${S.ceu.addFor && S.ceu.addFor.n === d.n ? `<select data-ceu-addtopic="${d.n}" aria-label="What they taught"><option value="">What did ${esc(S.ceu.addFor.name.split(' ')[0])} teach?</option>${topics.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select>` : ''}</div>
