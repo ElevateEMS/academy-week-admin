@@ -21,9 +21,28 @@ const ceuDoc = () => (S.cohortDoc || {}).ceu || {};
 const ceuDayDoc = n => ((ceuDoc().days || {})[n]) || {};
 // VAOEMS types the same subject a few ways ("PATH:PATHOPHYSIOLOGY", "ASSESS; PRACTICAL…", "MULTI -SYSTEM"): one name each.
 const ceuNorm = s => String(s || '').toUpperCase().replace(/\s*[:;]\s*/g, ': ').replace(/\s*-\s*/g, '-').replace(/\s*,\s*/g, ', ').replace(/\s+/g, ' ').trim();
-const ceuTopicKey = t => String(t || '').trim().toLowerCase().replace(/\s+/g, ' ');
+const ceuTopicKey = t => String(t || '').trim().toLowerCase().replace(/[–—]/g, '-').replace(/\s+/g, ' ');
 const ceuMapOf = () => (S.ceuMap && S.ceuMap.map) || {};
-const ceuTopicSubs = t => (ceuMapOf()[ceuTopicKey(t)] || []).filter(Boolean);
+// Starting picks for the stations we use (Jan 1 2027, Bella OK'd). A station's own saved picks (even none) win over these.
+const CEU_DEFAULT_MAP = {
+  'pharmacology': ['PHARM: PRACTICAL MEDICATION ADMINISTRATION'],
+  'airway': ['AWMR: PRACTICAL MANAGEMENT'],
+  'vital signs practice & bleeding control intro': ['ASSESS: PRACTICAL MONITORING DEVICES', 'TRA: BLEEDING'],
+  'spinal immobilization': ['TRA: HEAD, FACIAL, NECK AND SPINE TRAUMA'],
+  'lifting/moving & traction splint intro': ['PREP: WORKFORCE SAFETY AND WELLNESS', 'TRA: ORTHOPEDIC TRAUMA'],
+  'group review of patient assessment flow': ['ASSESS: PRACTICAL PATIENT ASSESSMENT'],
+  'ob & delivery': ['SPP: OBSTETRICS'],
+  '12 leads & bleeding control': ['MED: CARDIOVASCULAR', 'TRA: BLEEDING'],
+  'splinting': ['TRA: ORTHOPEDIC TRAUMA'],
+  'medical scenarios': ['MED: PRACTICAL ASSESSMENT'],
+  'trauma scenarios': ['TRA: PRACTICAL'],
+  'random skills - airway, traction splint, backboard, splinting': ['TRA: PRACTICAL'],
+  'ob overview & random scenarios': ['SPP: OBSTETRICS', 'ASSESS: PRACTICAL PATIENT ASSESSMENT'],
+  'cpr scenario': ['SHOCK & RESUSCITATION'],
+  'medical scenarios (w/ real patient actor)': ['MED: PRACTICAL ASSESSMENT'],
+  'remaining rote & summative skills (random skills & scenarios)': ['TRA: PRACTICAL', 'ASSESS: PRACTICAL PATIENT ASSESSMENT'],
+};
+const ceuTopicSubs = t => { const k = ceuTopicKey(t), m = ceuMapOf(); return (Array.isArray(m[k]) ? m[k] : CEU_DEFAULT_MAP[k] || []).filter(Boolean); };
 const q4 = h => Math.floor(h * 4 + 1e-9) / 4;
 const ceuHrs = h => String(Math.round(h * 100) / 100);
 
@@ -286,7 +305,7 @@ document.addEventListener('change', e => {
   const t = e.target, d = t.dataset || {};
   if (!S.ceu) return;
   if (t.id === 'ceu-pdf' && t.files && t.files[0]) { ceuUpload(t); return; }
-  if (d.ceuMap != null && t.value) { const cur = ceuMapOf()[d.ceuMap] || []; if (!cur.includes(t.value)) ceuSaveMap({ map: { [d.ceuMap]: [...cur, t.value] } }); return; }
+  if (d.ceuMap != null && t.value) { const cur = ceuTopicSubs(d.ceuMap); if (!cur.includes(t.value)) ceuSaveMap({ map: { [d.ceuMap]: [...cur, t.value] } }); return; }
   if (d.ceuHours != null) { const h = q4(parseFloat(t.value)); if (h > 0 && h <= 24) ceuSaveDay(d.ceuHours, { hours: h }); else render(); return; }
   if (d.ceuAlias != null && t.value) { ceuSaveMap({ alias: { [ceuTopicKey(d.ceuAlias)]: t.value } }); return; }
   if (d.ceuSwap != null && t.value) { ceuSaveDay(d.ceuSwap, { swap: { [d.name + '|' + d.s]: t.value } }); return; }
@@ -303,7 +322,7 @@ async function ceuAct(a, el = {}) {
   switch (a) {
     case 'ceuOpen': await ceuOpen(); return true;
     case 'ceuClose': if (S.ceu && !S.ceu.busy) { S.ceu = null; render(); } return true;
-    case 'ceuUnmap': { const cur = ceuMapOf()[d.t] || []; ceuSaveMap({ map: { [d.t]: cur.filter(s => s !== d.s) } }); return true; }
+    case 'ceuUnmap': { const cur = ceuTopicSubs(d.t); ceuSaveMap({ map: { [d.t]: cur.filter(s => s !== d.s) } }); return true; }
     case 'ceuOff': { const name = d.name, off = !!(ceuDayDoc(d.n).off || {})[name]; ceuSaveDay(d.n, { off: { [name]: !off } }); return true; }
     case 'ceuUnadd': ceuSaveDay(d.n, { add: { [d.name]: [] } }); return true;
     case 'ceuHoursReset': await Store.set('cohorts/' + S.cohortKey, { ceu: { days: { [d.n]: { hours: null } } } }); return true;
