@@ -9,7 +9,8 @@
                                (Items from before Dec 31's categories: kind 'equip' = the Equipment category, its cost = price
                                for 1; a supply's buys average = price for 1. Saving the item writes the new fields.)
      inventoryMeta/categories  { list: [{ id, name }] }   (the order is the page's order; starts as the three in INV_START)
-   Low = at or under its "Reorder at" number: orange, at the top of its group, counted on the header icon. */
+   Low = at or under its "Reorder at" number: orange (it stays where it is), counted on the header icon.
+   Order inside a category: yours (item.order; drag a row up or down, or press and hold on a phone), else A–Z; new ones last. */
 const INV_ICON = '<svg viewBox="0 0 24 24"><path d="M3.5 7.5L12 3.5l8.5 4v9L12 20.5l-8.5-4z"/><path d="M3.5 7.5L12 11.5l8.5-4M12 11.5v9"/></svg>';
 const INV_DL = '<svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5"/><path d="M4.5 15.5v3c0 .8.7 1.5 1.5 1.5h12c.8 0 1.5-.7 1.5-1.5v-3"/></svg>';
 const INV_COND = { good: 'Good', fair: 'Fair', poor: 'Poor', repair: 'Needs repair', replace: 'Needs replaced' };
@@ -68,15 +69,14 @@ function invView() {
   const q = String(S.drafts['inv-q'] || '').trim().toLowerCase(), only = S.invCatPick || '';
   const cats = [...invCats(), { id: '', name: 'No category' }].filter(c => !only || c.id === only.replace(/^_none$/, ''));
   const shown = invAll().filter(x => (!q || (x.name + ' ' + (x.note || '')).toLowerCase().includes(q)) && invCondOk(x)), filtering = !!(q || S.invCondPick);
-  const low = invLowList(), folded = invFolded();
+  const low = invLowList(), folded = invFolded(), sortable = !q && !S.invCatPick && !S.invCondPick; // (dragging only on the whole list)
   const groups = cats.map(c => {
-    const items = shown.filter(x => invCat(x) === c.id)
-      .sort((a, b) => invLow(b) - invLow(a) || String(a.name).localeCompare(String(b.name), undefined, { sensitivity: 'base' }));
+    const items = shown.filter(x => invCat(x) === c.id).sort(invSort);
     if (!items.length && (c.id === '' || filtering)) return ''; // (No category, or nothing matching the search / condition: left out)
     const shut = folded.has(c.id || '_none') && !filtering, nLow = items.filter(invLow).length;
     return `<section class="box inv-group"><button class="inv-ghead" data-act="invFold" data-k="${esc(c.id || '_none')}" aria-expanded="${!shut}">
         <span class="inv-caret ${shut ? '' : 'open'}" aria-hidden="true">›</span><h2>${esc(c.name)}</h2><span class="inv-n">${items.length}</span>${nLow ? `<span class="inv-glow">${nLow} low</span>` : ''}</button>
-      ${shut ? '' : items.length ? `<ul class="inv-list">${items.map(invRow).join('')}</ul>` : '<p class="empty">Nothing here yet.</p>'}</section>`;
+      ${shut ? '' : items.length ? `<ul class="inv-list${sortable ? ' inv-sortable' : ''}" data-inv-cat="${esc(c.id)}">${items.map(invRow).join('')}</ul>` : '<p class="empty">Nothing here yet.</p>'}</section>`;
   }).join('');
   const opt = (v, l) => `<option value="${esc(v)}" ${only === v ? 'selected' : ''}>${esc(l)}</option>`;
   return `<div class="inv">
@@ -99,7 +99,7 @@ function invRow(x) {
   const low = invLow(x), each = invEach(x), c = invCond(x);
   const tags = [c !== 'good' ? `<span class="inv-cond c-${c}">${INV_COND[c]}</span>` : '', x.donated ? '<span class="inv-don">Donated</span>' : ''].join('');
   const sub = [each != null ? `<span class="inv-each">${money(each)} each</span>` : '', x.note ? `<span class="inv-note">${esc(x.note)}</span>` : ''].filter(Boolean);
-  return `<li class="inv-row ${low ? 'low' : ''}"><div class="inv-main">
+  return `<li class="inv-row ${low ? 'low' : ''}" data-inv-id="${esc(x.id)}"><div class="inv-main">
       <button class="inv-name" data-act="invEdit" data-id="${esc(x.id)}"><span class="inv-nline"><b>${esc(x.name || 'No name')}</b>${tags}</span>${sub.length ? `<span class="inv-sub">${sub.join('<span class="inv-dot">·</span>')}</span>` : ''}</button></div>
     ${x.link ? `<span class="inv-acts">${invBuyBtn(x)}</span>` : ''}
     <span class="inv-step"><button class="inv-pm" data-act="invStep" data-id="${esc(x.id)}" data-n="-1" aria-label="One less" ${Number(x.qty || 0) <= 0 ? 'disabled' : ''}>−</button>
@@ -163,8 +163,8 @@ async function invSave() {
     cond: INV_COND[S.drafts['inv-cond']] ? S.drafts['inv-cond'] : 'good', donated: S.drafts['inv-per'] !== 'other' && !!S.drafts['inv-don'], link: invUrl(S.drafts['inv-link']), note: String(S.drafts['inv-note'] || '').trim(), ...invStamp() };
   e.busy = true; e.err = ''; render();
   try {
-    if (e.id) await Store.set('inventory/' + e.id, data);
-    else await Store.add('inventory', { ...data, created: Date.now() });
+    if (e.id) { const was = invAll().find(y => y.id === e.id); if (was && invCat(was) !== cat) data.order = invNextOrder(cat); await Store.set('inventory/' + e.id, data); } // (moved to another category: last there)
+    else await Store.add('inventory', { ...data, created: Date.now(), order: invNextOrder(cat) }); // (new: last in its category)
     S.invEd = null; toast(e.id ? 'Saved.' : 'Added.');
   } catch (err) { e.busy = false; e.err = 'Couldn’t save: ' + err.message; }
   render();
@@ -226,6 +226,58 @@ function invExport() {
   a.href = URL.createObjectURL(blob); a.download = `Elevate EMS Inventory ${todayIso()}.csv`;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
+
+/* ---------- Order inside a category (drag) ---------- */
+const invSort = (a, b) => { const oa = Number.isFinite(a.order) ? a.order : Infinity, ob = Number.isFinite(b.order) ? b.order : Infinity;
+  return oa - ob || String(a.name).localeCompare(String(b.name), undefined, { sensitivity: 'base' }); };
+const invNextOrder = cat => { const os = invAll().filter(x => invCat(x) === cat && Number.isFinite(x.order)).map(x => x.order);
+  return os.length ? Math.max(...os) + 1 : invAll().filter(x => invCat(x) === cat).length; };
+// Mac: press on a row (not its name, Buy, − / + or count) and drag. Phone: press and hold ~½ s, then drag (so scrolling
+// still scrolls). The row moves in place while you drag; letting go saves the new order for that category.
+let invDrag = null, invDragJustEnded = 0;
+const INV_NO_DRAG = 'button, a, input, select, textarea';
+document.addEventListener('pointerdown', e => {
+  const row = e.target.closest && e.target.closest('.inv-sortable > .inv-row');
+  if (!row || e.button > 0 || (e.pointerType !== 'touch' && e.target.closest(INV_NO_DRAG))) return;
+  const d = invDrag = { row, list: row.parentElement, id: row.dataset.invId, x: e.clientX, y: e.clientY, on: false, touch: e.pointerType === 'touch', timer: 0 };
+  if (d.touch) d.timer = setTimeout(() => { if (invDrag === d) invDragStart(d); }, 450);
+});
+function invDragStart(d) {
+  d.on = true; S.dragging = true; // (no redraws mid-drag: app.js render)
+  d.row.classList.add('inv-dragging'); d.list.classList.add('inv-sorting');
+  if (d.touch && navigator.vibrate) try { navigator.vibrate(10); } catch {}
+}
+document.addEventListener('pointermove', e => {
+  const d = invDrag; if (!d) return;
+  if (!d.on) {
+    const far = Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > (d.touch ? 10 : 5);
+    if (d.touch) { if (far) { clearTimeout(d.timer); invDrag = null; } return; } // (moved before the hold: it's a scroll)
+    if (!far) return;
+    invDragStart(d);
+  }
+  e.preventDefault();
+  const rows = [...d.list.children].filter(r => r !== d.row);
+  const before = rows.find(r => { const b = r.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; });
+  if (before) { if (d.row.nextElementSibling !== before) d.list.insertBefore(d.row, before); }
+  else if (d.list.lastElementChild !== d.row) d.list.appendChild(d.row);
+}, { passive: false });
+// (a phone: once the hold has picked a row up, the page doesn't scroll under your finger)
+document.addEventListener('touchmove', e => { if (invDrag && invDrag.on) e.preventDefault(); }, { passive: false });
+function invDragEnd() {
+  const d = invDrag; invDrag = null; if (!d) return;
+  clearTimeout(d.timer);
+  if (!d.on) return;
+  invDragJustEnded = Date.now();
+  d.row.classList.remove('inv-dragging'); d.list.classList.remove('inv-sorting'); S.dragging = false;
+  const ids = [...d.list.children].map(r => r.dataset.invId), stamp = invStamp();
+  ids.forEach((id, i) => { const x = invAll().find(y => y.id === id); if (x && x.order !== i) { x.order = i; Store.set('inventory/' + id, { order: i, ...(id === d.id ? stamp : {}) }).catch(err => toast('Couldn’t save the order: ' + err.message)); } });
+  render();
+}
+document.addEventListener('pointerup', invDragEnd);
+document.addEventListener('pointercancel', invDragEnd);
+// (letting go over the name mustn't also open it)
+document.addEventListener('click', e => { if (Date.now() - invDragJustEnded < 300 && e.target.closest && e.target.closest('.inv-row')) { e.stopPropagation(); e.preventDefault(); } }, true);
+document.addEventListener('contextmenu', e => { if (invDrag && invDrag.touch) e.preventDefault(); }); // (no long-press menu while holding a row)
 
 /* ---------- Hooks (app.js) ---------- */
 async function invAct(a, el) {

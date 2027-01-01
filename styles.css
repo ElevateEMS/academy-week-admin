@@ -4539,3 +4539,7 @@ button.ce-row.ce-syl:hover > span { text-decoration: underline; }
 .inq-fu-btn .fu-n { min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: #e0702a; color: #fff; font-size: 10.5px; font-weight: 600; line-height: 16px; text-align: center; }
 .fu-stu { margin-left: 8px; font-size: 11.5px; font-weight: 500; padding: 1px 7px; border-radius: 6px; background: #FBE6CF; color: #9a4a12; vertical-align: 1px; white-space: nowrap; }
 .fu-checking { margin: 0 0 6px; }
+/* Inventory: drag a row to reorder it in its category (no handle; inventory.js invDrag) */
+.inv-sortable .inv-row { -webkit-touch-callout: none; }
+.inv-sorting, .inv-sorting * { user-select: none; -webkit-user-select: none; cursor: grabbing; }
+.inv-row.inv-dragging { position: relative; z-index: 2; background: var(--paper); box-shadow: 0 6px 18px rgba(0,0,0,.14); border-radius: 10px; margin: 0 -10px; padding-left: 10px; padding-right: 10px; border-bottom-color: transparent; }
