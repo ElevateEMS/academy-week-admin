@@ -342,6 +342,14 @@ document.addEventListener('keydown', e => {
   if (t.dataset.invQty || t.dataset.invCat) { e.preventDefault(); t.blur(); }
   else if (t.dataset.invCatadd) { e.preventDefault(); invCatAdd(); }
 });
+// Enter in a typing box of the Add / Edit window saves the item (like Save); dropdowns are left alone.
+document.addEventListener('keydown', e => {
+  const t = e.target;
+  if (e.key !== 'Enter' || e.isComposing || !S.invEd || S.invEd.busy || !t || t.tagName !== 'INPUT' || !t.closest('.inv-ed') || t.closest('.inv-cats')) return;
+  e.preventDefault(); e.stopPropagation();
+  if (t.dataset.draft) S.drafts[t.dataset.draft] = t.value; // (what's in the box right now)
+  invSave();
+}, true);
 function invEscape() {
   if (S.invEd) { if (!S.invEd.busy) S.invEd = null; return true; }
   if (S.invCatsOpen) { S.invCatsOpen = false; return true; }
