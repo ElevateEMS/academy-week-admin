@@ -22,6 +22,7 @@ function adminWatch() {
     Store.watch('adminDates', list => { S.adminDates = list; render(); }),
     Store.watch('adminNotes', list => { S.adminNotes = list; render(); }),
     Store.watch('reports', list => { S.reports = list; render(); }), // (Problem Reports from the Student Portal: rpCard)
+    ...dcWatch(), // (Discounts: Bella + Nick only)
   ];
 }
 const adminInfo = () => ({ ...DEFAULTS.adminInfo, ...((S.admin && S.admin.info) || {}) });
@@ -35,7 +36,7 @@ function adminView() {
   return `<div class="admin-ph-nav on-phone-flex">${b('twOpen', 'Time', STOPWATCH_ICON, twLive() ? 'data-run="1"' : '')}${b('view', 'Test Bank', ICONS.testbank, 'data-v="testbank"')}${b('view', 'Staff', ICONS.staff, 'data-v="staff"')}${b('view', 'Inventory', INV_ICON + (invLowList().length ? `<span class="inv-badge">${invLowList().length}</span>` : ''), 'data-v="inventory"')}${b('phLinksOpen', 'Links', LINK_ICONS.link || PH_LINK_ICON)}</div>
   <div class="board admin-board">
     <div class="board-col">${adminInfoBox()}${adminChangesBox()}</div>
-    <div class="board-col">${adminInquiryBox()}${adminPartnersBox()}</div>
+    <div class="board-col">${adminInquiryBox()}${adminPartnersBox()}${adminDiscountsBox()}</div>
     <div class="board-col">${adminNotesBox()}</div>
   </div>`;
 }
@@ -1834,7 +1835,7 @@ function layoutStickies() {
 
 /* ---------- Hooks called from app.js ---------- */
 function adminModals() {
-  return (S.fu ? fuModal() : '') + (S.fuMsg ? fuMsgModal() : '') + (S.ql && !window.QUICKLOG_ONLY ? qlModal() : '') + (S.adminInfoEd ? adminInfoModal() : '') + (S.faqOpen && typeof faqModal === 'function' ? faqModal() : '') + (S.fbStarEd ? fbStarModal() : '') + (S.reviewShow ? reviewModal() : '') + (S.howto != null ? howtoModal() : '') + (S.inqSet ? inqSetModal() : '')
+  return (S.dcEd ? dcModal() : '') + (S.fu ? fuModal() : '') + (S.fuMsg ? fuMsgModal() : '') + (S.ql && !window.QUICKLOG_ONLY ? qlModal() : '') + (S.adminInfoEd ? adminInfoModal() : '') + (S.faqOpen && typeof faqModal === 'function' ? faqModal() : '') + (S.fbStarEd ? fbStarModal() : '') + (S.reviewShow ? reviewModal() : '') + (S.howto != null ? howtoModal() : '') + (S.inqSet ? inqSetModal() : '')
     + (S.inqEd ? inqEdModal() : '') + (S.ptEd ? ptEdModal() : '') + (S.pvEd ? pvModal() : '') + (S.pm ? pmModal() : '') + (PM_LINK && S.user ? (pmStart(), '') : '') + (S.logEd ? logContactModal() : '') + (S.histEd ? histEdModal() : '') + (S.noteRemind ? noteRemindModal() : '') + (S.linksDraft ? linksEdModal() : '') + (S.tdEd ? tdModal() : '') + (S.finClose ? finCloseModal() : '');
 }
 function adminInput(t) {
@@ -1880,6 +1881,7 @@ function adminInput(t) {
   return false;
 }
 function adminEscape() {
+  if (S.dcEd) { if (S.datePick) S.datePick = null; else if (!S.dcEd.busy) S.dcEd = null; return true; }
   if (S.howto != null) { S.howto = null; return true; }
   if (S.fuMsg) { S.fuMsg = null; return true; } // (their message, on top of Follow up)
   if (S.fu && !S.logEd) { if (!S.fu.busy) S.fu = null; return true; } // (Log call's window on top closes first)
@@ -1927,6 +1929,7 @@ async function pvSave(share, done) {
   render();
 }
 async function adminAct(a, el = {}, e) {
+  if (/^dc[A-Z]/.test(a) && await dcAct(a, el.dataset || {})) return true; // (Discounts)
   if (/^pm[A-Z]/.test(a) && await pmAct(a, el)) return true;
   if (/^fu[A-Z]/.test(a) && await fuAct(a, el)) return true; // (the Follow up pop-up)
   if (a === 'pvOpen') { S.pvEd = { sid: (el.dataset || {}).sid || null, busy: false, more: !!(el.dataset || {}).more }; S.drafts['pv-partner'] = ''; S.drafts['pv-level'] = ''; pvShares(); pvPartners(); render(); return true; }
@@ -2498,3 +2501,155 @@ document.addEventListener('pointerdown', e => {
   document.addEventListener('pointermove', move);
   document.addEventListener('pointerup', up);
 });
+
+/* ---------- Discounts (Jan 2027, payments step 2) ----------
+   Bella + Nick only: helpers never see the box, and discountCodes/* is staff-only (the rules' catch-all).
+   discountCodes/{CODE}  { code, kind: 'person' | 'public' | 'referral', type: '$' | '%', amount, maxUses (0 = no limit),
+                           ends (yyyy-MM-dd; '' = no end, referral codes), on, who, email, note,
+                           ref: { cohort, sid, name, email } (referral: whose code it is), created, used (the checkout counts, step 3+) }
+   A code comes off TUITION only (never books) and never off the deposit: the next / final installments, or full tuition
+   paid up front. Used at a deposit-only enrollment, it's saved and comes off their next + final (the checkout, step 3).
+   A referral code gives the new student nothing; the student it belongs to earns DC_REF_PCT of the new student's tuition,
+   after the drop period (step 6). Referral codes are made on their own for Active / Upcoming cohorts' students (dcRefSync).
+   A student's own discount ($ off each installment or % of tuition) stays in the Payments pop-up (emails.js). */
+const DC_REF_PCT = 10;
+const dcLive = c => c.on !== false && (!c.ends || c.ends >= todayIso()) && !(c.maxUses > 0 && (c.used || 0) >= c.maxUses);
+const dcOffText = c => c.kind === 'referral' ? `Referral · ${DC_REF_PCT}% back to ${c.ref ? c.ref.name : 'them'}`
+  : (c.type === '%' ? `${c.amount}%` : usd(Number(c.amount) || 0)) + ' off tuition';
+const dcState = c => c.on === false ? 'Off' : c.ends && c.ends < todayIso() ? 'Ended' : c.maxUses > 0 && (c.used || 0) >= c.maxUses ? 'Used up' : '';
+function dcWatch() {
+  if (amHelper()) return [];
+  return [Store.watch('discountCodes', list => { S.dcList = list || []; render(); if (S.cohortKey) dcRefSync(S.cohortKey); })];
+}
+function adminDiscountsBox() {
+  if (amHelper()) return '';
+  const all = S.dcList, open = k => pref('dcFold:' + k) === 'open';
+  const sub = c => [dcOffText(c), c.kind === 'referral' ? (c.ref && c.ref.cohort) : c.who, c.note,
+    c.kind === 'referral' ? ((c.used || 0) + ' enrolled with it') : c.maxUses > 0 ? `${c.used || 0}/${c.maxUses} used` : `${c.used || 0} used`,
+    c.ends ? (c.ends < todayIso() ? 'ended ' : 'ends ') + shortDate(c.ends) : ''].filter(Boolean).map(esc).join(' · ');
+  const row = c => `<li class="inq-row dc-row" data-act="dcOpen" data-id="${esc(c.code)}"><span class="inq-main"><span class="inq-name"><span class="dc-code">${esc(c.code)}</span>${dcState(c) ? ` <em class="tag-soft">${dcState(c)}</em>` : ''}</span>
+    <span class="inq-sub">${sub(c)}</span></span></li>`;
+  const fold = (k, label, list) => list.length ? `<div class="rv-past"><button class="rv-fold" data-act="dcFold" data-k="${k}" aria-expanded="${open(k)}">${open(k) ? '▾' : '▸'} ${label} (${list.length})</button>${open(k) ? `<ul class="checks inq-list">${list.map(row).join('')}</ul>` : ''}</div>` : '';
+  let body = '<p class="empty">Loading…</p>';
+  if (all) {
+    const codes = all.filter(c => c.kind !== 'referral'), refs = all.filter(c => c.kind === 'referral').sort((a, b) => a.code.localeCompare(b.code));
+    const live = codes.filter(dcLive).sort((a, b) => String(a.ends || '9').localeCompare(String(b.ends || '9'))), done = codes.filter(c => !dcLive(c)).sort((a, b) => (b.created || 0) - (a.created || 0));
+    body = `${live.length ? `<ul class="checks inq-list">${live.map(row).join('')}</ul>` : '<p class="empty">No codes working right now. Tap + to make one.</p>'}
+      ${fold('done', 'Ended or off', done)}${fold('ref', 'Referral codes', refs)}`;
+  }
+  return `<section class="box admin-discounts">
+    ${adminHead('Discounts', '<button class="add-plus small-plus" data-act="dcNew" title="Make a discount code" aria-label="Make a discount code">+</button>')}
+    ${body}
+  </section>`;
+}
+function dcModal() {
+  const e = S.dcEd, c = e.item || {}, v = k => esc(S.drafts['dc-' + k] ?? ''), kind = S.drafts['dc-kind'] || 'person', type = S.drafts['dc-type'] || '$';
+  const chip = (act, val, cur, label) => `<button class="chip ${cur === val ? 'on' : ''}" data-act="${act}" data-v="${val}">${label}</button>`;
+  const ref = kind === 'referral';
+  return `<div class="overlay" data-act="dcClose"><div class="modal small-modal dc-modal" data-stop>
+    <div class="modal-head"><h2>${e.isNew ? 'New discount code' : ref ? 'Referral code' : 'Discount code'}</h2><button class="x big" data-act="dcClose" aria-label="Close">×</button></div>
+    <div class="modal-body pad-top">
+      ${ref ? `<p class="muted small">${esc(c.ref ? c.ref.name : '')}’s code (${esc(c.ref ? c.ref.cohort : '')}). Anyone who enrolls with it earns ${esc(c.ref ? c.ref.name.split(',').pop().trim() : 'them')} ${DC_REF_PCT}% of the new student’s tuition back, after the drop period. It doesn’t take anything off for the new student.</p>`
+        : `<div class="chips dc-kind">${chip('dcKind', 'person', kind, 'For one person')}${chip('dcKind', 'public', kind, 'Public (holiday, etc.)')}</div>
+      ${kind === 'person' ? `<div class="dc-two"><label class="field">Their name<input id="dc-who" data-draft="dc-who" value="${v('who')}" placeholder="Molly Smith" autocomplete="off"></label>
+        <label class="field">Email <span class="muted small">(optional)</span><input id="dc-email" data-draft="dc-email" type="email" value="${v('email')}" placeholder="molly@example.com" autocomplete="off"></label></div>` : ''}
+      <label class="field">Why <span class="muted small">(optional)</span><input id="dc-note" data-draft="dc-note" list="dcNotes" value="${v('note')}" placeholder="Healthcare provider, military, holiday…" autocomplete="off"></label>
+      <datalist id="dcNotes"><option value="Healthcare provider"><option value="Military"><option value="Returning student"><option value="Holiday special"><option value="Follow-up"></datalist>
+      <p class="mini-head">Discount <span class="muted small">(tuition only, never the deposit or books)</span></p>
+      <div class="dc-amt">${chip('dcType', '$', type, '$ off')}${chip('dcType', '%', type, '% off')}
+        <input id="dc-amount" data-draft="dc-amount" inputmode="decimal" value="${v('amount')}" placeholder="${type === '%' ? '10' : '100'}" autocomplete="off" aria-label="Amount"><span class="muted small">${type === '%' ? '% of their tuition' : 'off their tuition'}</span></div>`}
+      <div class="dc-two">
+        <label class="field">Code<span class="dc-code-in"><input id="dc-code" data-draft="dc-code" value="${v('code')}" placeholder="Blank = one made for you" autocomplete="off" autocapitalize="characters" spellcheck="false">${(e.isNew || !(c.used > 0)) && !S.drafts['dc-code'] ? `<button class="link" data-act="dcSuggest">Suggest one</button>` : ''}</span></label>
+        ${ref ? '' : `<label class="field">How many uses<input id="dc-uses" data-draft="dc-uses" inputmode="numeric" value="${v('uses')}" placeholder="${kind === 'person' ? '1' : 'No limit'}" autocomplete="off"></label>`}
+      </div>
+      ${ref ? '' : `<div class="field dc-ends">Ends<span class="ai-date">${datePicker('dc-ends', { optional: true, empty: 'Pick a date', title: 'Last day it works' })}</span></div>`}
+      ${e.isNew ? '' : `<div class="chips dc-onoff">${chip('dcOn', 'on', S.drafts['dc-on'] !== false ? 'on' : 'off', 'Turned on')}${chip('dcOn', 'off', S.drafts['dc-on'] !== false ? 'on' : 'off', 'Turned off')}</div>
+        <p class="muted small">${(c.used || 0) ? `Used ${c.used} time${c.used === 1 ? '' : 's'}.` : 'Not used yet.'}${c.created ? ' Made ' + esc(shortDate(isoOf(new Date(c.created)))) + '.' : ''}</p>`}
+      ${e.err ? `<p class="err">${esc(e.err)}</p>` : ''}
+    </div>
+    <div class="modal-foot">${!e.isNew && !(c.used > 0) ? '<button class="link danger" data-act="dcDel">Delete</button>' : ''}<button class="btn primary" data-act="dcSave" ${e.busy ? 'disabled' : ''}>${e.busy ? 'Saving…' : 'Save'}</button></div>
+  </div></div>`;
+}
+// A code from what's typed: MOLLY100 (a person: first name + the amount), HOLIDAY150, HERO10.
+function dcSuggest() {
+  const d = k => String(S.drafts['dc-' + k] || '').trim(), amt = String(Number(String(d('amount')).replace(/[$,%\s]/g, '')) || '');
+  const word = s => s.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 10);
+  const who = d('who'), first = who.includes(',') ? who.split(',').pop().trim().split(/\s+/)[0] : who.split(/\s+/)[0];
+  const base = (S.drafts['dc-kind'] || 'person') === 'person' ? word(first || 'STUDENT') : word((d('note').split(/\s+/)[0]) || 'SPECIAL');
+  let code = base + amt, n = 2;
+  while ((S.dcList || []).some(c => c.code === code && (!S.dcEd || S.dcEd.id !== code))) code = base + amt + '-' + n++;
+  return code;
+}
+function dcFill(c) {
+  const put = (k, val) => { S.drafts['dc-' + k] = val; };
+  put('kind', c.kind || 'person'); put('type', c.type || '$'); put('who', c.who || ''); put('email', c.email || ''); put('note', c.note || '');
+  put('amount', c.amount ? String(c.amount) : ''); put('code', c.code || ''); put('uses', c.maxUses ? String(c.maxUses) : '');
+  put('ends', c.ends || ''); put('on', c.on !== false);
+}
+async function dcSave() {
+  const e = S.dcEd, old = e.item || null, d = k => S.drafts['dc-' + k], kind = old && old.kind === 'referral' ? 'referral' : d('kind') || 'person';
+  const code = String(d('code') || '').trim().toUpperCase() || (e.isNew ? dcSuggest() : old.code);
+  const amount = Number(String(d('amount') || '').replace(/[$,%\s]/g, '')), uses = Number(String(d('uses') || '').trim() || (kind === 'person' ? 1 : 0));
+  const err = !/^[A-Z0-9][A-Z0-9-]{2,23}$/.test(code) ? 'Codes are 3–24 letters, numbers or dashes.'
+    : (S.dcList || []).some(c => c.code === code && (!old || old.code !== code)) ? code + ' is already a code.'
+    : kind !== 'referral' && !(amount > 0) ? 'Type how much it takes off.'
+    : kind !== 'referral' && d('type') === '%' && amount > 100 ? 'A percent can’t be over 100.'
+    : kind !== 'referral' && !(uses >= 0 && Number.isInteger(uses)) ? 'Uses should be a whole number (blank = no limit).'
+    : kind !== 'referral' && !isIsoDate(d('ends')) ? 'Pick the last day it works, so a shared code can’t live forever.'
+    : kind === 'person' && !String(d('who') || '').trim() ? 'Type who it’s for.' : '';
+  if (err) { e.err = err; render(); return; }
+  const data = kind === 'referral' ? { ...old, code, on: d('on') !== false }
+    : { code, kind, type: d('type') === '%' ? '%' : '$', amount, maxUses: uses, ends: d('ends'), on: e.isNew ? true : d('on') !== false,
+      who: kind === 'person' ? String(d('who') || '').trim() : '', email: kind === 'person' ? String(d('email') || '').trim() : '', note: String(d('note') || '').trim(),
+      created: old ? old.created || Date.now() : Date.now(), used: old ? old.used || 0 : 0 };
+  delete data.id;
+  e.busy = true; e.err = ''; render();
+  try {
+    await Store.set('discountCodes/' + code, data, false);
+    if (old && old.code !== code) await Store.del('discountCodes/' + old.code);
+    S.dcEd = null; toast(e.isNew ? code + ' is ready to use.' : 'Saved.');
+  } catch (err2) { e.busy = false; e.err = 'Couldn’t save: ' + (err2.message || err2); }
+  render();
+}
+// Referral codes, made on their own: every student on an Active / Upcoming cohort gets one (LASTNAME + 2 digits, kept forever).
+let dcRefBusy = false;
+async function dcRefSync(key) {
+  if (amHelper() || dcRefBusy || !S.dcList || !S.sheet || key !== S.cohortKey) return;
+  const co = (S.cohorts || []).find(x => x.key === key);
+  if (!co || isOldCohort(co) || !/active|upcoming/i.test(co.status || '')) return;
+  const have = new Set(S.dcList.filter(x => x.kind === 'referral' && x.ref && x.ref.cohort === key).map(x => x.ref.sid));
+  const need = students().filter(s => !s.out && s.sid && !have.has(s.sid));
+  if (!need.length) return;
+  dcRefBusy = true;
+  const taken = new Set(S.dcList.map(x => x.code));
+  try {
+    for (const s of need) {
+      const nm = String(s.name || ''), last = (nm.includes(',') ? nm.split(',')[0] : nm.trim().split(/\s+/).pop() || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 8) || 'REFER';
+      let h = 0; for (const ch of key + s.sid) h = (h * 31 + ch.charCodeAt(0)) % 90;
+      let n = h + 10, code = last + n;
+      while (taken.has(code)) { n = n >= 99 ? 10 : n + 1; code = last + n; }
+      taken.add(code);
+      await Store.set('discountCodes/' + code, { code, kind: 'referral', type: '$', amount: 0, maxUses: 0, ends: '', on: true, who: '', email: '', note: '',
+        ref: { cohort: key, sid: s.sid, name: nm, email: String(s.email || '').trim() }, created: Date.now(), used: 0 }, false);
+    }
+  } catch (err) { console.warn('Referral codes not made:', err); }
+  dcRefBusy = false;
+}
+async function dcAct(a, d) {
+  switch (a) {
+    case 'dcNew': dcFill({}); S.drafts['dc-ends'] = addDays(todayIso(), 30); S.dcEd = { isNew: true, item: null, busy: false, err: '' }; render(); return true;
+    case 'dcOpen': { const c = (S.dcList || []).find(x => x.code === d.id); if (!c) return true; dcFill(c); S.dcEd = { isNew: false, id: c.code, item: c, busy: false, err: '' }; render(); return true; }
+    case 'dcClose': if (S.dcEd && !S.dcEd.busy) { S.dcEd = null; S.datePick = null; render(); } return true;
+    case 'dcKind': S.drafts['dc-kind'] = d.v; if (d.v === 'public' && S.drafts['dc-ends'] === addDays(todayIso(), 30)) S.drafts['dc-ends'] = addDays(todayIso(), 21); render(); return true;
+    case 'dcType': S.drafts['dc-type'] = d.v; render(); return true;
+    case 'dcOn': S.drafts['dc-on'] = d.v === 'on'; render(); return true;
+    case 'dcSuggest': S.drafts['dc-code'] = dcSuggest(); render(); return true;
+    case 'dcFold': pref('dcFold:' + d.k, pref('dcFold:' + d.k) === 'open' ? '' : 'open'); render(); return true;
+    case 'dcSave': await dcSave(); return true;
+    case 'dcDel': {
+      const c = S.dcEd && S.dcEd.item; if (!c || !confirm('Delete ' + c.code + '? It stops working right away.')) return true;
+      await Store.del('discountCodes/' + c.code); S.dcEd = null; toast('Deleted.'); render(); return true;
+    }
+  }
+  return false;
+}

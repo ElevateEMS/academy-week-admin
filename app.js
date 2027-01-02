@@ -816,7 +816,7 @@ async function loadSheet() {
     const data = await Sheets.loadCohort(key);
     if (key !== S.cohortKey) return;
     pendingOnTop(key, data); // (changes still waiting to sync stay on screen)
-    S.sheet = data; setTimeout(fixCandNames, 0); // (a renamed psychomotor candidate's info follows)
+    S.sheet = data; setTimeout(fixCandNames, 0); setTimeout(() => typeof dcRefSync === 'function' && dcRefSync(key), 0); // (referral codes: admin.js) // (a renamed psychomotor candidate's info follows)
     sheetCopy(key, data);
     pickDay(key);
     pickSide(key);
@@ -5182,7 +5182,7 @@ function enrollCell(s, k) {
   const p = emPerson(s), no = '<span class="r-no">–</span>';
   if (k === 'email') return validEmail(p.email) ? copyLine(p.email, 'Email') : '<span class="tbd">no email</span>';
   if (k === 'book') return p.textbook || p.bookCode ? bookMark(s, p) : no;
-  if (k === 'pay') return payChips(p, { amt: false }); // (a discount shows in the Payments pop-up)
+  if (k === 'pay') return payChips(p, { amt: false }) + (p.disc ? `<span class="pay-disc" title="${esc((p.discNote || 'Discount') + ' · tap Next or Final to change it')}">−${usd(p.disc)} each${p.discNote ? ' · ' + esc(p.discNote) : ''}</span>` : ''); // (Jan 2027: their discount under the chips; it's set in the Payments pop-up)
   // (Dec 29) The date only; a late enrollee's own orientation in orange, its time on hover and in the pop-up (tap).
   if (k === 'orient') return `<button class="cell-link${p.late ? ' orient-late' : ''}" data-act="emLateOpen" data-sid="${p.sid}" title="${p.late ? 'Late enrollee · ' + esc(p.time || 'time not set') : 'Orientation · tap to set a late enrollee’s own date'}">${p.orient ? monthDay(p.orient) : 'TBD'}</button>`;
   if (k === 'gs') { const gs = (S.studentsDoc[s.sid] || {}).gs; // (the Student Portal's Getting Started page: visited before orientation)
