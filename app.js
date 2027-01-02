@@ -3597,7 +3597,7 @@ function finalLineBtn(x) {
   if (isFlipLine(x.text)) return cohortFormer() || !S.cohortKey ? '' : statusBtn(S.cohortKey, 'Former');
   if (isRemoveLine(x.text)) return S.cohortKey && !isTestCohort(S.cohortKey) && !(S.cohortDoc || {}).removedAt ? `<button class="btn tiny remove-btn" data-act="removeAsk">Remove from app</button>` : '';
   if (isCeuLine(x.text)) { const r = ((S.cohortDoc || {}).ceu || {}).ready;
-    return S.cohortKey ? `${r ? `<span class="mci-made">Sent to Claude ${esc(monthDay(isoOf(new Date(r.at))))}</span>` : ''}<button class="btn tiny" data-act="ceuOpen" title="Who gets CEU hours for what they taught, and the list for CEScanner">Open</button>` : ''; }
+    return S.cohortKey ? `${r ? `<span class="mci-made">List made ${esc(monthDay(isoOf(new Date(r.at))))}</span>` : ''}<button class="btn tiny" data-act="ceuOpen" title="Who gets CEU hours for what they taught, and the list for CEScanner">Open</button>` : ''; }
   if (isMciLine(x.text)) { const dr = ((S.cohortDoc || {}).mci || {}).draft;
     return S.cohortKey ? `${dr ? `<span class="mci-made">Draft made ${esc(monthDay(dr.at))}</span>` : ''}<button class="btn tiny mci-btn" data-act="mciOpen" title="Email the MCI rosters to VDH (a Gmail draft with the file attached)">${MAIL}Email</button>` : ''; }
   return '';

@@ -1,5 +1,5 @@
 /* CEU scans (Finalize → Final Steps → "Scan instructor CEUs", Jan 2027). Staff get VAOEMS CE hours for what they taught
-   during Academy Week; Bella enters them in VAOEMS's CEScanner app (or Claude does, from the "Ready for Claude" file).
+   during Academy Week; Bella enters them in VAOEMS's CEScanner app (a script does it from the "Ready to Scan" file).
      The course PDF: VAOEMS's "Course Approval" PDF for the class (page 1 has the Course Number; the Sub-Topic List pages have one
        row per QR code: a 5-digit code, its subject, 1.0 hour). A subject can have several copies (Vitals 1, Vitals 2…). A QR code
        reads as the course number + the code ("00037" + "40020" = "0003740020"), so we only keep the text list and redraw them.
@@ -12,7 +12,7 @@
        also come from the Staff Portal's VAOEMS cert card).
      Signing in: CEScanner starts by scanning the program's EC (Education Coordinator) F number. The PDF's page 1 names the
        Coordinator (usually Nick, printed with his level letter, E201600733); the login uses the same digits with F.
-     Entering them: "Ready for Claude" downloads the list; the tested script (CEU Scan/ceu-auto.zsh, outside this repo, Jan 1
+     Entering them: "Ready to Scan" downloads the list; the tested script (CEU Scan/ceu-auto.zsh, outside this repo, Jan 1
        2027) types it into CEScanner, and the file's howTo has the steps. The `used` count below resets each day: the same
        person can get the same subject again on another day (Bella's rule, don't add limits).
    Saved: cohorts/{key}.ceu = { course, file, subjects: [{ c, s }], at, coord: 'digits from the PDF', ec: 'digits picked here', days: { n: { hours, off: { name: true }, add: { name: [topics] },
@@ -195,10 +195,18 @@ function ceuModal() {
   const readyCard = !doc.course || !plan ? '' : `<section class="ceu-card ceu-ready"><h3><span class="ceu-n">✓</span>Scan</h3>
     <p><b>${scan.length}</b> provider${scan.length === 1 ? '' : 's'} · <b>${scan.reduce((n, p) => n + p.days.length, 0)}</b> day entries · <b>${scans}</b> QR scans</p>
     ${issues.length ? `<ul class="ceu-issues">${issues.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
-    ${r ? `<p class="muted small">Sent to Claude ${esc(monthDay(isoOf(new Date(r.at))))} by ${esc(r.by || '')}.</p>` : ''}
-    ${S.ceu.msg ? `<div class="ceu-msg"><div class="ceu-msg-head"><p class="small">Downloaded <b>${esc(S.ceu.msg.file)}</b>. Open CEScanner, then paste this in a new Claude chat:</p>
-      <button class="copy-btn" data-act="ceuCopy" title="Copy the message" aria-label="Copy">${COPY_ICON}</button></div>
-      <div class="ceu-msg-text">${esc(S.ceu.msg.text)}</div></div>` : ''}
+    ${r ? `<p class="muted small">List made ${esc(monthDay(isoOf(new Date(r.at))))} by ${esc(r.by || '')}.</p>` : ''}
+    ${S.ceu.msg ? `<div class="ceu-msg"><p class="small">Downloaded <b>${esc(S.ceu.msg.file)}</b>. Then:</p>
+      <ol class="ceu-steps">
+        <li>Open CEScanner and leave it on the sign-in screen.</li>
+        <li><div class="ceu-msg-head"><p>Open Terminal (Cmd+Space, type Terminal), paste this and press Return. Hands off until it says Done; to stop it, click the Terminal window.</p>
+          <button class="copy-btn" data-act="ceuCopy" data-what="cmd" title="Copy the command" aria-label="Copy the command">${COPY_ICON}</button></div>
+          <div class="ceu-msg-text">${esc(S.ceu.msg.cmd)}</div></li>
+        <li><div class="ceu-msg-head"><p>Paste this in a Claude chat so it checks every file:</p>
+          <button class="copy-btn" data-act="ceuCopy" data-what="text" title="Copy the message" aria-label="Copy the message">${COPY_ICON}</button></div>
+          <div class="ceu-msg-text">${esc(S.ceu.msg.text)}</div></li>
+        <li>In CEScanner, click Upload File, then Upload, and log in to VAOEMS.</li>
+      </ol></div>` : ''}
   </section>`;
 
   return `<div class="overlay" data-act="ceuClose"><div class="modal ceu-modal" data-stop>
@@ -206,7 +214,7 @@ function ceuModal() {
     <div class="modal-body">${pdfCard}${mapCard}${dayCards}${readyCard}</div>
     <div class="modal-foot"><button class="btn" data-act="ceuClose">Close</button>
       ${doc.course && plan ? `<button class="btn" data-act="ceuPrint" ${scan.length && !busy ? '' : 'disabled'} title="A printable sheet: each provider’s barcode, then each day’s QR codes one per row">${busy === 'print' ? 'Making it…' : 'Print QR sheet'}</button>
-      <button class="btn primary" data-act="ceuReady" ${scan.length && !busy ? '' : 'disabled'} title="Saves the list for Claude to enter in CEScanner">Ready for Claude</button>` : ''}</div>
+      <button class="btn primary" data-act="ceuReady" ${scan.length && !busy ? '' : 'disabled'} title="Downloads the list and shows the steps to scan it into CEScanner">Ready to Scan</button>` : ''}</div>
   </div></div>`;
 }
 // One person on one day: signed the roster (checkbox), their IDs, and each subject with its QR copy and hours.
@@ -270,7 +278,9 @@ async function ceuUpload(input) {
   S.ceu.busy = null; render();
 }
 
-/* ---------- Ready for Claude / print ---------- */
+/* ---------- Ready to Scan / print ---------- */
+// The Terminal command that runs the tested scan script (CEU Scan folder on Bella's Mac, outside this repo) on this list.
+const ceuCmd = file => `zsh ~/Desktop/Projects/"Elevate EMS Admin/CEU Scan/ceu-auto.zsh" 1 999 ~/Downloads/"${file.replace(/(["\\$`])/g, '\\$1')}"`;
 function ceuReadyFile() {
   const doc = ceuDoc(), scan = ceuScanList(), plan = ceuPlan();
   return { what: 'VAOEMS CEU scans for CEScanner', cohort: cname(), cohortKey: S.cohortKey, courseNumber: doc.course, made: new Date().toISOString(), by: meName(),
@@ -286,7 +296,8 @@ async function ceuReady() {
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })); a.download = file;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   await Store.set('cohorts/' + S.cohortKey, { ceu: { ready: { at: Date.now(), by: meName(), providers: data.providers.length } } });
-  S.ceu.msg = { file, text: `Do the ${cname()} CEU scans in CEScanner. The list is in my Downloads folder: "${file}". CEScanner is open. Follow the file's howTo: give me the Terminal command for the tested auto script, then review every file on CEScanner's Upload screen. Don't upload; I do that.` };
+  S.ceu.msg = { file, cmd: ceuCmd(file),
+    text: `The ${cname()} CEU scans are done in CEScanner. The list is in my Downloads folder: "${file}". Review every file on CEScanner's Upload screen against it (ids, subjects, hours, dates). Don't upload; I do that.` };
   render();
 }
 let jsbLoading;
@@ -357,7 +368,7 @@ async function ceuAct(a, el = {}) {
     case 'ceuCert': S.ceu = null; await staffAct('staffEdOpen', { dataset: { name: d.name } }); return true;
     case 'ceuReady': await ceuReady(); return true;
     case 'ceuPrint': await ceuPrint(); return true;
-    case 'ceuCopy': try { await navigator.clipboard.writeText(S.ceu.msg.text); toast('Copied.'); } catch { toast('Select the message and copy it.'); } return true;
+    case 'ceuCopy': try { await navigator.clipboard.writeText(S.ceu.msg[d.what === 'cmd' ? 'cmd' : 'text']); toast('Copied.'); } catch { toast('Select it and copy it.'); } return true;
   }
   return false;
 }
