@@ -12,6 +12,9 @@
        also come from the Staff Portal's VAOEMS cert card).
      Signing in: CEScanner starts by scanning the program's EC (Education Coordinator) F number. The PDF's page 1 names the
        Coordinator (usually Nick, printed with his level letter, E201600733); the login uses the same digits with F.
+     Entering them: "Ready for Claude" downloads the list; the tested script (CEU Scan/ceu-auto.zsh, outside this repo, Jan 1
+       2027) types it into CEScanner, and the file's howTo has the steps. The `used` count below resets each day: the same
+       person can get the same subject again on another day (Bella's rule, don't add limits).
    Saved: cohorts/{key}.ceu = { course, file, subjects: [{ c, s }], at, coord: 'digits from the PDF', ec: 'digits picked here', days: { n: { hours, off: { name: true }, add: { name: [topics] },
      swap: { 'name|subject': subject } } }, ready: { at, by, providers } }
    meta/ceuMap = { map: { 'station topic': [subjects] }, alias: { 'typed name': 'Staff Directory name' } } (kept for every cohort). */
@@ -272,7 +275,7 @@ function ceuReadyFile() {
   const doc = ceuDoc(), scan = ceuScanList(), plan = ceuPlan();
   return { what: 'VAOEMS CEU scans for CEScanner', cohort: cname(), cohortKey: S.cohortKey, courseNumber: doc.course, made: new Date().toISOString(), by: meName(),
     login: (() => { const ec = ceuEc(); return { name: ec.name, id: ec.id }; })(),
-    howTo: 'First, at CEScanner\'s opening certification scan, enter login.id to sign in. Then for each provider: enter every one of their ids in the same pass (B/E + F), choose this course, then for each day pick its date, enter each subject QR and type hoursEach for each subject. QR text and ids are 10 characters; CEScanner only takes them typed at scanner speed (under 0.1 s apart) followed by Enter. Stop before uploading until Bella says so.',
+    howTo: `Tested Jan 1 2027 (Fall 2026: 10 provider-days, all correct). 1) Bella runs this in Terminal with CEScanner open on its sign-in screen or Main Menu, then keeps hands off until it says Done: zsh ~/Desktop/Projects/"Elevate EMS Admin/CEU Scan/ceu-auto.zsh" 1 999 ~/Downloads/"CEU scan - ${cname()}.json". The script signs in with login.id and, for each provider-day: Scan CE, subject QRs, CE Hours dropdown per row = hoursEach (clicks only; typed digits trip the scanner), Next, Change Date = date, then the ids, close the Last Scanned popup, Finish Scan, Yes. It restarts CEScanner before any day that repeats a subject since sign-in (the "Topic number already scanned!" popup can swallow a scan). Files wait in ~/CEScanner/data. 2) Claude opens CEScanner > Upload File > each file's Review and checks ids, subjects, hours and date against this list; never click Upload. 3) Bella uploads. Rule: each subject QR copy goes to ONE provider per day and resets every day, so the same provider may get the same subject on another day. Claude's computer use can't type into CEScanner (clicks work), so only the script types.`,
     providers: scan,
     notScanned: plan.list.filter(p => !p.ids.length && p.days.some(d => !d.off)).map(p => ({ name: p.name, why: !p.person ? 'not on the Staff list' : !ceuType(p.person.cert) ? 'CEU type not marked' : 'cert number not entered' })),
     shortages: plan.shortages };
@@ -283,7 +286,7 @@ async function ceuReady() {
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })); a.download = file;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   await Store.set('cohorts/' + S.cohortKey, { ceu: { ready: { at: Date.now(), by: meName(), providers: data.providers.length } } });
-  S.ceu.msg = { file, text: `Do the ${cname()} CEU scans in CEScanner. The list is in my Downloads folder: "${file}". CEScanner is open and asking for the EC's cert.` };
+  S.ceu.msg = { file, text: `Do the ${cname()} CEU scans in CEScanner. The list is in my Downloads folder: "${file}". CEScanner is open. Follow the file's howTo: give me the Terminal command for the tested auto script, then review every file on CEScanner's Upload screen. Don't upload; I do that.` };
   render();
 }
 let jsbLoading;
