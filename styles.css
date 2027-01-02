@@ -4600,3 +4600,7 @@ button.ce-row.ce-syl:hover > span { text-decoration: underline; }
 .ceu-steps { margin: 6px 0 0; padding-left: 20px; font-size: 13px; }
 .ceu-steps > li { margin: 6px 0; }
 .ceu-steps .ceu-msg-text { margin-bottom: 2px; }
+/* "$ Close out last year" to-do: its Run button (beside its links) and the summary after it runs */
+.td-links-row .td-run { margin-right: 6px; vertical-align: middle; }
+.fin-close-list { list-style: none; margin: 0; padding: 0; font-size: 14px; line-height: 1.5; }
+.fin-close-list li { padding: 4px 0; }

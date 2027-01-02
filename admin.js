@@ -18,7 +18,7 @@ const ARROW = '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="
 function adminWatch() {
   return [
     Store.watch('meta/admin', d => { S.admin = d || {}; render(); }),
-    Store.watch('adminTodos', list => { S.adminTodos = list; render(); tdLinkDone(); tdCleanup(); }),
+    Store.watch('adminTodos', list => { S.adminTodos = list; render(); tdLinkDone(); tdCleanup(); finCloseSeed(); }),
     Store.watch('adminDates', list => { S.adminDates = list; render(); }),
     Store.watch('adminNotes', list => { S.adminNotes = list; render(); }),
     Store.watch('reports', list => { S.reports = list; render(); }), // (Problem Reports from the Student Portal: rpCard)
@@ -359,7 +359,7 @@ function tdLine(t) {
   const right = `<span class="td-right">${t.repeat ? `<span class="td-rep" title="Repeats ${esc(repLabel(t.repeat, t.due))}">↻ ${repShort(t.repeat)}</span>` : ''}${t.done ? '' : tdChip(t)}${t.done ? `<button class="x" data-act="adminTodoDel" data-id="${t.id}" aria-label="Delete">×</button>` : ''}</span>`;
   return `<li class="td-line td-row ${cls}" ${t.done ? '' : `draggable="true" data-drag="item" data-id="${t.id}"`}>
     ${circle(t.done, `data-act="adminTodo" data-id="${t.id}" aria-label="Check off"`)}
-    <div class="td-main">${right}<span class="td-txt" role="button" tabindex="0" data-act="tdOpen" data-id="${t.id}" title="Open">${who !== 'both' ? `<span class="td-who" title="For ${who === 'bella' ? 'Bella' : 'Nick'}">${who === 'bella' ? 'B' : 'N'}</span>` : ''}<span class="txt">${esc(t.text)}${reviewBtn(t)}</span>${t.note ? `<span class="td-note">${esc(t.note)}</span>` : ''}</span>${links ? `<div class="td-meta td-links-row">${links}</div>` : ''}</div></li>`;
+    <div class="td-main">${right}<span class="td-txt" role="button" tabindex="0" data-act="tdOpen" data-id="${t.id}" title="Open">${who !== 'both' ? `<span class="td-who" title="For ${who === 'bella' ? 'Bella' : 'Nick'}">${who === 'bella' ? 'B' : 'N'}</span>` : ''}<span class="txt">${esc(t.text)}${reviewBtn(t)}</span>${t.note ? `<span class="td-note">${esc(t.note)}</span>` : ''}</span>${links || finRunBtn(t) ? `<div class="td-meta td-links-row">${finRunBtn(t)}${links}</div>` : ''}</div></li>`;
 }
 // Private psychomotor exams (Tally sign-ups whose date isn't a cohort's exam day): a white section under To Do, only
 // while someone's there. Tapping one opens the same pop-up as a cohort's Additional Psychomotor Exam Candidates.
@@ -481,6 +481,46 @@ async function tdTick(t) {
     return;
   }
   await Store.set('adminTodos/' + t.id, { done: true, doneAt: Date.now(), snooze: '' });
+}
+/* ---------- "$ Close out last year" (Jan 2027): a yearly to-do (adminTodos/finClose, due Jan 1) with a Run button ----------
+   Run asks first, then the Admin script (finCloseYear_) saves last year's tabs as a frozen copy + PDF + Excel in
+   Finances → Taxes → "<year> Finance Records" with its receipts folder, hides last year's tabs, and moves the year
+   before into "$ Finances Archive". Then the to-do gets links to both and moves on to next Jan 1. */
+const FIN_CLOSE_ID = 'finClose';
+let finSeeding = false;
+function finCloseSeed() { // made once, the first time the real list loads (a fixed id, so two devices can't make two)
+  if (finSeeding || !Store.configured || amHelper() || !S.adminTodos.length || S.adminTodos.some(t => t.id === FIN_CLOSE_ID)) return;
+  finSeeding = true;
+  Store.set('adminTodos/' + FIN_CLOSE_ID, { text: '$ Close out last year', note: 'Log last year’s processing fees first, then Run.', action: 'finClose',
+    due: todayIso().slice(0, 4) + '-01-01', repeat: { n: 12, unit: 'month', day: 1 }, who: 'bella', links: [], snooze: '', done: false, created: Date.now() }).catch(() => { finSeeding = false; });
+}
+const finRunBtn = t => t.action === 'finClose' && !t.done ? `<button class="btn tiny td-run" data-act="finCloseRun" data-id="${t.id}" ${S.finBusy ? 'disabled' : ''}>${S.finBusy ? 'Running…' : 'Run'}</button>` : '';
+async function finCloseRun(t) {
+  if (!Store.configured) { toast('Not in sample mode.'); return; }
+  const y = Number(todayIso().slice(0, 4)) - 1;
+  if (!confirm(`Close out ${y}?\n\nLog ${y}’s processing fees first if you haven’t.\n\n• Saves ${y}’s Income, Expenses and Transfers (frozen copy, PDF, Excel) and its receipts folder in Finances → Taxes → ${y} Finance Records\n• Hides the ${y} tabs in $ Finances\n• Moves the ${y - 1} tabs to “$ Finances Archive” (their $ Overview numbers stay as plain numbers)`)) return;
+  S.finBusy = true; render();
+  try {
+    const r = await Sheets.finCloseYear(y);
+    const links = [r.records && { name: r.records.name, url: r.records.url }, r.archive && { name: '$ Finances Archive', url: r.archive.url }].filter(Boolean);
+    if (links.length) await Store.set('adminTodos/' + t.id, { links });
+    if (isIsoDate(t.due) && t.due <= todayIso()) await tdTick(t);
+    S.finClose = r;
+  } catch (e) { toast('Couldn’t close it out: ' + e.message); }
+  S.finBusy = false; render();
+}
+function finCloseModal() {
+  const r = S.finClose, a = r.archive;
+  const li = (ok, txt) => `<li>${ok ? '✓' : '–'} ${txt}</li>`;
+  return `<div class="overlay" data-act="finCloseDone"><div class="modal small-modal" data-stop>
+    <div class="modal-head"><h2>${r.year} closed out${r.already ? ' (already)' : ''}</h2><button class="x big" data-act="finCloseDone" aria-label="Close">×</button></div>
+    <div class="modal-body pad-top"><ul class="fin-close-list">
+      ${li(true, `Saved in <a href="${esc(r.records.url)}" target="_blank" rel="noopener">${esc(r.records.name)} ↗</a>${r.files.length ? ': ' + esc(r.files.join(', ')) : ''}`)}
+      ${li(r.receipts.length, r.receipts.length ? 'Moved ' + esc(r.receipts.join(', ')) : 'No loose receipts folder to move')}
+      ${li(r.hidden.length, r.hidden.length ? 'Hid ' + esc(r.hidden.join(', ')) : 'Its tabs were already hidden')}
+      ${a ? li(true, `Moved ${esc(a.tabs.join(', '))} to <a href="${esc(a.url)}" target="_blank" rel="noopener">$ Finances Archive ↗</a> (${a.frozen} $ Overview number${a.frozen === 1 ? '' : 's'} kept as plain numbers)`) : li(false, `No ${r.year - 1} tabs to archive`)}
+    </ul></div>
+  </div></div>`;
 }
 // Checked-off items delete themselves a week after they were checked (whenever the app is open, on any device).
 const TD_KEEP_DONE_DAYS = 7;
@@ -1795,7 +1835,7 @@ function layoutStickies() {
 /* ---------- Hooks called from app.js ---------- */
 function adminModals() {
   return (S.fu ? fuModal() : '') + (S.fuMsg ? fuMsgModal() : '') + (S.ql && !window.QUICKLOG_ONLY ? qlModal() : '') + (S.adminInfoEd ? adminInfoModal() : '') + (S.faqOpen && typeof faqModal === 'function' ? faqModal() : '') + (S.fbStarEd ? fbStarModal() : '') + (S.reviewShow ? reviewModal() : '') + (S.howto != null ? howtoModal() : '') + (S.inqSet ? inqSetModal() : '')
-    + (S.inqEd ? inqEdModal() : '') + (S.ptEd ? ptEdModal() : '') + (S.pvEd ? pvModal() : '') + (S.pm ? pmModal() : '') + (PM_LINK && S.user ? (pmStart(), '') : '') + (S.logEd ? logContactModal() : '') + (S.histEd ? histEdModal() : '') + (S.noteRemind ? noteRemindModal() : '') + (S.linksDraft ? linksEdModal() : '') + (S.tdEd ? tdModal() : '');
+    + (S.inqEd ? inqEdModal() : '') + (S.ptEd ? ptEdModal() : '') + (S.pvEd ? pvModal() : '') + (S.pm ? pmModal() : '') + (PM_LINK && S.user ? (pmStart(), '') : '') + (S.logEd ? logContactModal() : '') + (S.histEd ? histEdModal() : '') + (S.noteRemind ? noteRemindModal() : '') + (S.linksDraft ? linksEdModal() : '') + (S.tdEd ? tdModal() : '') + (S.finClose ? finCloseModal() : '');
 }
 function adminInput(t) {
   // Dropdowns that change the window: Other / Type another… opens its box; the status changes the follow-up hint.
@@ -1844,6 +1884,7 @@ function adminEscape() {
   if (S.fuMsg) { S.fuMsg = null; return true; } // (their message, on top of Follow up)
   if (S.fu && !S.logEd) { if (!S.fu.busy) S.fu = null; return true; } // (Log call's window on top closes first)
   if (S.reviewShow) { S.reviewShow = null; return true; }
+  if (S.finClose) { S.finClose = null; return true; }
   if (S.fbStarEd) { S.fbStarEd = null; return true; }
   if (S.faqOpen) { S.faqOpen = false; return true; }
   if (S.histEd) { if (S.histEd.busy) return true; S.histEd = null; S.datePick = null; }
@@ -2232,6 +2273,8 @@ async function adminAct(a, el = {}, e) {
       const t = S.adminTodos.find(x => x.id === d.id); if (!t) return true;
       await tdTick(t); return true;
     }
+    case 'finCloseRun': { const t = S.adminTodos.find(x => x.id === d.id); if (t && !S.finBusy) await finCloseRun(t); return true; }
+    case 'finCloseDone': S.finClose = null; render(); return true;
     case 'fbAdminOpen': S.fbAdmin = d.t || 'course'; render(); return true;
     case 'fbAdminClose': S.fbAdmin = null; render(); return true;
     case 'tdNew': tdOpen(null); return true;

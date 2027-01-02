@@ -256,6 +256,7 @@ const Sheets = (() => {
     moduleReviews: () => call('moduleReviews'), // { rows: [{ at, cohort, module, weakest, strongest, comments }], url } (the Module Evaluation form)
     saveFeedbackPdfs: key => call('saveFeedbackPdfs', { cohort: key }), // { at, peer: { url, name, n } | null, feedback: … | null } (also saved on the cohort as feedbackPdfs)
     financeInfo: (date, kind) => call('financeInfo', { date, kind }),
+    finCloseYear: year => call('finCloseYear', { year }), // "$ Close out last year" → Run: { year, records, files, receipts, hidden, archive, already }
     logExpense: async item => { const r = await viaOutbox('logExpense', { item }, () => ({ queued: true, tab: (item.date || '').slice(0, 4) + ' ' + item.kind })); return r.live || r.queued; },
     // A "Schedule ride alongs" to-do checked off (or not): ticks Confirmed on their Clinical Tracking row (outbox when offline).
     confirmRideAlong: async (key, raKey, row, done) => { const r = await viaOutbox('confirmRideAlong', { cohort: key, raKey, row, done }, () => ({ queued: true })); return r.live || r.queued; },
